@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Terminos Uninstalle
+# Terminos Uninstallerr
 
 STEEL='\033[1;38;5;33m'
 CYAN='\033[1;38;5;39m'
@@ -21,7 +21,7 @@ ASSUME_YES=0
 
 usage() {
   cat <<EOF
-Terminos Uninstalle
+Terminos Uninstaller
 
 Usage: ./uninstall.sh [OPTIONS]
   --prefix <dir>   Install prefix (default: /usr/local)
@@ -101,7 +101,7 @@ printf '%bTerminos Uninstaller%b\n' "$STEEL" "$RESET"
 BIN_DIR="$PREFIX/bin"
 NEED_PRIV=0
 for f in "$BIN_DIR/terminos" "$BIN_DIR/terminos-core"; do
-  if [[ -e "$f" && ! -w "$BIN_DIR" && "$(id -u)" -ne 0 ]]; then
+  if [[ ( -e "$f" || -L "$f" ) && ! -w "$BIN_DIR" && "$(id -u)" -ne 0 ]]; then
     NEED_PRIV=1
   fi
 done

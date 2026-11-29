@@ -60,16 +60,17 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
 <div class="container">
 
 <h1>terminos — Complete Call Flow &amp; Architecture Documentation</h1>
-<p class="subtitle">Generated from graphify knowledge graph: 232 nodes, 532 edges, 12 communities. Commit: 9ba1adc</p>
+<p class="subtitle">Generated from graphify knowledge graph: 242 nodes, 552 edges, 12 communities. Commit: 679cf93</p>
 
 <div class="nav">
     <a href="#overview">Architecture Overview</a>
-    <a href="#extract-pipeline">Extraction Pipeline</a>
+    <a href="#build-graph">Graph Build</a>
     <a href="#analysis-clustering">Analysis &amp; Clustering</a>
     <a href="#cli-skills">CLI &amp; Skill Installers</a>
+    <a href="#serve-api">Serving API</a>
     <a href="#security-global">Security &amp; Global Graph</a>
     <a href="#tests-fixtures">Tests &amp; Fixtures</a>
-    <a href="#uirs-palette-colors">Uirs Palette Colors</a>
+    <a href="#rate-limitrs-window">Rate Limitrs Window</a>
     <a href="#contextrs-snapshot-max">Contextrs Snapshot Max</a>
     <a href="#terminos-script-load">Terminos Script Load</a>
     <a href="#terminos-cargotoml">Terminos Cargotoml</a>
@@ -82,36 +83,38 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
 
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    EXTRACT_PIPELINE_5F350230("Extraction Pipeline<br/><small>25 nodes</small>")
-    class EXTRACT_PIPELINE_5F350230 module;
+    BUILD_GRAPH_321CBB04("Graph Build<br/><small>27 nodes</small>")
+    class BUILD_GRAPH_321CBB04 module;
     ANALYSIS_CLUSTERING_C79796DA("Analysis &amp; Clustering<br/><small>35 nodes</small>")
     class ANALYSIS_CLUSTERING_C79796DA module;
-    CLI_SKILLS_9964CBB8("CLI &amp; Skill Installers<br/><small>89 nodes</small>")
+    CLI_SKILLS_9964CBB8("CLI &amp; Skill Installers<br/><small>74 nodes</small>")
     class CLI_SKILLS_9964CBB8 module;
-    SECURITY_GLOBAL_5B9C6A04("Security &amp; Global Graph<br/><small>19 nodes</small>")
+    SERVE_API_35EC8E86("Serving API<br/><small>15 nodes</small>")
+    class SERVE_API_35EC8E86 module;
+    SECURITY_GLOBAL_5B9C6A04("Security &amp; Global Graph<br/><small>25 nodes</small>")
     class SECURITY_GLOBAL_5B9C6A04 module;
-    TESTS_FIXTURES_B84B1DCC("Tests &amp; Fixtures<br/><small>37 nodes</small>")
+    TESTS_FIXTURES_B84B1DCC("Tests &amp; Fixtures<br/><small>36 nodes</small>")
     class TESTS_FIXTURES_B84B1DCC module;
-    UIRS_PALETTE_COLORS_98EC7B10("Uirs Palette Colors<br/><small>14 nodes</small>")
-    class UIRS_PALETTE_COLORS_98EC7B10 module;
-    CONTEXTRS_SNAPSHOT_MAX_32A9F058("Contextrs Snapshot Max<br/><small>8 nodes</small>")
+    RATE_LIMITRS_WINDOW_6B2DA507("Rate Limitrs Window<br/><small>16 nodes</small>")
+    class RATE_LIMITRS_WINDOW_6B2DA507 module;
+    CONTEXTRS_SNAPSHOT_MAX_32A9F058("Contextrs Snapshot Max<br/><small>9 nodes</small>")
     class CONTEXTRS_SNAPSHOT_MAX_32A9F058 module;
     TERMINOS_SCRIPT_LOAD_8AAF77ED("Terminos Script Load<br/><small>4 nodes</small>")
     class TERMINOS_SCRIPT_LOAD_8AAF77ED module;
     TERMINOS_CARGOTOML_06C7DEDF("Terminos Cargotoml<br/><small>1 nodes</small>")
     class TERMINOS_CARGOTOML_06C7DEDF module;
-    CLI_SKILLS_9964CBB8 -->|references x16| UIRS_PALETTE_COLORS_98EC7B10
-    CLI_SKILLS_9964CBB8 -->|imports x13| EXTRACT_PIPELINE_5F350230
-    CLI_SKILLS_9964CBB8 -->|references x9| ANALYSIS_CLUSTERING_C79796DA
-    CLI_SKILLS_9964CBB8 -->|imports x5| TESTS_FIXTURES_B84B1DCC
-    ANALYSIS_CLUSTERING_C79796DA -->|imports x5| CLI_SKILLS_9964CBB8
-    CLI_SKILLS_9964CBB8 -->|imports x4| SECURITY_GLOBAL_5B9C6A04
+    CLI_SKILLS_9964CBB8 -->|calls x9| SERVE_API_35EC8E86
+    SERVE_API_35EC8E86 -->|contains x9| CLI_SKILLS_9964CBB8
+    CLI_SKILLS_9964CBB8 -->|references x8| ANALYSIS_CLUSTERING_C79796DA
+    CLI_SKILLS_9964CBB8 -->|calls x8| BUILD_GRAPH_321CBB04
+    RATE_LIMITRS_WINDOW_6B2DA507 -->|contains x6| CLI_SKILLS_9964CBB8
+    CLI_SKILLS_9964CBB8 -->|references x5| RATE_LIMITRS_WINDOW_6B2DA507
+    TESTS_FIXTURES_B84B1DCC -->|imports x4| RATE_LIMITRS_WINDOW_6B2DA507
+    SERVE_API_35EC8E86 -->|imports x4| BUILD_GRAPH_321CBB04
+    CLI_SKILLS_9964CBB8 -->|imports x3| SECURITY_GLOBAL_5B9C6A04
     CLI_SKILLS_9964CBB8 -->|imports x3| CONTEXTRS_SNAPSHOT_MAX_32A9F058
     TESTS_FIXTURES_B84B1DCC -->|imports x3| CONTEXTRS_SNAPSHOT_MAX_32A9F058
-    TESTS_FIXTURES_B84B1DCC -->|imports x2| CLI_SKILLS_9964CBB8
-    ANALYSIS_CLUSTERING_C79796DA -->|imports x2| CONTEXTRS_SNAPSHOT_MAX_32A9F058
-    EXTRACT_PIPELINE_5F350230 -->|contains x2| CLI_SKILLS_9964CBB8
-    TESTS_FIXTURES_B84B1DCC -->|imports| EXTRACT_PIPELINE_5F350230
+    ANALYSIS_CLUSTERING_C79796DA -->|imports x3| RATE_LIMITRS_WINDOW_6B2DA507
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -128,66 +131,68 @@ flowchart LR
     <h4>Architecture Layers</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>Layer</th><th>Nodes</th><th>Communities</th></tr>
-      <tr><td>Extraction Pipeline</td><td>25</td><td><code>3</code></td></tr><tr><td>Analysis &amp; Clustering</td><td>35</td><td><code>2</code></td></tr><tr><td>CLI &amp; Skill Installers</td><td>89</td><td><code>0, 4, 6, 8</code></td></tr><tr><td>Security &amp; Global Graph</td><td>19</td><td><code>5</code></td></tr><tr><td>Tests &amp; Fixtures</td><td>37</td><td><code>1</code></td></tr><tr><td>Uirs Palette Colors</td><td>14</td><td><code>7</code></td></tr><tr><td>Contextrs Snapshot Max</td><td>8</td><td><code>9</code></td></tr><tr><td>Terminos Script Load</td><td>4</td><td><code>10</code></td></tr><tr><td>Terminos Cargotoml</td><td>1</td><td><code>11</code></td></tr>
+      <tr><td>Graph Build</td><td>27</td><td><code>3</code></td></tr><tr><td>Analysis &amp; Clustering</td><td>35</td><td><code>2</code></td></tr><tr><td>CLI &amp; Skill Installers</td><td>74</td><td><code>0, 5, 9</code></td></tr><tr><td>Serving API</td><td>15</td><td><code>7</code></td></tr><tr><td>Security &amp; Global Graph</td><td>25</td><td><code>4</code></td></tr><tr><td>Tests &amp; Fixtures</td><td>36</td><td><code>1</code></td></tr><tr><td>Rate Limitrs Window</td><td>16</td><td><code>6</code></td></tr><tr><td>Contextrs Snapshot Max</td><td>9</td><td><code>8</code></td></tr><tr><td>Terminos Script Load</td><td>4</td><td><code>10</code></td></tr><tr><td>Terminos Cargotoml</td><td>1</td><td><code>11</code></td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Core Flow</h4>
-    <div class="arrow-chain">Terminos Script Load -&gt; Extraction Pipeline -&gt; CLI &amp; Skill Installers -&gt; Uirs Palette Colors -&gt; Analysis &amp; Clustering -&gt; Contextrs Snapshot Max -&gt; Security &amp; Global Graph</div>
+    <div class="arrow-chain">Terminos Script Load -&gt; Graph Build -&gt; CLI &amp; Skill Installers -&gt; Serving API -&gt; Contextrs Snapshot Max -&gt; Analysis &amp; Clustering -&gt; Rate Limitrs Window</div>
   </div>
 </div>
 <div class="grid">
   <div class="card">
     <h4>Graph Report Highlights</h4>
     <ul>
-      <li>232 nodes · 532 edges · 12 communities (10 shown, 2 thin omitted)</li>
-      <li>Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 37 edges (avg confidence: 0.85)</li>
+      <li>242 nodes · 552 edges · 12 communities (10 shown, 2 thin omitted)</li>
+      <li>Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 36 edges (avg confidence: 0.85)</li>
       <li>Token cost: 0 input · 0 output</li>
       <li>1. `Palette` - 22 edges</li>
       <li>2. `MemoryStore` - 21 edges</li>
-      <li>3. `execute_task()` - 19 edges</li>
+      <li>3. `execute_task()` - 17 edges</li>
     </ul>
   </div>
 </div>
 <hr>
-<!-- ====== 2. Extraction Pipeline ====== -->
-<h2 id="extract-pipeline">2. Extraction Pipeline</h2>
-<p>Extraction Pipeline groups implementation around geminirs, modelsrs, model, fix, mostly in src/gemini.rs, src/models.rs. This section covers 25 nodes and 42 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 2. Graph Build ====== -->
+<h2 id="build-graph">2. Graph Build</h2>
+<p>Graph Build groups implementation around geminirs, modelsrs, model, build, mostly in src/gemini.rs, src/models.rs. This section covers 27 nodes and 45 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Extraction Pipeline (25 nodes, 42 edges)
-    subgraph extract_pipeline_src_gemini_rs_f5316e74["src/gemini.rs"]
+    %% Section: Graph Build (27 nodes, 45 edges)
+    subgraph build_graph_src_gemini_rs_8de88b36["src/gemini.rs"]
         src_gemini_267abb9d("gemini.rs")
-        src_gemini_parse_interaction_response_f049f6a9("parse_interaction_response()<br/><small>src/gemini.rs</small>")
         src_gemini_request_commands_60bfab58("request_commands()<br/><small>src/gemini.rs</small>")
+        src_gemini_parse_interaction_response_f049f6a9("parse_interaction_response()<br/><small>src/gemini.rs</small>")
         src_gemini_build_fix_input_4cc415f3("build_fix_input()<br/><small>src/gemini.rs</small>")
         src_gemini_parses_interactions_steps_and_usage_4dc847a2("steps and usage()<br/><small>src/gemini.rs</small>")
+        src_gemini_surfaces_interaction_api_error_object_0597cbe4("api error object()<br/><small>src/gemini.rs</small>")
+        src_gemini_trim_for_prompt_e53a4dec("trim_for_prompt()<br/><small>src/gemini.rs</small>")
         src_gemini_extract_total_tokens_69a1b49c("extract_total_tokens()<br/><small>src/gemini.rs</small>")
         src_gemini_extract_model_text_81919ad1("extract_model_text()<br/><small>src/gemini.rs</small>")
         src_gemini_strip_markdown_fences_4ed1ac05("strip_markdown_fences()<br/><small>src/gemini.rs</small>")
-        src_gemini_trim_for_prompt_e53a4dec("trim_for_prompt()<br/><small>src/gemini.rs</small>")
     end
-    subgraph extract_pipeline_External_generated_e23197dc["External / generated"]
+    subgraph build_graph_External_generated_653891f5["External / generated"]
         deserialize_59df4159("deserialize")
         super_8451ba8a("super")
         json_05d97e6e("json")
         src_gemini_rs_value_bda5f011("Value")
         duration_5d3f344b("duration")
     end
-    subgraph extract_pipeline_src_models_rs_531077c3["src/models.rs"]
-        src_models_2fb85357("models.rs")
+    subgraph build_graph_src_models_rs_98d153e1["src/models.rs"]
         src_models_modelspec_be214cc7("ModelSpec<br/><small>src/models.rs</small>")
+        src_models_2fb85357("models.rs")
         src_models_resolves_by_number_name_and_id_7869988b("name and id()<br/><small>src/models.rs</small>")
-        src_models_resolve_model_choice_21366980("resolve_model_choice()<br/><small>src/models.rs</small>")
     end
+    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_trim_for_prompt_e53a4dec
     src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_total_tokens_69a1b49c
     src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_model_text_81919ad1
     src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_strip_markdown_fences_4ed1ac05
     src_gemini_parses_interactions_steps_and_usage_4dc847a2 -->|calls| src_gemini_parse_interaction_response_f049f6a9
     src_gemini_request_commands_60bfab58 -->|calls| src_gemini_trim_for_prompt_e53a4dec
     src_gemini_request_commands_60bfab58 -->|calls| src_gemini_parse_interaction_response_f049f6a9
+    src_gemini_surfaces_interaction_api_error_object_0597cbe4 -->|calls| src_gemini_parse_interaction_response_f049f6a9
     src_gemini_267abb9d -->|imports| src_models_modelspec_be214cc7
     src_gemini_267abb9d -->|imports| deserialize_59df4159
     src_gemini_267abb9d -->|imports| super_8451ba8a
@@ -196,27 +201,25 @@ flowchart LR
     src_gemini_267abb9d -->|imports| duration_5d3f344b
     src_models_2fb85357 -->|imports| super_8451ba8a
     src_gemini_build_fix_input_4cc415f3 -->|calls| src_gemini_trim_for_prompt_e53a4dec
-    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_trim_for_prompt_e53a4dec
-    src_models_resolves_by_number_name_and_id_7869988b -->|calls| src_models_resolve_model_choice_21366980
-    %% Omitted for readability: 7 nodes, 0 edges
+    %% Omitted for readability: 9 nodes, 0 edges
     class src_gemini_267abb9d module;
-    class src_gemini_parse_interaction_response_f049f6a9 function;
     class src_gemini_request_commands_60bfab58 entry;
+    class src_gemini_parse_interaction_response_f049f6a9 function;
     class src_gemini_build_fix_input_4cc415f3 function;
     class src_gemini_parses_interactions_steps_and_usage_4dc847a2 function;
+    class src_gemini_surfaces_interaction_api_error_object_0597cbe4 api;
+    class src_gemini_trim_for_prompt_e53a4dec function;
     class src_gemini_extract_total_tokens_69a1b49c function;
     class src_gemini_extract_model_text_81919ad1 function;
     class src_gemini_strip_markdown_fences_4ed1ac05 function;
-    class src_gemini_trim_for_prompt_e53a4dec function;
     class deserialize_59df4159 function;
     class super_8451ba8a function;
     class json_05d97e6e function;
     class src_gemini_rs_value_bda5f011 klass;
     class duration_5d3f344b function;
-    class src_models_2fb85357 module;
     class src_models_modelspec_be214cc7 klass;
+    class src_models_2fb85357 module;
     class src_models_resolves_by_number_name_and_id_7869988b function;
-    class src_models_resolve_model_choice_21366980 function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -280,6 +283,14 @@ flowchart LR
 </tr>
 <tr>
   <td>6</td>
+  <td><code>build_plan_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>build_plan_input() node in src/gemini.rs.</td>
+</tr>
+<tr>
+  <td>7</td>
   <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -287,7 +298,7 @@ flowchart LR
   <td>extract_model_text() node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>8</td>
   <td><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -295,7 +306,7 @@ flowchart LR
   <td>extract_total_tokens() node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>9</td>
   <td><code>FIX_SYSTEM_INSTRUCTION</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -303,15 +314,15 @@ flowchart LR
   <td>FIX_SYSTEM_INSTRUCTION node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>10</td>
   <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>steps and usage()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><code>api error object()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>steps and usage()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+1 more</td>
   <td>parse_interaction_response() node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>11</td>
   <td><code>parses_interactions_steps_and_usage()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -319,7 +330,7 @@ flowchart LR
   <td>parses_interactions_steps_and_usage() node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>12</td>
   <td><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
   <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -327,7 +338,7 @@ flowchart LR
   <td>request_commands() node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>13</td>
   <td><code>Value</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -335,7 +346,7 @@ flowchart LR
   <td>Value node in project.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>14</td>
   <td><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -343,7 +354,15 @@ flowchart LR
   <td>Exports documentation data to a target format.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>15</td>
+  <td><code>surfaces_interaction_api_error_object()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>surfaces_interaction_api_error_object() node in src/gemini.rs.</td>
+</tr>
+<tr>
+  <td>16</td>
   <td><code>SYSTEM_INSTRUCTION</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -351,7 +370,7 @@ flowchart LR
   <td>SYSTEM_INSTRUCTION node in src/gemini.rs.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>17</td>
   <td><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -359,7 +378,7 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>18</td>
   <td><code>models.rs</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
@@ -367,7 +386,7 @@ flowchart LR
   <td>models.rs node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>19</td>
   <td><code>ALLOWED_MODELS</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -375,7 +394,7 @@ flowchart LR
   <td>ALLOWED_MODELS node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>20</td>
   <td><code>DEFAULT_MODEL_ID</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -383,7 +402,7 @@ flowchart LR
   <td>DEFAULT_MODEL_ID node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>19</td>
+  <td>21</td>
   <td><code>only_three_allowed_models_with_expected_limits()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -391,7 +410,7 @@ flowchart LR
   <td>only_three_allowed_models_with_expected_limits() node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>20</td>
+  <td>22</td>
   <td><code>resolve_model_choice()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>name and id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
@@ -399,7 +418,7 @@ flowchart LR
   <td>resolve_model_choice() node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>21</td>
+  <td>23</td>
   <td><code>resolves_by_number_name_and_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -407,7 +426,7 @@ flowchart LR
   <td>resolves_by_number_name_and_id() node in src/models.rs.</td>
 </tr>
 <tr>
-  <td>22</td>
+  <td>24</td>
   <td><code>deserialize</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -415,7 +434,7 @@ flowchart LR
   <td>deserialize node in project.</td>
 </tr>
 <tr>
-  <td>23</td>
+  <td>25</td>
   <td><code>duration</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
@@ -423,7 +442,7 @@ flowchart LR
   <td>duration node in project.</td>
 </tr>
 <tr>
-  <td>24</td>
+  <td>26</td>
   <td><code>json</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
@@ -431,7 +450,7 @@ flowchart LR
   <td>json node in project.</td>
 </tr>
 <tr>
-  <td>25</td>
+  <td>27</td>
   <td><code>super</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+4 more</td>
@@ -445,13 +464,13 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/gemini.rs</code></td><td>13 nodes</td></tr>
+      <tr><td><code>src/gemini.rs</code></td><td>15 nodes</td></tr>
 <tr><td><code>src/models.rs</code></td><td>7 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x18, calls x9, references x8, imports x7. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x20, calls x10, references x8, imports x7. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
@@ -805,33 +824,33 @@ flowchart LR
 
 <!-- ====== 4. CLI & Skill Installers ====== -->
 <h2 id="cli-skills">4. CLI &amp; Skill Installers</h2>
-<p>CLI &amp; Skill Installers groups implementation around configrs, installsh, rate, limitrs, mostly in src/config.rs, install.sh, src/rate_limit.rs. This section covers 89 nodes and 212 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>CLI &amp; Skill Installers groups implementation around installsh, uirs, mainrs, uninstallsh, mostly in install.sh, src/ui.rs, src/main.rs. This section covers 74 nodes and 180 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: CLI &amp; Skill Installers (89 nodes, 212 edges)
+    %% Section: CLI &amp; Skill Installers (74 nodes, 180 edges)
+    subgraph cli_skills_src_ui_rs_da62b4fc["src/ui.rs"]
+        src_ui_palette_e2eed87a("Palette<br/><small>src/ui.rs</small>")
+        src_ui_palette_new_c7fcd299("new()<br/><small>src/ui.rs</small>")
+        src_ui_palette_wrap_abd8de30("wrap()<br/><small>src/ui.rs</small>")
+        src_ui_palette_steel_bold_8ac88a86("steel_bold()<br/><small>src/ui.rs</small>")
+        src_ui_palette_cyan_cmd_b5143c9b("cyan_cmd()<br/><small>src/ui.rs</small>")
+        src_ui_palette_slate_b5ba7d4f("slate()<br/><small>src/ui.rs</small>")
+        src_ui_palette_silver_0b5c0380("silver()<br/><small>src/ui.rs</small>")
+        src_ui_palette_emerald_7e16150e("emerald()<br/><small>src/ui.rs</small>")
+    end
     subgraph cli_skills_src_config_rs_f5529bb1["src/config.rs"]
         src_config_config_bef496dc("Config<br/><small>src/config.rs</small>")
         src_config_config_default_0e5ff01a("default()<br/><small>src/config.rs</small>")
         src_config_config_normalize_c6181c43("normalize()<br/><small>src/config.rs</small>")
         src_config_config_limits_for_065e682d("limits_for()<br/><small>src/config.rs</small>")
         src_config_config_effective_api_base_url_38b311e2("effective_api_base_url()<br/><small>src/config.rs</small>")
-        src_config_config_dir_3d6a36b6("config_dir()<br/><small>src/config.rs</small>")
-        src_config_home_dir_86cacc44("home_dir()<br/><small>src/config.rs</small>")
-        src_config_config_path_1ef8fc52("config_path()<br/><small>src/config.rs</small>")
-        src_config_credentials_path_960766e7("credentials_path()<br/><small>src/config.rs</small>")
-        src_config_data_dir_c12bf508("data_dir()<br/><small>src/config.rs</small>")
     end
     subgraph cli_skills_src_main_rs_abf17fea["src/main.rs"]
         src_main_3231ff52("main.rs")
         src_main_main_24787d5c("main()<br/><small>src/main.rs</small>")
         src_main_run_interactive_b44e2b1c("run_interactive()<br/><small>src/main.rs</small>")
-        src_main_execute_task_b09c92de("execute_task()<br/><small>src/main.rs</small>")
-    end
-    subgraph cli_skills_src_rate_limit_rs_83d8ced5["src/rate_limit.rs"]
-        src_rate_limit_ratelimiterror_f292af4e("RateLimitError<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_ratelimiterror_fmt_a924320b("fmt()<br/><small>src/rate_limit.rs</small>")
     end
     install_install_system_deps_1e57660d("install_system_deps()<br/><small>install.sh</small>")
     uninstall_sh_entry_861c8c6c("uninstall.sh script<br/><small>uninstall.sh</small>")
@@ -839,34 +858,38 @@ flowchart LR
     src_config_config_bef496dc -->|method| src_config_config_normalize_c6181c43
     src_config_config_bef496dc -->|method| src_config_config_limits_for_065e682d
     src_config_config_bef496dc -->|method| src_config_config_effective_api_base_url_38b311e2
-    src_rate_limit_ratelimiterror_f292af4e -->|method| src_rate_limit_ratelimiterror_fmt_a924320b
-    src_config_config_dir_3d6a36b6 -->|calls| src_config_home_dir_86cacc44
-    src_config_config_path_1ef8fc52 -->|calls| src_config_config_dir_3d6a36b6
-    src_config_credentials_path_960766e7 -->|calls| src_config_config_dir_3d6a36b6
-    src_config_data_dir_c12bf508 -->|calls| src_config_home_dir_86cacc44
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_new_c7fcd299
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_wrap_abd8de30
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_steel_bold_8ac88a86
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_cyan_cmd_b5143c9b
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_slate_b5ba7d4f
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_silver_0b5c0380
+    src_ui_palette_e2eed87a -->|method| src_ui_palette_emerald_7e16150e
     src_main_main_24787d5c -->|calls| src_main_run_interactive_b44e2b1c
-    src_main_main_24787d5c -->|calls| src_main_execute_task_b09c92de
-    src_main_run_interactive_b44e2b1c -->|calls| src_main_execute_task_b09c92de
-    src_main_3231ff52 -->|imports| src_config_config_path_1ef8fc52
-    src_main_3231ff52 -->|imports| src_config_credentials_path_960766e7
+    src_ui_palette_cyan_cmd_b5143c9b -->|calls| src_ui_palette_wrap_abd8de30
+    src_ui_palette_emerald_7e16150e -->|calls| src_ui_palette_wrap_abd8de30
+    src_ui_palette_silver_0b5c0380 -->|calls| src_ui_palette_wrap_abd8de30
+    src_ui_palette_slate_b5ba7d4f -->|calls| src_ui_palette_wrap_abd8de30
+    src_ui_palette_steel_bold_8ac88a86 -->|calls| src_ui_palette_wrap_abd8de30
     src_main_3231ff52 -->|imports| src_config_config_bef496dc
-    %% Omitted for readability: 71 nodes, 0 edges
+    src_main_3231ff52 -->|imports| src_ui_palette_e2eed87a
+    %% Omitted for readability: 56 nodes, 0 edges
+    class src_ui_palette_e2eed87a klass;
+    class src_ui_palette_new_c7fcd299 function;
+    class src_ui_palette_wrap_abd8de30 function;
+    class src_ui_palette_steel_bold_8ac88a86 function;
+    class src_ui_palette_cyan_cmd_b5143c9b function;
+    class src_ui_palette_slate_b5ba7d4f function;
+    class src_ui_palette_silver_0b5c0380 function;
+    class src_ui_palette_emerald_7e16150e function;
     class src_config_config_bef496dc klass;
     class src_config_config_default_0e5ff01a function;
     class src_config_config_normalize_c6181c43 function;
     class src_config_config_limits_for_065e682d function;
     class src_config_config_effective_api_base_url_38b311e2 api;
-    class src_config_config_dir_3d6a36b6 function;
-    class src_config_home_dir_86cacc44 function;
-    class src_config_config_path_1ef8fc52 function;
-    class src_config_credentials_path_960766e7 function;
-    class src_config_data_dir_c12bf508 function;
     class src_main_3231ff52 module;
     class src_main_main_24787d5c function;
     class src_main_run_interactive_b44e2b1c function;
-    class src_main_execute_task_b09c92de function;
-    class src_rate_limit_ratelimiterror_f292af4e klass;
-    class src_rate_limit_ratelimiterror_fmt_a924320b function;
     class install_install_system_deps_1e57660d function;
     class uninstall_sh_entry_861c8c6c function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
@@ -900,11 +923,11 @@ flowchart LR
 </tr>
 <tr>
   <td>2</td>
-  <td><code>RateLimitConfig</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
-  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>Reads, resolves, or persists project configuration.</td>
+  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>amber()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small><br>+6 more</td>
+  <td>Palette node in src/ui.rs.</td>
 </tr>
 <tr>
   <td>3</td>
@@ -916,14 +939,6 @@ flowchart LR
 </tr>
 <tr>
   <td>4</td>
-  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-class">Module</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>ALLOWED_MODELS</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>btreemap</code><br><code>DEFAULT_MODEL_ID</code><br><small style="color:var(--muted)">src/models.rs</small><br>+8 more</td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>5</td>
   <td><code>.default()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>only three models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -931,15 +946,7 @@ flowchart LR
   <td>.default() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>6</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
-  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>7</td>
+  <td>5</td>
   <td><code>.effective_api_base_url()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-endpoint">API</span></td>
   <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -947,7 +954,7 @@ flowchart LR
   <td>.effective_api_base_url() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>6</td>
   <td><code>.limits_for()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -955,7 +962,7 @@ flowchart LR
   <td>.limits_for() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>7</td>
   <td><code>.normalize()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -963,15 +970,7 @@ flowchart LR
   <td>.normalize() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
-  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>11</td>
+  <td>8</td>
   <td><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
@@ -979,47 +978,7 @@ flowchart LR
   <td>credentials_path() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
-  <td><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>data_dir() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>13</td>
-  <td><code>DEFAULT_API_BASE_URL</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>DEFAULT_API_BASE_URL node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>14</td>
-  <td><code>default_config_has_only_three_models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>15</td>
-  <td><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>ensure_private_dir() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>16</td>
-  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>home_dir() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>17</td>
+  <td>9</td>
   <td><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-endpoint">API</span></td>
   <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1027,7 +986,7 @@ flowchart LR
   <td>load_api_key() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>10</td>
   <td><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1035,23 +994,7 @@ flowchart LR
   <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
-  <td>19</td>
-  <td><code>mask_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>mask_api_key() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>20</td>
-  <td><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>mask_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>masks_api_keys_safely() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>21</td>
+  <td>11</td>
   <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1059,23 +1002,7 @@ flowchart LR
   <td>memory_db_path() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>22</td>
-  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>save_api_key() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>23</td>
-  <td><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>24</td>
+  <td>12</td>
   <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
@@ -1083,7 +1010,7 @@ flowchart LR
   <td>main.rs node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>25</td>
+  <td>13</td>
   <td><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>handle_model_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1091,7 +1018,23 @@ flowchart LR
   <td>apply_model_selection() node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>26</td>
+  <td>14</td>
+  <td><code>confirm_if_high_risk()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>confirm_if_high_risk() node in src/main.rs.</td>
+</tr>
+<tr>
+  <td>15</td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>build_plan_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>confirm_if_high_risk()</code><br><small style="color:var(--muted)">src/main.rs</small><br>+8 more</td>
+  <td>execute_task() node in src/main.rs.</td>
+</tr>
+<tr>
+  <td>16</td>
   <td><code>handle_clear_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1099,7 +1042,7 @@ flowchart LR
   <td>handle_clear_cmd() node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>27</td>
+  <td>17</td>
   <td><code>handle_memory_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1107,7 +1050,7 @@ flowchart LR
   <td>handle_memory_cmd() node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>28</td>
+  <td>18</td>
   <td><code>handle_model_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1115,7 +1058,7 @@ flowchart LR
   <td>handle_model_cmd() node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>29</td>
+  <td>19</td>
   <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1123,12 +1066,92 @@ flowchart LR
   <td>handle_status_cmd() node in src/main.rs.</td>
 </tr>
 <tr>
-  <td>30</td>
+  <td>20</td>
   <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
   <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_clear_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_memory_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br>+6 more</td>
   <td>main() node in src/main.rs.</td>
+</tr>
+<tr>
+  <td>21</td>
+  <td><code>print_help()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>print_help() node in src/main.rs.</td>
+</tr>
+<tr>
+  <td>22</td>
+  <td><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small><br>+6 more</td>
+  <td>run_interactive() node in src/main.rs.</td>
+</tr>
+<tr>
+  <td>23</td>
+  <td><code>format_relative_age()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>handle_memory_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>recall_for_prompt()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>format_relative_age() node in src/memory.rs.</td>
+</tr>
+<tr>
+  <td>24</td>
+  <td><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br>+4 more</td>
+  <td>No direct outbound edge</td>
+  <td>find_model_by_id() node in src/models.rs.</td>
+</tr>
+<tr>
+  <td>25</td>
+  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>current_usage() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>26</td>
+  <td><code>estimate_tokens()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>estimate_tokens() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>27</td>
+  <td><code>finalize_tokens()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>finalize_tokens() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>28</td>
+  <td><code>rollback_reservation()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>rollback_reservation() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>29</td>
+  <td><code>Connection</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>Connection node in project.</td>
+</tr>
+<tr>
+  <td>30</td>
+  <td><code>ui.rs</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>env</code></td>
+  <td>ui.rs node in src/ui.rs.</td>
 </tr>
 </table>
 
@@ -1137,87 +1160,297 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/config.rs</code></td><td>22 nodes</td></tr>
-<tr><td><code>install.sh</code></td><td>19 nodes</td></tr>
-<tr><td><code>src/rate_limit.rs</code></td><td>13 nodes</td></tr>
+      <tr><td><code>install.sh</code></td><td>21 nodes</td></tr>
+<tr><td><code>src/ui.rs</code></td><td>14 nodes</td></tr>
 <tr><td><code>src/main.rs</code></td><td>11 nodes</td></tr>
+<tr><td><code>src/config.rs</code></td><td>9 nodes</td></tr>
 <tr><td><code>uninstall.sh</code></td><td>9 nodes</td></tr>
-<tr><td><code>src/gemini.rs</code></td><td>1 nodes</td></tr>
+<tr><td><code>src/rate_limit.rs</code></td><td>4 nodes</td></tr>
 <tr><td><code>src/memory.rs</code></td><td>1 nodes</td></tr>
 <tr><td><code>src/models.rs</code></td><td>1 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x94, contains x40, imports x28, defines x24. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x84, defines x26, references x24, imports x17. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 5. Security & Global Graph ====== -->
-<h2 id="security-global">5. Security &amp; Global Graph</h2>
-<p>Security &amp; Global Graph groups implementation around safetyrs, target, commands, path, mostly in src/safety.rs. This section covers 19 nodes and 33 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 5. Serving API ====== -->
+<h2 id="serve-api">5. Serving API</h2>
+<p>Serving API groups implementation around configrs, config, dir, api, mostly in src/config.rs. This section covers 15 nodes and 23 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Security &amp; Global Graph (19 nodes, 33 edges)
-    subgraph security_global_src_safety_rs_45a86aa3["src/safety.rs"]
-        src_safety_assess_command_6b616571("assess_command()<br/><small>src/safety.rs</small>")
-        src_safety_7aeae0e4("safety.rs")
-        src_safety_check_redirections_8f16a001("check_redirections()<br/><small>src/safety.rs</small>")
-        src_safety_high_risk_commands_trigger_confirmati_c3a2ed0f("commands trigger confirmation()<br/><small>src/safety.rs</small>")
-        src_safety_safe_commands_pass_without_prompt_b0f6620a("pass without prompt()<br/><small>src/safety.rs</small>")
-        src_safety_has_pipe_to_shell_e8c4b68f("has_pipe_to_shell()<br/><small>src/safety.rs</small>")
-        src_safety_split_segments_fdcfd932("split_segments()<br/><small>src/safety.rs</small>")
-        src_safety_tokenize_simple_cf3ad2cd("tokenize_simple()<br/><small>src/safety.rs</small>")
-        src_safety_is_env_assignment_e1dbc1e2("is_env_assignment()<br/><small>src/safety.rs</small>")
-        src_safety_is_catastrophic_target_c1008f84("is_catastrophic_target()<br/><small>src/safety.rs</small>")
-        src_safety_resolves_outside_cwd_6b258acf("resolves_outside_cwd()<br/><small>src/safety.rs</small>")
-        src_safety_looks_like_path_arg_6bd01568("looks_like_path_arg()<br/><small>src/safety.rs</small>")
-        src_safety_extract_redirect_target_acf97dbe("extract_redirect_target()<br/><small>src/safety.rs</small>")
-        src_safety_normalize_path_379e8b45("normalize_path()<br/><small>src/safety.rs</small>")
-        src_safety_risklevel_highrisk_d6972b34("HighRisk<br/><small>src/safety.rs</small>")
-        src_safety_risklevel_1c2e9c5c("RiskLevel<br/><small>src/safety.rs</small>")
+    %% Section: Serving API (15 nodes, 23 edges)
+    subgraph serve_api_src_config_rs_07655874["src/config.rs"]
+        src_config_f55793b8("config.rs")
+        src_config_save_config_ac888eaa("save_config()<br/><small>src/config.rs</small>")
+        src_config_save_api_key_ac8715db("save_api_key()<br/><small>src/config.rs</small>")
+        src_config_data_dir_c12bf508("data_dir()<br/><small>src/config.rs</small>")
+        src_config_masks_api_keys_safely_12bc15df("masks_api_keys_safely()<br/><small>src/config.rs</small>")
+        src_config_config_path_1ef8fc52("config_path()<br/><small>src/config.rs</small>")
+        src_config_config_dir_3d6a36b6("config_dir()<br/><small>src/config.rs</small>")
+        src_config_home_dir_86cacc44("home_dir()<br/><small>src/config.rs</small>")
+        src_config_ensure_private_dir_c5c916b2("ensure_private_dir()<br/><small>src/config.rs</small>")
+        src_config_mask_api_key_cc477754("mask_api_key()<br/><small>src/config.rs</small>")
+        src_config_default_api_base_url_a1500043("DEFAULT_API_BASE_URL<br/><small>src/config.rs</small>")
+        src_config_default_config_has_only_three_models_32d971be("only three models()<br/><small>src/config.rs</small>")
     end
-    subgraph security_global_External_generated_3fe5b8bb["External / generated"]
-        component_335c4c1e("component")
+    subgraph serve_api_External_generated_a71e9f44["External / generated"]
+        serialize_8b98a923("serialize")
+        btreemap_35a86139("btreemap")
         pathbuf_6ab6e8e8("pathbuf")
     end
-    src_safety_assess_command_6b616571 -->|calls| src_safety_has_pipe_to_shell_e8c4b68f
-    src_safety_assess_command_6b616571 -->|calls| src_safety_split_segments_fdcfd932
-    src_safety_assess_command_6b616571 -->|calls| src_safety_tokenize_simple_cf3ad2cd
-    src_safety_assess_command_6b616571 -->|calls| src_safety_check_redirections_8f16a001
-    src_safety_assess_command_6b616571 -->|calls| src_safety_is_env_assignment_e1dbc1e2
-    src_safety_assess_command_6b616571 -->|calls| src_safety_is_catastrophic_target_c1008f84
-    src_safety_assess_command_6b616571 -->|calls| src_safety_resolves_outside_cwd_6b258acf
-    src_safety_assess_command_6b616571 -->|calls| src_safety_looks_like_path_arg_6bd01568
-    src_safety_check_redirections_8f16a001 -->|calls| src_safety_extract_redirect_target_acf97dbe
+    src_config_config_dir_3d6a36b6 -->|calls| src_config_home_dir_86cacc44
+    src_config_config_path_1ef8fc52 -->|calls| src_config_config_dir_3d6a36b6
+    src_config_data_dir_c12bf508 -->|calls| src_config_home_dir_86cacc44
+    src_config_save_api_key_ac8715db -->|calls| src_config_config_dir_3d6a36b6
+    src_config_save_api_key_ac8715db -->|calls| src_config_ensure_private_dir_c5c916b2
+    src_config_save_config_ac888eaa -->|calls| src_config_config_dir_3d6a36b6
+    src_config_save_config_ac888eaa -->|calls| src_config_ensure_private_dir_c5c916b2
+    src_config_save_config_ac888eaa -->|calls| src_config_config_path_1ef8fc52
+    src_config_f55793b8 -->|imports| serialize_8b98a923
+    src_config_f55793b8 -->|imports| btreemap_35a86139
+    src_config_f55793b8 -->|imports| pathbuf_6ab6e8e8
+    src_config_masks_api_keys_safely_12bc15df -->|calls| src_config_mask_api_key_cc477754
+    class src_config_f55793b8 module;
+    class src_config_save_config_ac888eaa function;
+    class src_config_save_api_key_ac8715db api;
+    class src_config_data_dir_c12bf508 function;
+    class src_config_masks_api_keys_safely_12bc15df api;
+    class src_config_config_path_1ef8fc52 function;
+    class src_config_config_dir_3d6a36b6 function;
+    class src_config_home_dir_86cacc44 function;
+    class src_config_ensure_private_dir_c5c916b2 function;
+    class src_config_mask_api_key_cc477754 api;
+    class src_config_default_api_base_url_a1500043 api;
+    class src_config_default_config_has_only_three_models_32d971be function;
+    class serialize_8b98a923 function;
+    class btreemap_35a86139 function;
+    class pathbuf_6ab6e8e8 function;
+    classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
+    classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
+    classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
+    classDef klass fill:#064e3b,stroke:#34d399,color:#d1fae5,stroke-width:1px;
+    classDef ui fill:#831843,stroke:#f472b6,color:#fce7f3,stroke-width:1px;
+    classDef module fill:#172554,stroke:#60a5fa,color:#dbeafe,stroke-width:1px;
+    classDef test fill:#3f3f46,stroke:#a1a1aa,color:#f4f4f5,stroke-width:1px;
+    classDef concept fill:#292524,stroke:#a8a29e,color:#fafaf9,stroke-dasharray:4 3;
+    classDef function fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1px;
+</div>
+
+<h3>Call Details</h3>
+<table class="call-table">
+<tr>
+  <th style="width:5%">#</th>
+  <th style="width:28%">Node</th>
+  <th style="width:10%">Type</th>
+  <th style="width:17%">Caller</th>
+  <th style="width:20%">Callees</th>
+  <th style="width:20%">Description</th>
+</tr>
+<tr>
+  <td>1</td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>ALLOWED_MODELS</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>btreemap</code><br><code>DEFAULT_MODEL_ID</code><br><small style="color:var(--muted)">src/models.rs</small><br>+8 more</td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
+  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>data_dir() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><code>DEFAULT_API_BASE_URL</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>DEFAULT_API_BASE_URL node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><code>default_config_has_only_three_models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>ensure_private_dir() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>home_dir() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td><code>mask_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>mask_api_key() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>10</td>
+  <td><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>mask_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>masks_api_keys_safely() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>11</td>
+  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>save_api_key() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>12</td>
+  <td><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>13</td>
+  <td><code>btreemap</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>btreemap node in project.</td>
+</tr>
+<tr>
+  <td>14</td>
+  <td><code>pathbuf</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>safety.rs</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>pathbuf node in project.</td>
+</tr>
+<tr>
+  <td>15</td>
+  <td><code>serialize</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>serialize node in project.</td>
+</tr>
+</table>
+
+<div class="grid">
+  <div class="card">
+    <h4>Key Files</h4>
+    <table style="width:100%;font-size:0.85rem;">
+      <tr><th>File</th><th>Coverage</th></tr>
+      <tr><td><code>src/config.rs</code></td><td>12 nodes</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h4>Design Notes</h4>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x11, calls x9, imports x3. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+  </div>
+</div>
+<hr>
+
+<!-- ====== 6. Security & Global Graph ====== -->
+<h2 id="security-global">6. Security &amp; Global Graph</h2>
+<p>Security &amp; Global Graph groups implementation around safetyrs, assess, extract, target, mostly in src/safety.rs. This section covers 25 nodes and 47 internal edges; the diagram shows only representative relationships to stay readable.</p>
+
+<div class="mermaid">
+%%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
+flowchart LR
+    %% Section: Security &amp; Global Graph (25 nodes, 47 edges)
+    src_safety_assess_tokens_b08ccc38("assess_tokens()<br/><small>src/safety.rs</small>")
+    src_safety_assess_into_ab6d62a4("assess_into()<br/><small>src/safety.rs</small>")
+    src_safety_check_redirections_8f16a001("check_redirections()<br/><small>src/safety.rs</small>")
+    src_safety_7aeae0e4("safety.rs")
+    src_safety_high_risk_commands_trigger_confirmati_c3a2ed0f("commands trigger confirmation()<br/><small>src/safety.rs</small>")
+    src_safety_safe_commands_pass_without_prompt_b0f6620a("pass without prompt()<br/><small>src/safety.rs</small>")
+    src_safety_assess_command_6b616571("assess_command()<br/><small>src/safety.rs</small>")
+    src_safety_has_pipe_to_shell_e8c4b68f("has_pipe_to_shell()<br/><small>src/safety.rs</small>")
+    src_safety_split_segments_fdcfd932("split_segments()<br/><small>src/safety.rs</small>")
+    src_safety_tokenize_simple_cf3ad2cd("tokenize_simple()<br/><small>src/safety.rs</small>")
+    src_safety_extract_shell_c_arg_6cf036df("extract_shell_c_arg()<br/><small>src/safety.rs</small>")
+    src_safety_is_catastrophic_target_c1008f84("is_catastrophic_target()<br/><small>src/safety.rs</small>")
+    src_safety_resolves_outside_cwd_6b258acf("resolves_outside_cwd()<br/><small>src/safety.rs</small>")
+    src_safety_looks_like_path_arg_6bd01568("looks_like_path_arg()<br/><small>src/safety.rs</small>")
+    src_safety_extract_target_dir_flag_47927e87("extract_target_dir_flag()<br/><small>src/safety.rs</small>")
+    src_safety_is_env_assignment_e1dbc1e2("is_env_assignment()<br/><small>src/safety.rs</small>")
+    src_safety_skip_simple_flags_295720d6("skip_simple_flags()<br/><small>src/safety.rs</small>")
+    src_safety_skip_flags_with_arg_99e0d307("skip_flags_with_arg()<br/><small>src/safety.rs</small>")
+    src_safety_assess_command_6b616571 -->|calls| src_safety_assess_into_ab6d62a4
+    src_safety_assess_into_ab6d62a4 -->|calls| src_safety_has_pipe_to_shell_e8c4b68f
+    src_safety_assess_into_ab6d62a4 -->|calls| src_safety_split_segments_fdcfd932
+    src_safety_assess_into_ab6d62a4 -->|calls| src_safety_tokenize_simple_cf3ad2cd
+    src_safety_assess_into_ab6d62a4 -->|calls| src_safety_check_redirections_8f16a001
+    src_safety_assess_into_ab6d62a4 -->|calls| src_safety_assess_tokens_b08ccc38
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_extract_shell_c_arg_6cf036df
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_is_catastrophic_target_c1008f84
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_resolves_outside_cwd_6b258acf
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_looks_like_path_arg_6bd01568
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_extract_target_dir_flag_47927e87
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_is_env_assignment_e1dbc1e2
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_skip_simple_flags_295720d6
+    src_safety_assess_tokens_b08ccc38 -->|calls| src_safety_skip_flags_with_arg_99e0d307
     src_safety_check_redirections_8f16a001 -->|calls| src_safety_resolves_outside_cwd_6b258acf
-    src_safety_resolves_outside_cwd_6b258acf -->|calls| src_safety_normalize_path_379e8b45
-    src_safety_7aeae0e4 -->|imports| component_335c4c1e
-    src_safety_7aeae0e4 -->|imports| pathbuf_6ab6e8e8
     src_safety_high_risk_commands_trigger_confirmati_c3a2ed0f -->|calls| src_safety_assess_command_6b616571
     src_safety_safe_commands_pass_without_prompt_b0f6620a -->|calls| src_safety_assess_command_6b616571
-    %% Omitted for readability: 1 nodes, 0 edges
-    class src_safety_assess_command_6b616571 entry;
-    class src_safety_7aeae0e4 module;
+    %% Omitted for readability: 7 nodes, 0 edges
+    class src_safety_assess_tokens_b08ccc38 async;
+    class src_safety_assess_into_ab6d62a4 async;
     class src_safety_check_redirections_8f16a001 function;
+    class src_safety_7aeae0e4 module;
     class src_safety_high_risk_commands_trigger_confirmati_c3a2ed0f entry;
     class src_safety_safe_commands_pass_without_prompt_b0f6620a entry;
+    class src_safety_assess_command_6b616571 entry;
     class src_safety_has_pipe_to_shell_e8c4b68f function;
     class src_safety_split_segments_fdcfd932 function;
     class src_safety_tokenize_simple_cf3ad2cd function;
-    class src_safety_is_env_assignment_e1dbc1e2 function;
+    class src_safety_extract_shell_c_arg_6cf036df function;
     class src_safety_is_catastrophic_target_c1008f84 function;
     class src_safety_resolves_outside_cwd_6b258acf function;
     class src_safety_looks_like_path_arg_6bd01568 function;
-    class src_safety_extract_redirect_target_acf97dbe function;
-    class src_safety_normalize_path_379e8b45 function;
-    class src_safety_risklevel_highrisk_d6972b34 klass;
-    class src_safety_risklevel_1c2e9c5c klass;
-    class component_335c4c1e ui;
-    class pathbuf_6ab6e8e8 function;
+    class src_safety_extract_target_dir_flag_47927e87 function;
+    class src_safety_is_env_assignment_e1dbc1e2 function;
+    class src_safety_skip_simple_flags_295720d6 function;
+    class src_safety_skip_flags_with_arg_99e0d307 function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -1260,19 +1493,35 @@ flowchart LR
   <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
   <td><code>commands trigger confirmation()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>confirm_if_high_risk()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
-  <td><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>has_pipe_to_shell()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>is_catastrophic_target()</code><br><small style="color:var(--muted)">src/safety.rs</small><br>+5 more</td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>assess_command() node in src/safety.rs.</td>
 </tr>
 <tr>
   <td>4</td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-async">Async</span></td>
+  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>has_pipe_to_shell()</code><br><small style="color:var(--muted)">src/safety.rs</small><br>+2 more</td>
+  <td>assess_into() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-async">Async</span></td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>extract_shell_c_arg()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>extract_target_dir_flag()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>is_catastrophic_target()</code><br><small style="color:var(--muted)">src/safety.rs</small><br>+6 more</td>
+  <td>assess_tokens() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>6</td>
   <td><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><code>extract_redirect_target()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>resolves_outside_cwd()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>check_redirections() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>5</td>
+  <td>7</td>
   <td><code>extract_redirect_target()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
@@ -1280,15 +1529,31 @@ flowchart LR
   <td>extract_redirect_target() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>6</td>
+  <td>8</td>
+  <td><code>extract_shell_c_arg()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>extract_shell_c_arg() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td><code>extract_target_dir_flag()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>extract_target_dir_flag() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>10</td>
   <td><code>has_pipe_to_shell()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>has_pipe_to_shell() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>11</td>
   <td><code>high_risk_commands_trigger_confirmation()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
@@ -1296,31 +1561,31 @@ flowchart LR
   <td>high_risk_commands_trigger_confirmation() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>12</td>
   <td><code>is_catastrophic_target()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>is_catastrophic_target() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>13</td>
   <td><code>is_env_assignment()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>skip_env_prefix()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>is_env_assignment() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>14</td>
   <td><code>looks_like_path_arg()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>looks_like_path_arg() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>15</td>
   <td><code>normalize_path()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>resolves_outside_cwd()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
@@ -1328,15 +1593,15 @@ flowchart LR
   <td>normalize_path() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>16</td>
   <td><code>resolves_outside_cwd()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small><br><code>check_redirections()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><code>normalize_path()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>resolves_outside_cwd() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>17</td>
   <td><code>HighRisk</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1344,7 +1609,7 @@ flowchart LR
   <td>HighRisk node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>18</td>
   <td><code>Safe</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1352,7 +1617,7 @@ flowchart LR
   <td>Safe node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>19</td>
   <td><code>safe_commands_pass_without_prompt()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
@@ -1360,36 +1625,52 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>20</td>
+  <td><code>skip_env_prefix()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>is_env_assignment()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>skip_env_prefix() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>21</td>
+  <td><code>skip_flags_with_arg()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>skip_flags_with_arg() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>22</td>
+  <td><code>skip_simple_flags()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>assess_tokens()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>skip_simple_flags() node in src/safety.rs.</td>
+</tr>
+<tr>
+  <td>23</td>
   <td><code>split_segments()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>split_segments() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>24</td>
   <td><code>tokenize_simple()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
+  <td><code>assess_into()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>tokenize_simple() node in src/safety.rs.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>25</td>
   <td><code>component</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-hook">UI</span></td>
   <td><code>safety.rs</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
   <td>No direct outbound edge</td>
   <td>component node in project.</td>
-</tr>
-<tr>
-  <td>19</td>
-  <td><code>pathbuf</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>safety.rs</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>pathbuf node in project.</td>
 </tr>
 </table>
 
@@ -1398,24 +1679,24 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/safety.rs</code></td><td>17 nodes</td></tr>
+      <tr><td><code>src/safety.rs</code></td><td>24 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x14, calls x13, case of x2, imports x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x21, calls x21, case of x2, references x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 6. Tests & Fixtures ====== -->
-<h2 id="tests-fixtures">6. Tests &amp; Fixtures</h2>
-<p>Tests &amp; Fixtures groups implementation around cli, integrationrs, tests, executorrs, mostly in tests/cli_integration.rs, src/executor.rs. This section covers 37 nodes and 73 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 7. Tests & Fixtures ====== -->
+<h2 id="tests-fixtures">7. Tests &amp; Fixtures</h2>
+<p>Tests &amp; Fixtures groups implementation around cli, integrationrs, tests, executorrs, mostly in tests/cli_integration.rs, src/executor.rs. This section covers 36 nodes and 71 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Tests &amp; Fixtures (37 nodes, 73 edges)
+    %% Section: Tests &amp; Fixtures (36 nodes, 71 edges)
     subgraph tests_fixtures_tests_cli_integration_rs_7c94ecd8["tests/cli_integration.rs"]
         tests_cli_integration_b006f8bf("cli_integration.rs")
         tests_cli_integration_test_failure_auto_retry_an_692237c8("chunked memory recall()<br/><small>tests/cli_integration.rs</small>")
@@ -1461,7 +1742,7 @@ flowchart LR
     tests_cli_integration_test_oneshot_chmod_execute_c7d686b6 -->|calls| tests_cli_integration_tempworkspace_new_41dcf8f9
     tests_cli_integration_test_oneshot_chmod_execute_c7d686b6 -->|calls| tests_cli_integration_mockgeminiserver_start_ad359fb8
     tests_cli_integration_test_oneshot_chmod_execute_c7d686b6 -->|calls| tests_cli_integration_tempworkspace_cmd_3b66de02
-    %% Omitted for readability: 19 nodes, 0 edges
+    %% Omitted for readability: 18 nodes, 0 edges
     class tests_cli_integration_b006f8bf test;
     class tests_cli_integration_test_failure_auto_retry_an_692237c8 test;
     class tests_cli_integration_test_model_command_and_rat_a77c191c test;
@@ -1585,7 +1866,7 @@ flowchart LR
   <td>11</td>
   <td><code>run_command()</code><br><small style="color:var(--muted)">src/executor.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
-  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>External entry / no inbound edge</td>
   <td><code>posix_shell()</code><br><small style="color:var(--muted)">src/executor.rs</small><br><code>read_and_forward()</code><br><small style="color:var(--muted)">src/executor.rs</small></td>
   <td>run_command() node in src/executor.rs.</td>
 </tr>
@@ -1754,67 +2035,64 @@ flowchart LR
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x26, imports x17, contains x15, references x9. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x26, imports x15, contains x15, references x9. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 7. Uirs Palette Colors ====== -->
-<h2 id="uirs-palette-colors">7. Uirs Palette Colors</h2>
-<p>Uirs Palette Colors groups implementation around uirs, palette, colors, enabled, mostly in src/ui.rs. This section covers 14 nodes and 22 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 8. Rate Limitrs Window ====== -->
+<h2 id="rate-limitrs-window">8. Rate Limitrs Window</h2>
+<p>Rate Limitrs Window groups implementation around rate, limitrs, window, unix, mostly in src/rate_limit.rs, src/config.rs. This section covers 16 nodes and 20 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Uirs Palette Colors (14 nodes, 22 edges)
-    subgraph uirs_palette_colors_src_ui_rs_9ed6c669["src/ui.rs"]
-        src_ui_palette_e2eed87a("Palette<br/><small>src/ui.rs</small>")
-        src_ui_8288ccb3("ui.rs")
-        src_ui_palette_amber_61d8a3d5("amber()<br/><small>src/ui.rs</small>")
-        src_ui_palette_crimson_bfcdd265("crimson()<br/><small>src/ui.rs</small>")
-        src_ui_palette_cyan_cmd_b5143c9b("cyan_cmd()<br/><small>src/ui.rs</small>")
-        src_ui_palette_emerald_7e16150e("emerald()<br/><small>src/ui.rs</small>")
-        src_ui_palette_new_c7fcd299("new()<br/><small>src/ui.rs</small>")
-        src_ui_palette_wrap_abd8de30("wrap()<br/><small>src/ui.rs</small>")
-        src_ui_palette_steel_bold_8ac88a86("steel_bold()<br/><small>src/ui.rs</small>")
-        src_ui_palette_slate_b5ba7d4f("slate()<br/><small>src/ui.rs</small>")
-        src_ui_palette_silver_0b5c0380("silver()<br/><small>src/ui.rs</small>")
-        src_ui_colors_enabled_d2cb91c5("colors_enabled()<br/><small>src/ui.rs</small>")
-        src_ui_print_command_line_53cb1bc8("print_command_line()<br/><small>src/ui.rs</small>")
+    %% Section: Rate Limitrs Window (16 nodes, 20 edges)
+    subgraph rate_limitrs_window_src_rate_limit_rs_5a691886["src/rate_limit.rs"]
+        src_rate_limit_3e3d043e("rate_limit.rs")
+        src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476("tpm sliding window()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_ratelimiterror_f292af4e("RateLimitError<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_reserve_slot_eb87d518("reserve_slot()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_ratelimiterror_fmt_a924320b("fmt()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_now_unix_ms_48414bcb("now_unix_ms()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_retention_ms_1d6cb0e5("RETENTION_MS<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_reservation_4a495b1d("Reservation<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_window_ms_b6853d74("WINDOW_MS<br/><small>src/rate_limit.rs</small>")
     end
-    env_920f8f58("env")
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_new_c7fcd299
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_wrap_abd8de30
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_steel_bold_8ac88a86
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_cyan_cmd_b5143c9b
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_slate_b5ba7d4f
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_silver_0b5c0380
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_emerald_7e16150e
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_amber_61d8a3d5
-    src_ui_palette_e2eed87a -->|method| src_ui_palette_crimson_bfcdd265
-    src_ui_palette_amber_61d8a3d5 -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_crimson_bfcdd265 -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_cyan_cmd_b5143c9b -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_emerald_7e16150e -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_new_c7fcd299 -->|calls| src_ui_colors_enabled_d2cb91c5
-    src_ui_palette_silver_0b5c0380 -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_slate_b5ba7d4f -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_palette_steel_bold_8ac88a86 -->|calls| src_ui_palette_wrap_abd8de30
-    src_ui_8288ccb3 -->|imports| env_920f8f58
-    class src_ui_palette_e2eed87a klass;
-    class src_ui_8288ccb3 module;
-    class src_ui_palette_amber_61d8a3d5 function;
-    class src_ui_palette_crimson_bfcdd265 function;
-    class src_ui_palette_cyan_cmd_b5143c9b function;
-    class src_ui_palette_emerald_7e16150e function;
-    class src_ui_palette_new_c7fcd299 function;
-    class src_ui_palette_wrap_abd8de30 function;
-    class src_ui_palette_steel_bold_8ac88a86 function;
-    class src_ui_palette_slate_b5ba7d4f function;
-    class src_ui_palette_silver_0b5c0380 function;
-    class src_ui_colors_enabled_d2cb91c5 function;
-    class src_ui_print_command_line_53cb1bc8 entry;
-    class env_920f8f58 function;
+    subgraph rate_limitrs_window_External_generated_bb27be7b["External / generated"]
+        params_fd7b034e("params")
+        transactionbehavior_66c3d871("transactionbehavior")
+        thread_c283e375("thread")
+        systemtime_97f7a4f0("systemtime")
+        unix_epoch_422941d0("unix_epoch")
+        formatter_6233e974("Formatter")
+    end
+    src_config_ratelimitconfig_a482c9c6("RateLimitConfig<br/><small>src/config.rs</small>")
+    src_rate_limit_ratelimiterror_f292af4e -->|method| src_rate_limit_ratelimiterror_fmt_a924320b
+    src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 -->|calls| src_rate_limit_reserve_slot_eb87d518
+    src_rate_limit_reserve_slot_eb87d518 -->|calls| src_rate_limit_now_unix_ms_48414bcb
+    src_rate_limit_3e3d043e -->|imports| src_config_ratelimitconfig_a482c9c6
+    src_rate_limit_3e3d043e -->|imports| params_fd7b034e
+    src_rate_limit_3e3d043e -->|imports| transactionbehavior_66c3d871
+    src_rate_limit_3e3d043e -->|imports| thread_c283e375
+    src_rate_limit_3e3d043e -->|imports| systemtime_97f7a4f0
+    src_rate_limit_3e3d043e -->|imports| unix_epoch_422941d0
+    class src_rate_limit_3e3d043e module;
+    class src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 function;
+    class src_rate_limit_ratelimiterror_f292af4e klass;
+    class src_rate_limit_reserve_slot_eb87d518 function;
+    class src_rate_limit_ratelimiterror_fmt_a924320b function;
+    class src_rate_limit_now_unix_ms_48414bcb function;
+    class src_rate_limit_retention_ms_1d6cb0e5 klass;
+    class src_rate_limit_reservation_4a495b1d klass;
+    class src_rate_limit_window_ms_b6853d74 klass;
+    class params_fd7b034e function;
+    class transactionbehavior_66c3d871 function;
+    class thread_c283e375 function;
+    class systemtime_97f7a4f0 function;
+    class unix_epoch_422941d0 function;
+    class formatter_6233e974 klass;
+    class src_config_ratelimitconfig_a482c9c6 klass;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -1838,115 +2116,131 @@ flowchart LR
 </tr>
 <tr>
   <td>1</td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>RateLimitConfig</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>amber()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small><br>+6 more</td>
-  <td>Palette node in src/ui.rs.</td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
   <td>2</td>
-  <td><code>ui.rs</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-class">Module</span></td>
+  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
-  <td><code>env</code></td>
-  <td>ui.rs node in src/ui.rs.</td>
+  <td><code>fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>RateLimitError node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>3</td>
-  <td><code>colors_enabled()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>new()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>Reservation</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>colors_enabled() node in src/ui.rs.</td>
+  <td>Reservation node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>4</td>
-  <td><code>.amber()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.amber() node in src/ui.rs.</td>
+  <td><code>Formatter</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>Formatter node in project.</td>
 </tr>
 <tr>
   <td>5</td>
-  <td><code>.crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.crimson() node in src/ui.rs.</td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>Connection</code><br><code>duration</code><br><code>env</code><br>+8 more</td>
+  <td>rate_limit.rs node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>6</td>
-  <td><code>.cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>enforces_rpm_and_tpm_sliding_window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.cyan_cmd() node in src/ui.rs.</td>
+  <td>External entry / no inbound edge</td>
+  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>enforces_rpm_and_tpm_sliding_window() node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>7</td>
-  <td><code>.emerald()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.emerald() node in src/ui.rs.</td>
+  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>now_unix_ms() node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>8</td>
-  <td><code>.new()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>.fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>colors_enabled()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.new() node in src/ui.rs.</td>
+  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>.fmt() node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>9</td>
-  <td><code>.silver()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.silver() node in src/ui.rs.</td>
+  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tpm sliding window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>reserve_slot() node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>10</td>
-  <td><code>.slate()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.slate() node in src/ui.rs.</td>
+  <td><code>RETENTION_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>RETENTION_MS node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>11</td>
-  <td><code>.steel_bold()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><code>wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>.steel_bold() node in src/ui.rs.</td>
+  <td><code>WINDOW_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>WINDOW_MS node in src/rate_limit.rs.</td>
 </tr>
 <tr>
   <td>12</td>
-  <td><code>.wrap()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><code>params</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>amber()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small><br>+5 more</td>
+  <td><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>.wrap() node in src/ui.rs.</td>
+  <td>params node in project.</td>
 </tr>
 <tr>
   <td>13</td>
-  <td><code>print_command_line()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-cmd">Entry</span></td>
-  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>systemtime</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>print_command_line() node in src/ui.rs.</td>
+  <td>systemtime node in project.</td>
 </tr>
 <tr>
   <td>14</td>
-  <td><code>env</code><br><small style="color:var(--muted)"></small></td>
+  <td><code>thread</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+3 more</td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>env node in project.</td>
+  <td>thread node in project.</td>
+</tr>
+<tr>
+  <td>15</td>
+  <td><code>transactionbehavior</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>transactionbehavior node in project.</td>
+</tr>
+<tr>
+  <td>16</td>
+  <td><code>unix_epoch</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>unix_epoch node in project.</td>
 </tr>
 </table>
 
@@ -1955,24 +2249,25 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/ui.rs</code></td><td>13 nodes</td></tr>
+      <tr><td><code>src/rate_limit.rs</code></td><td>9 nodes</td></tr>
+<tr><td><code>src/config.rs</code></td><td>1 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: method x9, calls x8, contains x3, imports x1. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x7, imports x6, references x4, calls x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 8. Contextrs Snapshot Max ====== -->
-<h2 id="contextrs-snapshot-max">8. Contextrs Snapshot Max</h2>
-<p>Contextrs Snapshot Max groups implementation around contextrs, snapshot, max, build, mostly in src/context.rs. This section covers 8 nodes and 9 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 9. Contextrs Snapshot Max ====== -->
+<h2 id="contextrs-snapshot-max">9. Contextrs Snapshot Max</h2>
+<p>Contextrs Snapshot Max groups implementation around contextrs, snapshot, max, build, mostly in src/context.rs. This section covers 9 nodes and 10 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Contextrs Snapshot Max (8 nodes, 9 edges)
+    %% Section: Contextrs Snapshot Max (9 nodes, 10 edges)
     subgraph contextrs_snapshot_max_src_context_rs_d447b219["src/context.rs"]
         src_context_0a6dab24("context.rs")
         src_context_snapshot_is_compact_and_contains_cwd_4d24ec41("and contains cwd()<br/><small>src/context.rs</small>")
@@ -1982,11 +2277,13 @@ flowchart LR
         src_context_max_snapshot_chars_4853b493("MAX_SNAPSHOT_CHARS<br/><small>src/context.rs</small>")
     end
     subgraph contextrs_snapshot_max_External_generated_8070cc68["External / generated"]
+        env_920f8f58("env")
         fs_3f4bb586("fs")
         path_3150ecd5("path")
     end
     src_context_build_system_snapshot_4622807f -->|calls| src_context_read_distro_pretty_name_35864291
     src_context_snapshot_is_compact_and_contains_cwd_4d24ec41 -->|calls| src_context_build_system_snapshot_4622807f
+    src_context_0a6dab24 -->|imports| env_920f8f58
     src_context_0a6dab24 -->|imports| fs_3f4bb586
     src_context_0a6dab24 -->|imports| path_3150ecd5
     class src_context_0a6dab24 module;
@@ -1995,6 +2292,7 @@ flowchart LR
     class src_context_read_distro_pretty_name_35864291 function;
     class src_context_max_entries_7fd4edbd klass;
     class src_context_max_snapshot_chars_4853b493 klass;
+    class env_920f8f58 function;
     class fs_3f4bb586 function;
     class path_3150ecd5 function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
@@ -2030,7 +2328,7 @@ flowchart LR
   <td>2</td>
   <td><code>build_system_snapshot()</code><br><small style="color:var(--muted)">src/context.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>and contains cwd()</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>and contains cwd()</code><br><small style="color:var(--muted)">src/context.rs</small></td>
   <td><code>read_distro_pretty_name()</code><br><small style="color:var(--muted)">src/context.rs</small></td>
   <td>build_system_snapshot() node in src/context.rs.</td>
 </tr>
@@ -2068,6 +2366,14 @@ flowchart LR
 </tr>
 <tr>
   <td>7</td>
+  <td><code>env</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+3 more</td>
+  <td>No direct outbound edge</td>
+  <td>env node in project.</td>
+</tr>
+<tr>
+  <td>8</td>
   <td><code>fs</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br>+1 more</td>
@@ -2075,7 +2381,7 @@ flowchart LR
   <td>fs node in project.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>9</td>
   <td><code>path</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small><br>+3 more</td>
@@ -2094,13 +2400,13 @@ flowchart LR
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x5, imports x2, calls x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x5, imports x3, calls x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 9. Terminos Script Load ====== -->
-<h2 id="terminos-script-load">9. Terminos Script Load</h2>
+<!-- ====== 10. Terminos Script Load ====== -->
+<h2 id="terminos-script-load">10. Terminos Script Load</h2>
 <p>Terminos Script Load groups implementation around terminos, script, load, credentials, mostly in terminos. This section covers 4 nodes and 5 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -2187,8 +2493,8 @@ flowchart LR
 </div>
 <hr>
 
-<!-- ====== 10. Terminos Cargotoml ====== -->
-<h2 id="terminos-cargotoml">10. Terminos Cargotoml</h2>
+<!-- ====== 11. Terminos Cargotoml ====== -->
+<h2 id="terminos-cargotoml">11. Terminos Cargotoml</h2>
 <p>Terminos Cargotoml groups implementation around terminos, cargotoml, mostly in Cargo.toml. This section covers 1 nodes and 0 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -2249,18 +2555,18 @@ flowchart LR
   <div class="card">
     <h4>Graph</h4>
     <table style="width:100%;font-size:0.85rem;">
-      <tr><td>Nodes</td><td>232</td></tr>
-      <tr><td>Edges</td><td>532</td></tr>
+      <tr><td>Nodes</td><td>242</td></tr>
+      <tr><td>Edges</td><td>552</td></tr>
       <tr><td>Hyperedges</td><td>0</td></tr>
       <tr><td>Communities</td><td>12</td></tr>
-      <tr><td>Documented Sections</td><td>9</td></tr>
+      <tr><td>Documented Sections</td><td>10</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Edge Confidence</h4>
     <table style="width:100%;font-size:0.85rem;">
-      <tr><td>EXTRACTED</td><td>495</td></tr>
-      <tr><td>INFERRED</td><td>37</td></tr>
+      <tr><td>EXTRACTED</td><td>516</td></tr>
+      <tr><td>INFERRED</td><td>36</td></tr>
       <tr><td>AMBIGUOUS</td><td>0</td></tr>
     </table>
   </div>
@@ -2268,7 +2574,7 @@ flowchart LR
 
 <div style="text-align:center; padding:40px 0; color: var(--muted); font-size:0.9rem;">
   <p>terminos — Architecture Documentation</p>
-  <p>Generated: 2026-11-29 19:26 UTC · graphify callflow-html</p>
+  <p>Generated: 2026-11-29 19:41 UTC · graphify callflow-html</p>
 </div>
 
 </div><!-- .container -->

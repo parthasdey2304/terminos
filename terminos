@@ -10,7 +10,7 @@ load_credentials() {
     return 0
   fi
   if [[ -r "$CRED_FILE" ]]; then
-    while IFS='=' read -r key val; do
+    while IFS='=' read -r key val || [[ -n "${key:-}" ]]; do
       [[ -z "$key" || "$key" =~ ^[[:space:]]*# ]] && continue
       key="${key//export /}"
       key="${key//[[:space:]]/}"
@@ -37,7 +37,7 @@ resolve_core_bin() {
     return 0
   fi
 
-  local self_path script_di
+  local self_path script_dir
   self_path="${BASH_SOURCE[0]}"
   if command -v readlink >/dev/null 2>&1; then
     self_path="$(readlink -f "$self_path" 2>/dev/null || printf '%s' "$self_path")"

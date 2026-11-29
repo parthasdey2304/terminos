@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Terminos Cross-Distro Installe
+# Terminos Cross-Distro Installer
 # Supports Debian/Ubuntu (apt), Fedora/RHEL (dnf/yum), Arch (pacman), openSUSE (zypper), Alpine (apk)
 
 STEEL='\033[1;38;5;33m'
@@ -25,7 +25,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<EOF
-Terminos Installe
+Terminos Installer
 
 Usage: ./install.sh [OPTIONS]
   --prefix <dir>      Install prefix (default: /usr/local)
@@ -95,6 +95,19 @@ EOF
   printf '%b %bTerminos Installer — Secure Low-RAM Linux Terminal Agent%b\n\n' "$RESET" "$SLATE" "$RESET"
 }
 
+TARGET_USER=""
+TARGET_HOME="$HOME"
+if [[ "$(id -u)" -eq 0 && -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  TARGET_USER="$SUDO_USER"
+  if command -v getent >/dev/null 2>&1; then
+    _pw_home="$(getent passwd "$TARGET_USER" | cut -d: -f6 || true)"
+    if [[ -n "$_pw_home" ]]; then
+      TARGET_HOME="$_pw_home"
+    fi
+  fi
+  export HOME="$TARGET_HOME"
+fi
+
 run_priv() {
   if [[ "$(id -u)" -eq 0 ]]; then
     "$@"
@@ -102,6 +115,20 @@ run_priv() {
     sudo "$@"
   else
     "$@"
+  fi
+}
+
+run_as_target_user() {
+  if [[ -n "$TARGET_USER" && "$(id -u)" -eq 0 ]] && command -v sudo >/dev/null 2>&1; then
+    sudo -u "$TARGET_USER" -H "$@"
+  else
+    "$@"
+  fi
+}
+
+chown_target_user() {
+  if [[ -n "$TARGET_USER" && "$(id -u)" -eq 0 ]]; then
+    chown -R "$TARGET_USER:" "$@" 2>/dev/null || chown -R "$TARGET_USER" "$@" 2>/dev/null || true
   fi
 }
 
@@ -124,25 +151,48 @@ ensure_sudo_if_needed() {
 
 detect_distro_family() {
   local id="" id_like=""
-  if [[ -r /etc/os-release ]]; then
-    # shellcheck disable=SC1091
-    . /etc/os-release
+  local os_release="${TERMINOS_OS_RELEASE_FILE:-/etc/os-release}"
+  if [[ -r "$os_release" ]]; then
+    # shellcheck disable=SC1090
+    . "$os_release"
     id="${ID:-}"
     id_like="${ID_LIKE:-}"
   fi
 
   local combined="${id} ${id_like}"
-  if command -v apt-get >/dev/null 2>&1 || [[ "$combined" =~ (debian|ubuntu|mint|pop|kali|raspbian) ]]; then
+  if [[ -z "${TERMINOS_OS_RELEASE_FILE:-}" ]]; then
+    if command -v apt-get >/dev/null 2>&1; then
+      printf 'debian\n'
+      return
+    elif command -v dnf >/dev/null 2>&1; then
+      printf 'fedora\n'
+      return
+    elif command -v yum >/dev/null 2>&1; then
+      printf 'yum\n'
+      return
+    elif command -v pacman >/dev/null 2>&1; then
+      printf 'arch\n'
+      return
+    elif command -v zypper >/dev/null 2>&1; then
+      printf 'suse\n'
+      return
+    elif command -v apk >/dev/null 2>&1; then
+      printf 'alpine\n'
+      return
+    fi
+  fi
+
+  if [[ "$combined" =~ (debian|ubuntu|mint|pop|kali|raspbian) ]]; then
     printf 'debian\n'
-  elif command -v dnf >/dev/null 2>&1 || [[ "$combined" =~ (fedora|rhel|centos|rocky|alma) ]]; then
-    printf 'fedora\n'
-  elif command -v yum >/dev/null 2>&1; then
+  elif [[ "$id" == "centos" ]]; then
     printf 'yum\n'
-  elif command -v pacman >/dev/null 2>&1 || [[ "$combined" =~ (arch|manjaro|endeavouros|cachyos) ]]; then
+  elif [[ "$combined" =~ (fedora|rhel|rocky|alma) ]]; then
+    printf 'fedora\n'
+  elif [[ "$combined" =~ (arch|manjaro|endeavouros|cachyos) ]]; then
     printf 'arch\n'
-  elif command -v zypper >/dev/null 2>&1 || [[ "$combined" =~ (suse|opensuse|sles) ]]; then
+  elif [[ "$combined" =~ (suse|opensuse|sles) ]]; then
     printf 'suse\n'
-  elif command -v apk >/dev/null 2>&1 || [[ "$combined" =~ alpine ]]; then
+  elif [[ "$combined" =~ alpine ]]; then
     printf 'alpine\n'
   else
     printf 'unknown\n'
@@ -156,12 +206,29 @@ deps_missing() {
       return 0
     fi
   done
-  if ! command -v cc >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; then
+
+  local c_compiler=""
+  for cmd in cc gcc clang; do
+    if command -v "$cmd" >/dev/null 2>&1; then
+      c_compiler="$cmd"
+      break
+    fi
+  done
+  if [[ -z "$c_compiler" ]]; then
     return 0
   fi
+  if ! printf '#include <stdio.h>\nint main(void){return 0;}\n' | "$c_compiler" -x c - -o /dev/null >/dev/null 2>&1; then
+    return 0
+  fi
+
   if ! command -v pkg-config >/dev/null 2>&1 && ! command -v pkgconf >/dev/null 2>&1; then
     return 0
   fi
+
+  if [[ ! -f /etc/ssl/certs/ca-certificates.crt && ! -f /etc/pki/tls/certs/ca-bundle.crt && ! -f /etc/ssl/cert.pem ]]; then
+    return 0
+  fi
+
   return 1
 }
 
@@ -184,10 +251,10 @@ install_system_deps() {
   case "$family" in
     debian)
       run_priv apt-get update -qq
-      run_priv apt-get install -y build-essential curl pkg-config ca-certificates sqlite3 libsqlite3-dev libssl-dev
+      run_priv env DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential curl pkg-config ca-certificates sqlite3 libsqlite3-dev libssl-dev
       ;;
     fedora)
-      run_priv dnf install -y gcc gcc-c++ make curl pkgconf-pkg-config ca-certificates sqlite sqlite-devel openssl-devel
+      run_priv dnf install -y --allowerasing gcc gcc-c++ make curl pkgconf-pkg-config ca-certificates sqlite sqlite-devel openssl-devel
       ;;
     yum)
       run_priv yum install -y gcc gcc-c++ make curl pkgconfig ca-certificates sqlite sqlite-devel openssl-devel
@@ -202,7 +269,7 @@ install_system_deps() {
       run_priv apk add --no-cache build-base curl pkgconf ca-certificates sqlite sqlite-dev openssl-dev bash
       ;;
     *)
-      log_warn "Unrecognized distro/package manager. Please ensure gcc/cc, make, curl, pkg-config, and sqlite3 are installed."
+      log_warn "Unrecognized distro/package manager. Please ensure gcc/cc, make, curl, pkg-config, ca-certificates, and sqlite3 are installed."
       ;;
   esac
   log_ok "System dependencies ready."
@@ -222,8 +289,8 @@ ensure_rust_installed() {
 
   if command -v rustup >/dev/null 2>&1; then
     log_info "Configuring default stable Rust toolchain via rustup..."
-    rustup toolchain install stable --profile minimal >/dev/null 2>&1 || rustup default stable
-    rustup default stable >/dev/null 2>&1 || true
+    run_as_target_user rustup toolchain install stable --profile minimal >/dev/null 2>&1 || run_as_target_user rustup default stable
+    run_as_target_user rustup default stable >/dev/null 2>&1 || true
     if rustc --version >/dev/null 2>&1 && cargo --version >/dev/null 2>&1; then
       log_ok "Rust toolchain ready: $(rustc --version)"
       return 0
@@ -231,7 +298,7 @@ ensure_rust_installed() {
   fi
 
   log_info "Rust toolchain not found — installing via rustup..."
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+  run_as_target_user bash -c "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y"
 
   if [[ -f "$HOME/.cargo/env" ]]; then
     # shellcheck disable=SC1091
@@ -249,7 +316,7 @@ ensure_rust_installed() {
 
 build_terminos() {
   log_info "Building terminos-core (release profile)..."
-  (cd "$SCRIPT_DIR" && cargo build --release)
+  (cd "$SCRIPT_DIR" && run_as_target_user env "PATH=$PATH" cargo build --release)
   if [[ ! -x "$SCRIPT_DIR/target/release/terminos-core" ]]; then
     log_err "Build failed: target/release/terminos-core missing."
     exit 1
@@ -260,14 +327,12 @@ build_terminos() {
 install_binaries() {
   local bin_dir="$PREFIX/bin"
   local need_priv=0
-  if [[ -d "$bin_dir" ]]; then
-    [[ ! -w "$bin_dir" ]] && need_priv=1
-  elif [[ -d "$PREFIX" ]]; then
-    [[ ! -w "$PREFIX" ]] && need_priv=1
-  else
-    local parent_di
-    parent_dir="$(dirname "$PREFIX")"
-    [[ ! -w "$parent_dir" ]] && need_priv=1
+  local probe_dir="$bin_dir"
+  while [[ ! -e "$probe_dir" && "$probe_dir" != "/" ]]; do
+    probe_dir="$(dirname "$probe_dir")"
+  done
+  if [[ ! -w "$probe_dir" ]]; then
+    need_priv=1
   fi
 
   if [[ "$need_priv" -eq 1 ]]; then
@@ -325,7 +390,7 @@ case ":\$PATH:" in
   *) export PATH="$bin_dir:\$PATH" ;;
 esac
 if [ -r "$cred_file" ]; then
-  while IFS='=' read -r _k _v; do
+  while IFS='=' read -r _k _v || [ -n "\${_k:-}" ]; do
     case "\$_k" in
       TERMINOS_GEMINI_API_KEY|GEMINI_API_KEY)
         _v="\${_v#\"}"; _v="\${_v%\"}"; _v="\${_v#\'}"; _v="\${_v%\'}"
@@ -346,7 +411,7 @@ EOF
   for rc_file in "$HOME/.bashrc" "$HOME/.zshrc"; do
     local rc_name
     rc_name="$(basename "$rc_file")"
-    if [[ "$rc_name" == ".bashrc" || -f "$rc_file" || -x "/bin/zsh" || -x "/usr/bin/zsh" ]]; then
+    if [[ "$rc_name" == ".bashrc" || -f "$rc_file" ]] || command -v zsh >/dev/null 2>&1; then
       touch "$rc_file"
       remove_marker_block "$rc_file"
       cat >> "$rc_file" <<EOF
@@ -354,9 +419,12 @@ EOF
 [ -r "$env_sh" ] && . "$env_sh"
 # <<< terminos <<<
 EOF
+      chown_target_user "$rc_file"
       log_ok "Configured $rc_file"
     fi
   done
+
+  chown_target_user "$cfg_dir"
 
   # Configure fish shell if installed or config directory exists
   if command -v fish >/dev/null 2>&1 || [[ -d "$config_home/fish" ]]; then
@@ -384,6 +452,7 @@ end
 # <<< terminos <<<
 EOF
     chmod 600 "$fish_file"
+    chown_target_user "$config_home/fish"
     log_ok "Configured $fish_file"
   fi
 }
