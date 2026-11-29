@@ -53,15 +53,17 @@ impl Palette {
     }
 }
 
-pub fn print_logo(
-    p: &Palette,
-    active_model: &str,
-    rpm_used: u32,
-    rpm_limit: u32,
-    tpm_used: u32,
-    tpm_limit: u32,
-    chunk_count: usize,
-) {
+pub struct LogoInfo<'a> {
+    pub active_model: &'a str,
+    pub access_mode: &'a str,
+    pub rpm_used: u32,
+    pub rpm_limit: u32,
+    pub tpm_used: u32,
+    pub tpm_limit: u32,
+    pub chunk_count: usize,
+}
+
+pub fn print_logo(p: &Palette, info: &LogoInfo<'_>) {
     let lines = [
         " ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗",
         " ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝",
@@ -88,21 +90,23 @@ pub fn print_logo(
         p.silver("TERMINOS // Secure Low-RAM Linux Terminal Agent")
     );
     println!(
-        " {} model: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
+        " {} model: {}  {}  access: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
         p.slate("▸"),
-        p.emerald(active_model),
+        p.emerald(info.active_model),
         p.slate("|"),
-        rpm_used,
-        rpm_limit,
-        tpm_used,
-        tpm_limit,
+        p.amber(info.access_mode),
         p.slate("|"),
-        p.cyan_cmd(&chunk_count.to_string())
+        info.rpm_used,
+        info.rpm_limit,
+        info.tpm_used,
+        info.tpm_limit,
+        p.slate("|"),
+        p.cyan_cmd(&info.chunk_count.to_string())
     );
     println!(
         " {} {}",
         p.slate("▸"),
-        p.slate("Commands: /model  /status  /memory  /clear  /help  /exit")
+        p.slate("Commands: /model  /access  /status  /memory  /clear  /help  /exit")
     );
     println!();
 }

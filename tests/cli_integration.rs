@@ -414,4 +414,123 @@ fn test_interactive_mode_logo_and_slash_commands() {
     assert!(stdout.contains("TERMINOS // Secure Low-RAM Linux Terminal Agent"));
     assert!(stdout.contains("test...5678"));
     assert!(stdout.contains("gemini-3.5-flash-lite"));
+    assert!(stdout.contains("/access"));
+}
+
+#[test]
+fn test_access_command_and_autopilot_mode() {
+    let ws = TempWorkspace::new("access");
+    let victim = ws.cwd.join("auto_victim");
+    fs::create_dir_all(&victim).unwrap();
+    fs::write(victim.join("tmp.txt"), "x").unwrap();
+
+    let server = MockGeminiServer::start(vec![
+        make_interaction_resp(&["rm -rf ./auto_victim"], 100),
+        make_interaction_resp(&["mkdir -p restored_check"], 100),
+    ]);
+
+    // List /access options
+    let list_out = ws
+        .cmd(&server.base_url)
+        .arg("/access")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(list_out.status.success());
+    let list_txt = String::from_utf8_lossy(&list_out.stdout);
+    assert!(list_txt.contains("Ask (Y/N)"));
+    assert!(list_txt.contains("Auto Pilot"));
+
+    // Switch to Auto Pilot (2)
+    let sw_auto = ws
+        .cmd(&server.base_url)
+        .args(["/access", "2"])
+        .output()
+        .unwrap();
+    assert!(sw_auto.status.success());
+    assert!(String::from_utf8_lossy(&sw_auto.stdout).contains("Auto Pilot"));
+
+    // High-risk command runs without [y/N] prompt in Auto Pilot
+    let auto_run = ws
+        .cmd(&server.base_url)
+        .arg("remove auto_victim")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(
+        auto_run.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&auto_run.stderr)
+    );
+    assert!(!victim.exists());
+
+    // Switch back to Ask (Y/N) (1) via single-arg quoted slash form
+    let sw_ask = ws.cmd(&server.base_url).arg("/access 1").output().unwrap();
+    assert!(sw_ask.status.success());
+    assert!(String::from_utf8_lossy(&sw_ask.stdout).contains("Ask (Y/N)"));
+}
+
+#[test]
+fn test_special_chars_git_autofix_and_colors() {
+    let ws = TempWorkspace::new("git_special");
+    fs::write(ws.cwd.join("hello.txt"), "hello world\n").unwrap();
+
+    let server = MockGeminiServer::start(vec![
+        // First plan fails because git repo does not exist yet
+        make_interaction_resp(
+            &["git add .", "git commit -m \"Initial commit\""],
+            140,
+        ),
+        // Auto-fix initializes git, configures local author, adds and commits
+        make_interaction_resp(
+            &[
+                "git init && git config user.name Test && git config user.email test@example.com && git add . && git commit -m \"Initial commit\"",
+            ],
+            180,
+        ),
+        // Next command tests special characters prompt & ANSI color output (without NO_COLOR)
+        make_interaction_resp(&["git status --short"], 110),
+    ]);
+
+    let out = ws
+        .cmd(&server.base_url)
+        .arg("please commit hello.txt using git fine?? * '$HOME'")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(ws.cwd.join(".git").is_dir());
+
+    // Verify fix prompt included REMAINING_UNEXECUTED_CMDS and snapshot included git= & tools=[
+    let reqs = server.requests();
+    assert_eq!(reqs.len(), 2);
+    assert!(reqs[0]["input"].as_str().unwrap().contains("git=no"));
+    assert!(reqs[0]["input"].as_str().unwrap().contains("tools=["));
+    assert!(reqs[1]["input"]
+        .as_str()
+        .unwrap()
+        .contains("REMAINING_UNEXECUTED_CMDS:"));
+
+    // Verify ANSI colors are emitted when NO_COLOR is unset
+    let mut color_cmd = Command::new(env!("CARGO_BIN_EXE_terminos-core"));
+    color_cmd
+        .current_dir(&ws.cwd)
+        .env("HOME", &ws.home)
+        .env("XDG_CONFIG_HOME", &ws.config)
+        .env("XDG_DATA_HOME", &ws.data)
+        .env_remove("NO_COLOR")
+        .env("TERMINOS_GEMINI_API_KEY", "test-key-12345678")
+        .env("TERMINOS_API_BASE_URL", &server.base_url)
+        .env("TERMINOS_NO_RATE_WAIT", "1")
+        .arg("check git status??");
+    let colored = color_cmd.output().unwrap();
+    assert!(colored.status.success());
+    let colored_stdout = String::from_utf8_lossy(&colored.stdout);
+    assert!(
+        colored_stdout.contains("\x1b["),
+        "expected ANSI color codes in stdout: {colored_stdout:?}"
+    );
 }

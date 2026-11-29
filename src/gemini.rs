@@ -10,15 +10,16 @@ Rules:
 1. Never include explanations, prose, markdown, comments, or conversational answers.
 2. Emit exact, minimal POSIX/bash shell commands that directly perform the requested task.
 3. Keep separate logical operations as clean individual array entries (e.g. [\"chmod +x bashfile.sh\", \"chmod +x hello.sh\"]).
-4. Use the provided system snapshot, directory listing, and recalled memory chunks when relevant.
-5. Never invent fake paths when real paths are visible in the directory listing or memory.";
+4. Use the provided system snapshot (git state, tools, cwd, files) and recalled memory chunks (including user tool preferences like bun vs node).
+5. If git=no and the task asks to stage/commit/push, initialize or target the right repo directory (e.g., git init && git add ... && git commit ... or git -C <dir>).
+6. Never invent fake paths when real paths are visible in the directory listing or memory.";
 
 const FIX_SYSTEM_INSTRUCTION: &str = "\
 You are Terminos, a Linux terminal command agent recovering from a failed command.
 Return ONLY valid JSON matching {\"commands\": [\"...\"]}.
 Rules:
-1. Analyze the failed command, exit code, stderr, stdout, system snapshot, and recalled memory.
-2. Emit only corrected POSIX/bash shell command(s) to fix and complete the original request.
+1. Analyze the failed command, exit code, stderr, stdout, remaining unexecuted commands, system snapshot, and recalled memory.
+2. Emit corrected POSIX/bash shell command(s) to fix the error AND complete any remaining unexecuted steps of the original task.
 3. Never include prose, markdown, or explanations.";
 
 #[derive(Debug, Clone)]
@@ -40,32 +41,42 @@ pub fn build_plan_input(prompt: &str, system_snapshot: &str, memory_chunks: &str
     }
 }
 
-pub fn build_fix_input(
-    original_prompt: &str,
-    failed_cmd: &str,
-    exit_code: i32,
-    stdout_snippet: &str,
-    stderr_snippet: &str,
-    system_snapshot: &str,
-    memory_chunks: &str,
-) -> String {
+pub struct FixContext<'a> {
+    pub original_prompt: &'a str,
+    pub failed_cmd: &'a str,
+    pub exit_code: i32,
+    pub stdout_snippet: &'a str,
+    pub stderr_snippet: &'a str,
+    pub remaining_commands: &'a [String],
+    pub system_snapshot: &'a str,
+    pub memory_chunks: &'a str,
+}
+
+pub fn build_fix_input(ctx: &FixContext<'_>) -> String {
     let mut s = format!(
-        "SYSTEM:\n{system_snapshot}\n\nORIGINAL_TASK:\n{original_prompt}\n\nFAILED_CMD:\n{failed_cmd}\nEXIT_CODE: {exit_code}\n"
+        "SYSTEM:\n{}\n\nORIGINAL_TASK:\n{}\n\nFAILED_CMD:\n{}\nEXIT_CODE: {}\n",
+        ctx.system_snapshot, ctx.original_prompt, ctx.failed_cmd, ctx.exit_code
     );
-    if !stderr_snippet.trim().is_empty() {
+    if !ctx.remaining_commands.is_empty() {
+        s.push_str(&format!(
+            "REMAINING_UNEXECUTED_CMDS:\n{}\n",
+            ctx.remaining_commands.join(" && ")
+        ));
+    }
+    if !ctx.stderr_snippet.trim().is_empty() {
         s.push_str(&format!(
             "STDERR:\n{}\n",
-            trim_for_prompt(stderr_snippet, 600)
+            trim_for_prompt(ctx.stderr_snippet, 600)
         ));
     }
-    if !stdout_snippet.trim().is_empty() {
+    if !ctx.stdout_snippet.trim().is_empty() {
         s.push_str(&format!(
             "STDOUT:\n{}\n",
-            trim_for_prompt(stdout_snippet, 400)
+            trim_for_prompt(ctx.stdout_snippet, 400)
         ));
     }
-    if !memory_chunks.is_empty() {
-        s.push_str(&format!("MEMORY_CHUNKS:\n{memory_chunks}\n"));
+    if !ctx.memory_chunks.is_empty() {
+        s.push_str(&format!("MEMORY_CHUNKS:\n{}\n", ctx.memory_chunks));
     }
     s
 }

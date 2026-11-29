@@ -8,6 +8,33 @@ use std::path::PathBuf;
 
 pub const DEFAULT_API_BASE_URL: &str = "https://generativelanguage.googleapis.com";
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessMode {
+    #[default]
+    Ask,
+    AutoPilot,
+}
+
+impl AccessMode {
+    pub fn display_name(self) -> &'static str {
+        match self {
+            AccessMode::Ask => "Ask (Y/N)",
+            AccessMode::AutoPilot => "Auto Pilot",
+        }
+    }
+}
+
+pub fn resolve_access_choice(input: &str) -> Option<AccessMode> {
+    let norm = input.trim().to_ascii_lowercase();
+    let compact = norm.split_whitespace().collect::<Vec<_>>().join("-");
+    match compact.as_str() {
+        "1" | "ask" | "y/n" | "yn" | "ask-y/n" | "ask-(y/n)" | "prompt" => Some(AccessMode::Ask),
+        "2" | "auto" | "autopilot" | "auto-pilot" | "pilot" => Some(AccessMode::AutoPilot),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RateLimitConfig {
     pub rpm: u32,
@@ -20,6 +47,8 @@ pub struct Config {
     pub model_limits: BTreeMap<String, RateLimitConfig>,
     #[serde(default)]
     pub api_base_url: Option<String>,
+    #[serde(default)]
+    pub access_mode: AccessMode,
 }
 
 impl Default for Config {
@@ -38,6 +67,7 @@ impl Default for Config {
             active_model: DEFAULT_MODEL_ID.to_string(),
             model_limits,
             api_base_url: None,
+            access_mode: AccessMode::Ask,
         }
     }
 }
@@ -242,9 +272,26 @@ mod tests {
     fn default_config_has_only_three_models() {
         let cfg = Config::default();
         assert_eq!(cfg.active_model, "gemini-3.5-flash-lite");
+        assert_eq!(cfg.access_mode, AccessMode::Ask);
         assert_eq!(cfg.model_limits.len(), 3);
         assert_eq!(cfg.limits_for("gemini-3.5-flash-lite").rpm, 15);
         assert_eq!(cfg.limits_for("gemini-3.8-flash").rpm, 5);
         assert_eq!(cfg.limits_for("gemini-4-hydrogen").rpm, 5);
+    }
+
+    #[test]
+    fn access_mode_resolution_and_backward_compat() {
+        assert_eq!(resolve_access_choice("1"), Some(AccessMode::Ask));
+        assert_eq!(resolve_access_choice("ask"), Some(AccessMode::Ask));
+        assert_eq!(resolve_access_choice("2"), Some(AccessMode::AutoPilot));
+        assert_eq!(
+            resolve_access_choice("Auto Pilot"),
+            Some(AccessMode::AutoPilot)
+        );
+        assert_eq!(resolve_access_choice("invalid"), None);
+
+        let legacy = r#"{"active_model":"gemini-3.8-flash","model_limits":{}}"#;
+        let parsed: Config = serde_json::from_str(legacy).unwrap();
+        assert_eq!(parsed.access_mode, AccessMode::Ask);
     }
 }

@@ -10,7 +10,7 @@ mod ui;
 
 use config::{
     config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
-    save_config, Config,
+    resolve_access_choice, save_config, AccessMode, Config,
 };
 use memory::{format_relative_age, now_unix_secs, MemoryStore};
 use models::{find_model_by_id, resolve_model_choice, ALLOWED_MODELS, DEFAULT_MODEL_ID};
@@ -20,9 +20,9 @@ use rate_limit::{
 use safety::{assess_command, RiskLevel};
 use std::env;
 use std::io::{self, BufRead, IsTerminal, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use ui::{print_command_line, print_logo, Palette};
+use ui::{print_command_line, print_logo, LogoInfo, Palette};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -44,8 +44,19 @@ fn main() -> ExitCode {
         return run_interactive(&palette, &mut cfg, &mut store, &db_path);
     }
 
-    let first = args[0].as_str();
-    match first {
+    // Handle single-argument slash commands passed quoted by a shell wrapper (e.g. `terminos "/access 2"`)
+    let (first, rest) = if args.len() == 1 && args[0].trim_start().starts_with('/') {
+        let trimmed = args[0].trim();
+        let mut parts = trimmed.splitn(2, char::is_whitespace);
+        (
+            parts.next().unwrap_or("").to_string(),
+            parts.next().unwrap_or("").trim().to_string(),
+        )
+    } else {
+        (args[0].clone(), args[1..].join(" "))
+    };
+
+    match first.as_str() {
         "--help" | "-h" | "/help" => {
             print_help(&palette);
             ExitCode::SUCCESS
@@ -54,17 +65,14 @@ fn main() -> ExitCode {
             println!("terminos {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        "/model" => {
-            let rest = args[1..].join(" ");
-            handle_model_cmd(&palette, &mut cfg, &rest, true)
-        }
+        "/model" => handle_model_cmd(&palette, &mut cfg, &rest, true),
+        "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
         "/status" => {
             handle_status_cmd(&palette, &cfg, &store, &db_path);
             ExitCode::SUCCESS
         }
         "/memory" => {
-            let query = args[1..].join(" ");
-            handle_memory_cmd(&palette, &store, &query);
+            handle_memory_cmd(&palette, &store, &rest);
             ExitCode::SUCCESS
         }
         "/clear" => {
@@ -98,12 +106,15 @@ fn run_interactive(
 
     print_logo(
         p,
-        active.display_name,
-        rpm_used,
-        limits.rpm,
-        tpm_used,
-        limits.tpm,
-        chunks,
+        &LogoInfo {
+            active_model: active.display_name,
+            access_mode: cfg.access_mode.display_name(),
+            rpm_used,
+            rpm_limit: limits.rpm,
+            tpm_used,
+            tpm_limit: limits.tpm,
+            chunk_count: chunks,
+        },
     );
 
     let stdin = io::stdin();
@@ -141,6 +152,9 @@ fn run_interactive(
                 "/clear" => handle_clear_cmd(p, store),
                 "/model" => {
                     let _ = handle_model_cmd(p, cfg, arg, true);
+                }
+                "/access" => {
+                    let _ = handle_access_cmd(p, cfg, arg, true);
                 }
                 _ => {
                     eprintln!(
@@ -212,11 +226,12 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
 
     let mut agg_stdout = String::new();
     let mut agg_stderr = String::new();
-    let mut failed_info: Option<(String, i32, String, String)> = None;
+    let mut effective_cwd = cwd.clone();
+    let mut failed_info: Option<(usize, String, i32, String, String)> = None;
 
-    for cmd in &plan.commands {
+    for (idx, cmd) in plan.commands.iter().enumerate() {
         print_command_line(p, cmd);
-        if !confirm_if_high_risk(p, cmd, &cwd) {
+        if !confirm_if_high_risk(p, cfg, cmd, &effective_cwd) {
             let _ = store.record_episode(
                 &cwd_str,
                 prompt,
@@ -231,7 +246,19 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
             return 130;
         }
 
-        match executor::run_command(cmd, &cwd) {
+        if let Some(new_dir) = try_standalone_cd(cmd, &effective_cwd) {
+            if new_dir.is_dir() {
+                effective_cwd = new_dir;
+                continue;
+            }
+            let err_s = format!("cd: {}: No such file or directory", new_dir.display());
+            eprintln!("{}", p.crimson(&err_s));
+            agg_stderr.push_str(&err_s);
+            failed_info = Some((idx, cmd.clone(), 1, String::new(), err_s));
+            break;
+        }
+
+        match executor::run_command(cmd, &effective_cwd) {
             Ok(res) => {
                 if !res.stdout.is_empty() {
                     agg_stdout.push_str(&res.stdout);
@@ -240,20 +267,20 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                     agg_stderr.push_str(&res.stderr);
                 }
                 if res.exit_code != 0 {
-                    failed_info = Some((cmd.clone(), res.exit_code, res.stdout, res.stderr));
+                    failed_info = Some((idx, cmd.clone(), res.exit_code, res.stdout, res.stderr));
                     break;
                 }
             }
             Err(e) => {
                 let err_s = format!("spawn failed: {e}");
                 agg_stderr.push_str(&err_s);
-                failed_info = Some((cmd.clone(), 127, String::new(), err_s));
+                failed_info = Some((idx, cmd.clone(), 127, String::new(), err_s));
                 break;
             }
         }
     }
 
-    let Some((failed_cmd, exit_code, fail_out, fail_err)) = failed_info else {
+    let Some((failed_idx, failed_cmd, exit_code, fail_out, fail_err)) = failed_info else {
         let _ = store.record_episode(
             &cwd_str,
             prompt,
@@ -276,15 +303,22 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
         ))
     );
 
-    let fix_input = gemini::build_fix_input(
-        prompt,
-        &failed_cmd,
+    let remaining_cmds = &plan.commands[failed_idx + 1..];
+    let fix_snapshot = if effective_cwd == cwd {
+        snapshot.clone()
+    } else {
+        context::build_system_snapshot(&effective_cwd)
+    };
+    let fix_input = gemini::build_fix_input(&gemini::FixContext {
+        original_prompt: prompt,
+        failed_cmd: &failed_cmd,
         exit_code,
-        &fail_out,
-        &fail_err,
-        &snapshot,
-        &memory_ctx,
-    );
+        stdout_snippet: &fail_out,
+        stderr_snippet: &fail_err,
+        remaining_commands: remaining_cmds,
+        system_snapshot: &fix_snapshot,
+        memory_chunks: &memory_ctx,
+    });
     let fix_est = estimate_tokens(&fix_input);
 
     let fix_res = match reserve_slot(store.conn_mut(), model.id, &limits, fix_est, true) {
@@ -358,7 +392,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
     let mut fix_exit = 0;
     for fcmd in &fix_plan.commands {
         print_command_line(p, fcmd);
-        if !confirm_if_high_risk(p, fcmd, &cwd) {
+        if !confirm_if_high_risk(p, cfg, fcmd, &effective_cwd) {
             let _ = store.record_episode(
                 &cwd_str,
                 prompt,
@@ -372,7 +406,19 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
             );
             return 130;
         }
-        match executor::run_command(fcmd, &cwd) {
+        if let Some(new_dir) = try_standalone_cd(fcmd, &effective_cwd) {
+            if new_dir.is_dir() {
+                effective_cwd = new_dir;
+                fix_exit = 0;
+                continue;
+            }
+            let err_s = format!("cd: {}: No such file or directory", new_dir.display());
+            eprintln!("{}", p.crimson(&err_s));
+            agg_stderr.push_str(&err_s);
+            fix_exit = 1;
+            break;
+        }
+        match executor::run_command(fcmd, &effective_cwd) {
             Ok(res) => {
                 if !res.stdout.is_empty() {
                     agg_stdout.push_str(&res.stdout);
@@ -408,7 +454,40 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
     fix_exit
 }
 
-fn confirm_if_high_risk(p: &Palette, cmd: &str, cwd: &Path) -> bool {
+fn try_standalone_cd(cmd: &str, cwd: &Path) -> Option<PathBuf> {
+    let trimmed = cmd.trim();
+    if trimmed.contains("&&")
+        || trimmed.contains("||")
+        || trimmed.contains(';')
+        || trimmed.contains('|')
+        || trimmed.contains('\n')
+    {
+        return None;
+    }
+    let rest = if trimmed == "cd" {
+        "~"
+    } else {
+        trimmed.strip_prefix("cd ")?.trim()
+    };
+    let unquoted = rest.trim_matches('"').trim_matches('\'').trim();
+    if unquoted.is_empty() || unquoted == "~" {
+        return Some(config::home_dir());
+    }
+    if let Some(sub) = unquoted.strip_prefix("~/") {
+        return Some(config::home_dir().join(sub));
+    }
+    let p = Path::new(unquoted);
+    if p.is_absolute() {
+        Some(p.to_path_buf())
+    } else {
+        Some(cwd.join(p))
+    }
+}
+
+fn confirm_if_high_risk(p: &Palette, cfg: &Config, cmd: &str, cwd: &Path) -> bool {
+    if cfg.access_mode == AccessMode::AutoPilot {
+        return true;
+    }
     match assess_command(cmd, cwd) {
         RiskLevel::Safe => true,
         RiskLevel::HighRisk(reasons) => {
@@ -524,6 +603,90 @@ fn apply_model_selection(p: &Palette, cfg: &mut Config, choice: &str) -> ExitCod
     }
 }
 
+fn handle_access_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: bool) -> ExitCode {
+    if !arg.trim().is_empty() {
+        return apply_access_selection(p, cfg, arg);
+    }
+
+    println!("{}", p.steel_bold("Terminos Execution Access Mode:"));
+    let ask_active = cfg.access_mode == AccessMode::Ask;
+    let auto_active = cfg.access_mode == AccessMode::AutoPilot;
+    println!(
+        "  {} 1) {} — prompt [y/N] before high-risk/privileged commands {}",
+        if ask_active {
+            p.emerald("* active")
+        } else {
+            p.slate(" ")
+        },
+        p.cyan_cmd("Ask (Y/N)"),
+        p.slate("[default]")
+    );
+    println!(
+        "  {} 2) {} — execute all commands automatically without [y/N] prompts",
+        if auto_active {
+            p.emerald("* active")
+        } else {
+            p.slate(" ")
+        },
+        p.amber("Auto Pilot")
+    );
+
+    if !allow_prompt {
+        return ExitCode::SUCCESS;
+    }
+
+    let stdin_is_tty = io::stdin().is_terminal();
+    print!(
+        "{}",
+        p.silver("Select access mode [1-2] (Enter to keep current): ")
+    );
+    let _ = io::stdout().flush();
+
+    let mut input = String::new();
+    match io::stdin().lock().read_line(&mut input) {
+        Ok(0) => {
+            if !stdin_is_tty {
+                println!();
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(_) => {
+            let trimmed = input.trim();
+            if trimmed.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                apply_access_selection(p, cfg, trimmed)
+            }
+        }
+        Err(_) => ExitCode::SUCCESS,
+    }
+}
+
+fn apply_access_selection(p: &Palette, cfg: &mut Config, choice: &str) -> ExitCode {
+    if let Some(mode) = resolve_access_choice(choice) {
+        cfg.access_mode = mode;
+        if let Err(e) = save_config(cfg) {
+            eprintln!(
+                "{}",
+                p.crimson(&format!("[terminos] failed to save config: {e}"))
+            );
+            return ExitCode::from(1);
+        }
+        let colored_mode = match mode {
+            AccessMode::Ask => p.cyan_cmd(mode.display_name()),
+            AccessMode::AutoPilot => p.amber(mode.display_name()),
+        };
+        println!("{} {}", p.emerald("✓ Active access mode:"), colored_mode);
+        ExitCode::SUCCESS
+    } else {
+        eprintln!(
+            "{}",
+            p.crimson("[terminos] invalid access option. Choose 1 (Ask Y/N) or 2 (Auto Pilot).")
+        );
+        ExitCode::from(1)
+    }
+}
+
 fn handle_status_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &Path) {
     let active = find_model_by_id(&cfg.active_model).unwrap_or(&ALLOWED_MODELS[0]);
     let lim = cfg.limits_for(active.id);
@@ -539,6 +702,7 @@ fn handle_status_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &P
         p.cyan_cmd(active.display_name),
         active.id
     );
+    println!("  access     : {}", p.amber(cfg.access_mode.display_name()));
     println!("  thinking   : {}", active.thinking_level);
     println!(
         "  rate limit : {}/{} RPM · {}/{} TPM (60s window)",
@@ -605,7 +769,8 @@ fn print_help(p: &Palette) {
     println!("  terminos                    Launch interactive mode with logo");
     println!("  terminos <task>             Generate & run shell command(s) directly");
     println!("  terminos /model [1|2|3]     List or switch between the 3 Gemini models");
-    println!("  terminos /status            Show active model, rate limits, key & DB stats");
+    println!("  terminos /access [1|2]      Switch between Ask (Y/N) and Auto Pilot");
+    println!("  terminos /status            Show active model, access, rate limits & DB stats");
     println!("  terminos /memory [query]    Inspect or search chunked memory");
     println!("  terminos /clear             Clear stored memory chunks");
     println!("  terminos /help              Show this help");
