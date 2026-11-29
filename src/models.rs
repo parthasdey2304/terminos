@@ -45,12 +45,17 @@ pub fn resolve_model_choice(input: &str) -> Option<&'static ModelSpec> {
     if norm.is_empty() {
         return None;
     }
-    match norm.as_str() {
-        "1" | "3.5" | "lite" | "flash-lite" | "gemini-3.5-flash-lite" => Some(&ALLOWED_MODELS[0]),
-        "2" | "3.8" | "flash" | "gemini-3.8-flash" => Some(&ALLOWED_MODELS[1]),
-        "3" | "4" | "hydrogen" | "gemini-4-hydrogen" => Some(&ALLOWED_MODELS[2]),
+    let hyphenated = norm.split_whitespace().collect::<Vec<_>>().join("-");
+    match hyphenated.as_str() {
+        "1" | "3.5" | "3.5-flash-lite" | "lite" | "flash-lite" | "gemini-3.5-flash-lite" => {
+            Some(&ALLOWED_MODELS[0])
+        }
+        "2" | "3.8" | "3.8-flash" | "flash" | "gemini-3.8-flash" => Some(&ALLOWED_MODELS[1]),
+        "3" | "4" | "4-hydrogen" | "hydrogen" | "gemini-4-hydrogen" => Some(&ALLOWED_MODELS[2]),
         _ => ALLOWED_MODELS.iter().find(|m| {
-            m.id.eq_ignore_ascii_case(&norm) || m.display_name.eq_ignore_ascii_case(&norm)
+            m.id.eq_ignore_ascii_case(&norm)
+                || m.id.eq_ignore_ascii_case(&hyphenated)
+                || m.display_name.eq_ignore_ascii_case(&norm)
         }),
     }
 }
@@ -90,6 +95,14 @@ mod tests {
         );
         assert_eq!(
             resolve_model_choice("hydrogen").unwrap().id,
+            "gemini-4-hydrogen"
+        );
+        assert_eq!(
+            resolve_model_choice("Gemini 3.5 Flash-Lite").unwrap().id,
+            "gemini-3.5-flash-lite"
+        );
+        assert_eq!(
+            resolve_model_choice("4 hydrogen").unwrap().id,
             "gemini-4-hydrogen"
         );
         assert!(resolve_model_choice("gpt-4").is_none());

@@ -378,7 +378,7 @@ fn test_model_command_and_rate_limit_across_processes() {
         assert!(r.status.success(), "call {i} failed");
     }
 
-    // 6th call within 60s must be blocked by persistent rate limiter before hitting serve
+    // 6th call within 60s must be blocked by persistent rate limiter before hitting server
     let sixth = ws.cmd(&server.base_url).arg("noop 5").output().unwrap();
     assert!(!sixth.status.success());
     assert!(String::from_utf8_lossy(&sixth.stderr).contains("Rate limit reached"));

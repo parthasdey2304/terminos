@@ -9,6 +9,21 @@ pub enum RiskLevel {
 
 pub fn assess_command(cmd: &str, cwd: &Path) -> RiskLevel {
     let mut reasons = Vec::new();
+    assess_into(cmd, cwd, &mut reasons, 0);
+
+    reasons.sort();
+    reasons.dedup();
+    if reasons.is_empty() {
+        RiskLevel::Safe
+    } else {
+        RiskLevel::HighRisk(reasons)
+    }
+}
+
+fn assess_into(cmd: &str, cwd: &Path, reasons: &mut Vec<String>, depth: u8) {
+    if depth > 4 {
+        return;
+    }
     let lower = cmd.to_ascii_lowercase();
 
     // 1. Fork bomb or catastrophic patterns
@@ -28,94 +43,157 @@ pub fn assess_command(cmd: &str, cwd: &Path) -> RiskLevel {
             continue;
         }
 
-        // Check redirections (> / >> / 1> / 2> / &>) anywhere in segment
-        check_redirections(&tokens, cwd, &mut reasons);
+        // Check redirections (> / >> / >| / 1> / 2> / &>) anywhere in segment
+        check_redirections(&tokens, cwd, reasons);
 
-        // Skip leading env assignments like FOO=ba
-        let mut idx = 0;
-        while idx < tokens.len() && is_env_assignment(&tokens[idx]) {
-            idx += 1;
-        }
-        if idx >= tokens.len() {
-            continue;
-        }
+        assess_tokens(&tokens, cwd, reasons, depth);
+    }
+}
 
-        let prog = Path::new(&tokens[idx])
+fn assess_tokens(tokens: &[String], cwd: &Path, reasons: &mut Vec<String>, depth: u8) {
+    // Skip leading env assignments like FOO=bar
+    let mut idx = 0;
+    while idx < tokens.len() && is_env_assignment(&tokens[idx]) {
+        idx += 1;
+    }
+    if idx >= tokens.len() {
+        return;
+    }
+
+    let mut prog = Path::new(&tokens[idx])
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&tokens[idx])
+        .to_ascii_lowercase();
+    let mut args = &tokens[idx + 1..];
+
+    // Unwrap transparent command prefixes (env, command, nohup, time, nice, setsid, exec, strace)
+    let mut unwrap_hops = 0;
+    while unwrap_hops < 4 {
+        let next_idx = match prog.as_str() {
+            "command" => skip_simple_flags(args, &["-p", "-v", "-V"]),
+            "nohup" | "time" | "setsid" | "exec" => Some(0),
+            "nice" => skip_flags_with_arg(args, &["-n", "--adjustment"]),
+            "env" => skip_env_prefix(args),
+            "strace" => skip_flags_with_arg(args, &["-o", "-e", "-p", "-s"]),
+            _ => None,
+        };
+        let Some(offset) = next_idx else {
+            break;
+        };
+        if offset >= args.len() {
+            return;
+        }
+        prog = Path::new(&args[offset])
             .file_name()
             .and_then(|s| s.to_str())
-            .unwrap_or(&tokens[idx])
+            .unwrap_or(&args[offset])
             .to_ascii_lowercase();
-        let args = &tokens[idx + 1..];
+        args = &args[offset + 1..];
+        unwrap_hops += 1;
+    }
 
-        match prog.as_str() {
-            "sudo" | "su" | "doas" | "pkexec" => {
-                reasons.push(format!("privileged execution ({prog})"));
+    match prog.as_str() {
+        "sudo" | "su" | "doas" | "pkexec" => {
+            reasons.push(format!("privileged execution ({prog})"));
+        }
+        "dd" => {
+            reasons.push("raw disk/block operation (dd)".to_string());
+        }
+        p if p.starts_with("mkfs")
+            || matches!(
+                p,
+                "fdisk" | "parted" | "wipefs" | "shred" | "cfdisk" | "sfdisk"
+            ) =>
+        {
+            reasons.push(format!("destructive disk/filesystem command ({p})"));
+        }
+        "shutdown" | "reboot" | "poweroff" | "halt" => {
+            reasons.push(format!("system power state change ({prog})"));
+        }
+        "sh" | "bash" | "dash" | "zsh" => {
+            if let Some(inline_cmd) = extract_shell_c_arg(args) {
+                assess_into(inline_cmd, cwd, reasons, depth + 1);
             }
-            "dd" => {
-                reasons.push("raw disk/block operation (dd)".to_string());
-            }
-            p if p.starts_with("mkfs")
-                || matches!(
-                    p,
-                    "fdisk" | "parted" | "wipefs" | "shred" | "cfdisk" | "sfdisk"
-                ) =>
+        }
+        "xargs" => {
+            if let Some(offset) =
+                skip_flags_with_arg(args, &["-n", "-P", "-I", "-L", "-d", "-E", "-s", "-a"])
             {
-                reasons.push(format!("destructive disk/filesystem command ({p})"));
+                if offset < args.len() {
+                    assess_tokens(&args[offset..], cwd, reasons, depth);
+                }
             }
-            "shutdown" | "reboot" | "poweroff" | "halt" => {
-                reasons.push(format!("system power state change ({prog})"));
+        }
+        "find" => {
+            for (i, a) in args.iter().enumerate() {
+                if a == "-delete" {
+                    reasons.push("destructive find -delete".to_string());
+                } else if (a == "-exec" || a == "-execdir" || a == "-ok") && i + 1 < args.len() {
+                    let sub_end = args[i + 1..]
+                        .iter()
+                        .position(|t| t == ";" || t == "+")
+                        .map(|p| i + 1 + p)
+                        .unwrap_or(args.len());
+                    assess_tokens(&args[i + 1..sub_end], cwd, reasons, depth);
+                }
             }
-            "rm" => {
-                let mut recursive_or_force = false;
-                for a in args {
-                    if a.starts_with("--") {
-                        if a == "--recursive" || a == "--force" || a == "--no-preserve-root" {
-                            recursive_or_force = true;
-                        }
-                    } else if a.starts_with('-') && a.len() > 1 {
-                        if a[1..].contains('r') || a[1..].contains('R') || a[1..].contains('f') {
-                            recursive_or_force = true;
-                        }
-                    } else if is_catastrophic_target(a) || resolves_outside_cwd(a, cwd) {
-                        reasons.push(format!("destructive rm target ({a})"));
+        }
+        "rm" => {
+            let mut recursive_or_force = false;
+            for a in args {
+                if a.starts_with("--") {
+                    if a == "--recursive" || a == "--force" || a == "--no-preserve-root" {
+                        recursive_or_force = true;
                     }
-                }
-                if recursive_or_force {
-                    reasons.push("recursive/forced file deletion (rm -r/-f)".to_string());
-                }
-            }
-            "chmod" | "chown" | "chgrp" => {
-                let is_recursive = args.iter().any(|a| {
-                    a == "-R" || a == "--recursive" || (a.starts_with('-') && a[1..].contains('R'))
-                });
-                let has_777 = args
-                    .iter()
-                    .any(|a| a == "777" || a == "0777" || a == "a+rwx");
-                if is_recursive && has_777 {
-                    reasons.push("recursive 777 permission change".to_string());
-                }
-                for a in args {
-                    if !a.starts_with('-') && looks_like_path_arg(a) && resolves_outside_cwd(a, cwd)
-                    {
-                        reasons.push(format!("{prog} targeting outside cwd ({a})"));
+                } else if a.starts_with('-') && a.len() > 1 {
+                    if a[1..].contains('r') || a[1..].contains('R') || a[1..].contains('f') {
+                        recursive_or_force = true;
                     }
+                } else if is_catastrophic_target(a) || resolves_outside_cwd(a, cwd) {
+                    reasons.push(format!("destructive rm target ({a})"));
                 }
             }
-            "tee" => {
-                for a in args {
-                    if !a.starts_with('-') && a != "/dev/null" && resolves_outside_cwd(a, cwd) {
-                        reasons.push(format!("write outside cwd via tee ({a})"));
-                    }
+            if recursive_or_force {
+                reasons.push("recursive/forced file deletion (rm -r/-f)".to_string());
+            }
+        }
+        "chmod" | "chown" | "chgrp" => {
+            let is_recursive = args.iter().any(|a| {
+                a == "-R" || a == "--recursive" || (a.starts_with('-') && a[1..].contains('R'))
+            });
+            let has_777 = args
+                .iter()
+                .any(|a| a == "777" || a == "0777" || a == "a+rwx");
+            if is_recursive && has_777 {
+                reasons.push("recursive 777 permission change".to_string());
+            }
+            for a in args {
+                if !a.starts_with('-') && looks_like_path_arg(a) && resolves_outside_cwd(a, cwd) {
+                    reasons.push(format!("{prog} targeting outside cwd ({a})"));
                 }
             }
-            "touch" | "mkdir" | "rmdir" | "truncate" | "unlink" => {
-                for a in args {
-                    if !a.starts_with('-') && a != "/dev/null" && resolves_outside_cwd(a, cwd) {
-                        reasons.push(format!("{prog} outside cwd ({a})"));
-                    }
+        }
+        "tee" => {
+            for a in args {
+                if !a.starts_with('-') && a != "/dev/null" && resolves_outside_cwd(a, cwd) {
+                    reasons.push(format!("write outside cwd via tee ({a})"));
                 }
             }
-            "mv" | "cp" | "install" | "ln" => {
+        }
+        "touch" | "mkdir" | "rmdir" | "truncate" | "unlink" => {
+            for a in args {
+                if !a.starts_with('-') && a != "/dev/null" && resolves_outside_cwd(a, cwd) {
+                    reasons.push(format!("{prog} outside cwd ({a})"));
+                }
+            }
+        }
+        "mv" | "cp" | "install" | "ln" => {
+            if let Some(target_dir) = extract_target_dir_flag(args) {
+                if resolves_outside_cwd(target_dir, cwd) {
+                    reasons.push(format!("{prog} destination outside cwd ({target_dir})"));
+                }
+            } else {
                 let path_args: Vec<&String> = args
                     .iter()
                     .filter(|a| !a.starts_with('-') && *a != "/dev/null")
@@ -125,52 +203,123 @@ pub fn assess_command(cmd: &str, cwd: &Path) -> RiskLevel {
                         reasons.push(format!("{prog} destination outside cwd ({dest})"));
                     }
                 }
-                if prog == "mv" {
-                    for src in &path_args {
-                        if resolves_outside_cwd(src, cwd) {
-                            reasons.push(format!("mv source outside cwd ({src})"));
-                        }
-                    }
-                }
             }
-            "sed" => {
-                let in_place = args.iter().any(|a| a == "-i" || a.starts_with("-i"));
-                if in_place {
-                    for a in args {
-                        if !a.starts_with('-')
-                            && looks_like_path_arg(a)
-                            && resolves_outside_cwd(a, cwd)
-                        {
-                            reasons.push(format!("sed -i targeting outside cwd ({a})"));
-                        }
-                    }
-                }
-            }
-            "kill" | "killall" | "pkill" => {
-                if args.iter().any(|a| a == "-1" || a == "-9") && prog != "kill" {
-                    reasons.push(format!("process termination ({prog})"));
-                } else if prog == "kill" && args.iter().any(|a| a == "-1") {
-                    reasons.push("kill targeting all processes (-1)".to_string());
-                }
-            }
-            "systemctl"
-                if args
+            if prog == "mv" {
+                for src in args
                     .iter()
-                    .any(|a| matches!(a.as_str(), "stop" | "disable" | "mask" | "restart")) =>
-            {
-                reasons.push("system service modification (systemctl)".to_string());
+                    .filter(|a| !a.starts_with('-') && *a != "/dev/null")
+                {
+                    if resolves_outside_cwd(src, cwd) {
+                        reasons.push(format!("mv source outside cwd ({src})"));
+                    }
+                }
             }
-            _ => {}
+        }
+        "sed" => {
+            let in_place = args.iter().any(|a| a == "-i" || a.starts_with("-i"));
+            if in_place {
+                for a in args {
+                    if !a.starts_with('-') && looks_like_path_arg(a) && resolves_outside_cwd(a, cwd)
+                    {
+                        reasons.push(format!("sed -i targeting outside cwd ({a})"));
+                    }
+                }
+            }
+        }
+        "kill" | "killall" | "pkill" => {
+            if args.iter().any(|a| a == "-1" || a == "-9") && prog != "kill" {
+                reasons.push(format!("process termination ({prog})"));
+            } else if prog == "kill" && args.iter().any(|a| a == "-1") {
+                reasons.push("kill targeting all processes (-1)".to_string());
+            }
+        }
+        "systemctl"
+            if args
+                .iter()
+                .any(|a| matches!(a.as_str(), "stop" | "disable" | "mask" | "restart")) =>
+        {
+            reasons.push("system service modification (systemctl)".to_string());
+        }
+        _ => {}
+    }
+}
+
+fn skip_simple_flags(args: &[String], known: &[&str]) -> Option<usize> {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--" {
+            return Some(i + 1);
+        }
+        if known.contains(&a) {
+            i += 1;
+        } else {
+            break;
         }
     }
+    Some(i)
+}
 
-    reasons.sort();
-    reasons.dedup();
-    if reasons.is_empty() {
-        RiskLevel::Safe
-    } else {
-        RiskLevel::HighRisk(reasons)
+fn skip_flags_with_arg(args: &[String], value_flags: &[&str]) -> Option<usize> {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--" {
+            return Some(i + 1);
+        }
+        if value_flags.contains(&a) {
+            i += 2;
+        } else if a.starts_with('-') && a.len() > 1 {
+            i += 1;
+        } else {
+            break;
+        }
     }
+    Some(i)
+}
+
+fn skip_env_prefix(args: &[String]) -> Option<usize> {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--" {
+            return Some(i + 1);
+        }
+        if a == "-u" || a == "-C" || a == "-S" || a == "--unset" || a == "--chdir" {
+            i += 2;
+        } else if a.starts_with('-') || is_env_assignment(a) {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    Some(i)
+}
+
+fn extract_shell_c_arg(args: &[String]) -> Option<&str> {
+    for (i, a) in args.iter().enumerate() {
+        let is_c = a == "-c"
+            || (a.starts_with('-') && !a.starts_with("--") && a.len() > 1 && a[1..].contains('c'));
+        if is_c {
+            return args.get(i + 1).map(|s| s.as_str());
+        }
+    }
+    None
+}
+
+fn extract_target_dir_flag(args: &[String]) -> Option<&str> {
+    for (i, a) in args.iter().enumerate() {
+        if a == "-t" || a == "--target-directory" {
+            return args.get(i + 1).map(|s| s.as_str());
+        }
+        if let Some(rest) = a.strip_prefix("--target-directory=") {
+            return Some(rest);
+        }
+        if a.starts_with("-t") && a.len() > 2 {
+            return Some(&a[2..]);
+        }
+    }
+    None
 }
 
 fn has_pipe_to_shell(lower: &str) -> bool {
@@ -200,6 +349,8 @@ fn looks_like_path_arg(arg: &str) -> bool {
         || arg == "~"
         || arg.starts_with("../")
         || arg == ".."
+        || arg.contains("/..")
+        || arg.contains("../")
         || arg.starts_with("$HOME")
         || arg.starts_with("${HOME}")
 }
@@ -264,7 +415,9 @@ fn check_redirections(tokens: &[String], cwd: &Path, reasons: &mut Vec<String>) 
 }
 
 fn extract_redirect_target<'a>(tok: &'a str, next: Option<&'a str>) -> Option<&'a str> {
-    for op in ["&>>", "&>", "1>>", "1>", "2>>", "2>", ">>", ">"] {
+    for op in [
+        "1>>|", "2>>|", "1>|", "2>|", "&>>", "&>", "1>>", "1>", "2>>", "2>", ">>|", ">|", ">>", ">",
+    ] {
         if tok == op {
             return next;
         }
@@ -325,6 +478,14 @@ fn split_segments(cmd: &str) -> Vec<String> {
                     cur.clear();
                 } else {
                     cur.push(c);
+                }
+            }
+            '>' if !in_single && !in_double => {
+                cur.push(c);
+                if matches!(chars.peek(), Some('|')) {
+                    if let Some(nc) = chars.next() {
+                        cur.push(nc);
+                    }
                 }
             }
             '|' if !in_single && !in_double => {
@@ -419,6 +580,38 @@ mod tests {
         ));
         assert!(matches!(
             assess_command("mv local.txt /tmp/other/local.txt", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("echo x >| /etc/hosts", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("env sudo apt update", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("command rm -rf ./build", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("bash -c 'echo x > /etc/hosts'", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("find . -name '*.tmp' -delete", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("echo a | xargs rm -rf", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("chmod +x sub/../../outside.sh", cwd),
+            RiskLevel::HighRisk(_)
+        ));
+        assert!(matches!(
+            assess_command("cp -t /etc local.txt", cwd),
             RiskLevel::HighRisk(_)
         ));
     }

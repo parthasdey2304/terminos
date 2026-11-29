@@ -139,6 +139,20 @@ pub fn request_commands(
 }
 
 pub fn parse_interaction_response(val: &Value) -> Result<GeminiPlan, String> {
+    if let Some(err) = val.get("error").filter(|v| !v.is_null()) {
+        let msg = err
+            .get("message")
+            .and_then(|m| m.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| trim_for_prompt(&err.to_string(), 240));
+        return Err(format!("Gemini API interaction error: {msg}"));
+    }
+    if let Some(status) = val.get("status").and_then(|s| s.as_str()) {
+        if matches!(status, "failed" | "cancelled") {
+            return Err(format!("Gemini API interaction {status}."));
+        }
+    }
+
     let total_tokens = extract_total_tokens(val);
     let raw_text = extract_model_text(val)
         .ok_or_else(|| "Gemini API returned no model_output text.".to_string())?;
@@ -293,5 +307,16 @@ mod tests {
             vec!["chmod +x bashfile.sh", "chmod +x hello.sh"]
         );
         assert_eq!(plan.total_tokens, Some(312));
+    }
+
+    #[test]
+    fn surfaces_interaction_api_error_object() {
+        let payload = json!({
+            "id": "int_err",
+            "status": "failed",
+            "error": { "message": "Invalid thinking_level for model" }
+        });
+        let err = parse_interaction_response(&payload).unwrap_err();
+        assert!(err.contains("Invalid thinking_level for model"));
     }
 }

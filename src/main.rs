@@ -74,7 +74,12 @@ fn main() -> ExitCode {
         _ => {
             let prompt = args.join(" ");
             let code = execute_task(&palette, &cfg, &mut store, &prompt);
-            ExitCode::from((code & 0xff) as u8)
+            if code == 0 {
+                ExitCode::SUCCESS
+            } else {
+                let byte = (code & 0xff) as u8;
+                ExitCode::from(if byte == 0 { 1 } else { byte })
+            }
         }
     }
 }
