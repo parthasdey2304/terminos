@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Terminos — Secure, low-RAM Linux terminal agent entrypoint
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CRED_FILE="$CONFIG_HOME/terminos/credentials"
+
+load_credentials() {
+  if [[ -n "${TERMINOS_GEMINI_API_KEY:-}" || -n "${GEMINI_API_KEY:-}" ]]; then
+    return 0
+  fi
+  if [[ -r "$CRED_FILE" ]]; then
+    while IFS='=' read -r key val; do
+      [[ -z "$key" || "$key" =~ ^[[:space:]]*# ]] && continue
+      key="${key//export /}"
+      key="${key//[[:space:]]/}"
+      val="${val%\"}"
+      val="${val#\"}"
+      val="${val%\'}"
+      val="${val#\'}"
+      case "$key" in
+        TERMINOS_GEMINI_API_KEY|GEMINI_API_KEY)
+          if [[ -n "$val" ]]; then
+            export TERMINOS_GEMINI_API_KEY="$val"
+            export GEMINI_API_KEY="$val"
+            return 0
+          fi
+          ;;
+      esac
+    done < "$CRED_FILE"
+  fi
+}
+
+resolve_core_bin() {
+  if [[ -n "${TERMINOS_CORE_BIN:-}" && -x "${TERMINOS_CORE_BIN}" ]]; then
+    printf '%s\n' "$TERMINOS_CORE_BIN"
+    return 0
+  fi
+
+  local self_path script_di
+  self_path="${BASH_SOURCE[0]}"
+  if command -v readlink >/dev/null 2>&1; then
+    self_path="$(readlink -f "$self_path" 2>/dev/null || printf '%s' "$self_path")"
+  fi
+  script_dir="$(cd "$(dirname "$self_path")" && pwd)"
+
+  local candidates=(
+    "$script_dir/terminos-core"
+    "/usr/local/bin/terminos-core"
+    "$HOME/.local/bin/terminos-core"
+    "$script_dir/target/release/terminos-core"
+    "$script_dir/target/debug/terminos-core"
+  )
+
+  local cand
+  for cand in "${candidates[@]}"; do
+    if [[ -x "$cand" ]]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+
+  if command -v terminos-core >/dev/null 2>&1; then
+    command -v terminos-core
+    return 0
+  fi
+
+  return 1
+}
+
+load_credentials
+
+if ! CORE_BIN="$(resolve_core_bin)"; then
+  printf '\033[1;38;5;196m[terminos] terminos-core binary not found. Run ./install.sh to build and install.\033[0m\n' >&2
+  exit 1
+fi
+
+exec "$CORE_BIN" "$@"
