@@ -414,11 +414,20 @@ EOF
     if [[ "$rc_name" == ".bashrc" || -f "$rc_file" ]] || command -v zsh >/dev/null 2>&1; then
       touch "$rc_file"
       remove_marker_block "$rc_file"
-      cat >> "$rc_file" <<EOF
+      if [[ "$rc_name" == ".zshrc" ]]; then
+        cat >> "$rc_file" <<EOF
+# >>> terminos >>>
+[ -r "$env_sh" ] && . "$env_sh"
+alias terminos='noglob terminos'
+# <<< terminos <<<
+EOF
+      else
+        cat >> "$rc_file" <<EOF
 # >>> terminos >>>
 [ -r "$env_sh" ] && . "$env_sh"
 # <<< terminos <<<
 EOF
+      fi
       chown_target_user "$rc_file"
       log_ok "Configured $rc_file"
     fi
@@ -448,6 +457,26 @@ if test -r "$cred_file"
             end
         end
     end
+end
+function _terminos_accept_line
+    set -l _raw (commandline -b)
+    if string match -rq '^\s*terminos\s+(.+)\$' -- "\$_raw"
+        set -l _rest (string replace -r '^\s*terminos\s+' '' -- "\$_raw")
+        set -l _trimmed (string trim -- "\$_rest")
+        if test -n "\$_trimmed"
+            if not string match -rq '^[-/\x27"]' -- "\$_trimmed"
+                set -l _esc (string replace -a "'" "'\\\\''" -- "\$_trimmed")
+                commandline -r "terminos '\$_esc'"
+            end
+        end
+    end
+    commandline -f execute
+end
+if status is-interactive
+    bind \r _terminos_accept_line 2>/dev/null; or true
+    bind \n _terminos_accept_line 2>/dev/null; or true
+    bind -M insert \r _terminos_accept_line 2>/dev/null; or true
+    bind -M insert \n _terminos_accept_line 2>/dev/null; or true
 end
 # <<< terminos <<<
 EOF

@@ -1,9 +1,9 @@
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const MAX_ENTRIES: usize = 35;
-const MAX_SNAPSHOT_CHARS: usize = 900;
+const MAX_SNAPSHOT_CHARS: usize = 1050;
 
 fn read_distro_pretty_name() -> String {
     if let Ok(content) = fs::read_to_string("/etc/os-release") {
@@ -16,10 +16,100 @@ fn read_distro_pretty_name() -> String {
     format!("{}/{}", env::consts::OS, env::consts::ARCH)
 }
 
+fn find_git_info(cwd: &Path) -> String {
+    let mut cur: Option<&Path> = Some(cwd);
+    while let Some(dir) = cur {
+        let git_path = dir.join(".git");
+        if git_path.exists() {
+            let head_path = if git_path.is_dir() {
+                git_path.join("HEAD")
+            } else {
+                // Submodule/worktree .git file
+                let raw = fs::read_to_string(&git_path).unwrap_or_default();
+                if let Some(rel) = raw.trim().strip_prefix("gitdir:") {
+                    let p = PathBuf::from(rel.trim());
+                    if p.is_absolute() {
+                        p.join("HEAD")
+                    } else {
+                        dir.join(p).join("HEAD")
+                    }
+                } else {
+                    git_path.join("HEAD")
+                }
+            };
+            let branch = fs::read_to_string(head_path)
+                .ok()
+                .map(|h| {
+                    let t = h.trim();
+                    if let Some(b) = t.strip_prefix("ref: refs/heads/") {
+                        b.to_string()
+                    } else {
+                        t.chars().take(8).collect()
+                    }
+                })
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "unknown".to_string());
+            let scope = if dir == cwd {
+                "here".to_string()
+            } else {
+                format!("parent:{}", dir.display())
+            };
+            return format!("yes({scope},branch={branch})");
+        }
+        cur = dir.parent();
+    }
+    "no".to_string()
+}
+
+pub fn extra_user_bin_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
+        for sub in [".bun/bin", ".cargo/bin", ".local/bin"] {
+            let p = home.join(sub);
+            if p.is_dir() {
+                dirs.push(p);
+            }
+        }
+    }
+    dirs
+}
+
+fn detect_available_tools() -> String {
+    let candidates = [
+        "git", "gh", "bun", "node", "npm", "npx", "cargo", "rustc", "python3", "uv", "docker",
+    ];
+    let mut search_dirs: Vec<PathBuf> = env::var_os("PATH")
+        .map(|p| env::split_paths(&p).collect())
+        .unwrap_or_default();
+    for extra in extra_user_bin_dirs() {
+        if !search_dirs.contains(&extra) {
+            search_dirs.push(extra);
+        }
+    }
+
+    let mut found = Vec::new();
+    for tool in candidates {
+        let present = search_dirs.iter().any(|dir| {
+            let full = dir.join(tool);
+            full.is_file()
+        });
+        if present {
+            found.push(tool);
+        }
+    }
+    if found.is_empty() {
+        "none".to_string()
+    } else {
+        found.join(",")
+    }
+}
+
 pub fn build_system_snapshot(cwd: &Path) -> String {
     let os = read_distro_pretty_name();
     let user = env::var("USER").unwrap_or_else(|_| "unknown".to_string());
     let shell = env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
+    let git_info = find_git_info(cwd);
+    let tools = detect_available_tools();
 
     let mut entries = Vec::new();
     if let Ok(read_dir) = fs::read_dir(cwd) {
@@ -68,7 +158,7 @@ pub fn build_system_snapshot(cwd: &Path) -> String {
     };
 
     let raw = format!(
-        "os={os}; arch={}; user={user}; login_shell={shell}; exec_shell=posix; cwd={}; files=[{files_str}]",
+        "os={os}; arch={}; user={user}; login_shell={shell}; exec_shell=posix; cwd={}; git={git_info}; tools=[{tools}]; files=[{files_str}]",
         env::consts::ARCH,
         cwd.display()
     );
@@ -91,6 +181,8 @@ mod tests {
         let cwd = env::current_dir().unwrap();
         let snap = build_system_snapshot(&cwd);
         assert!(snap.contains("cwd="));
+        assert!(snap.contains("git="));
+        assert!(snap.contains("tools=["));
         assert!(snap.chars().count() <= MAX_SNAPSHOT_CHARS);
     }
 }

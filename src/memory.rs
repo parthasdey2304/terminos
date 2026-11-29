@@ -200,8 +200,8 @@ impl MemoryStore {
 
         let action_summary = format!(
             "Q: {} | CMD: {} | {}",
-            compact_line(user_prompt, 100),
-            compact_line(&commands.join("; "), 120),
+            compact_line(user_prompt, 220),
+            compact_line(&commands.join("; "), 140),
             outcome
         );
         insert_chunks_for_kind(
