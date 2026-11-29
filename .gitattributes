@@ -5,3 +5,7 @@ terminos text eol=lf
 *.toml text eol=lf
 *.md text eol=lf
 *.json text eol=lf
+
+# Keep graphify-out/ HTML and generated artifacts in the repo, but exclude them from GitHub Languages stats
+graphify-out/** linguist-vendored linguist-generated=true
+graphify-out/*.html text eol=lf linguist-vendored linguist-generated=true
