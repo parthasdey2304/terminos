@@ -1,0 +1,92 @@
+{
+  "Cargo.toml": {
+    "mtime": 1795979846.3252654,
+    "seen": 1795980388.196478,
+    "ast_hash": "7adf9382ba81f86cd444b2686fdd9562",
+    "semantic_hash": "7adf9382ba81f86cd444b2686fdd9562"
+  },
+  "install.sh": {
+    "mtime": 1795980195.6678004,
+    "seen": 1795980388.1964846,
+    "ast_hash": "93ca8728e7919dbc292e427909437b69",
+    "semantic_hash": "93ca8728e7919dbc292e427909437b69"
+  },
+  "src/config.rs": {
+    "mtime": 1795979961.0127466,
+    "seen": 1795980388.1964874,
+    "ast_hash": "84f20ae59de6e718faef6206068b6b51",
+    "semantic_hash": "84f20ae59de6e718faef6206068b6b51"
+  },
+  "src/context.rs": {
+    "mtime": 1795979961.0287485,
+    "seen": 1795980388.1964893,
+    "ast_hash": "1ebced98b85b1f1771ddda93b7f51818",
+    "semantic_hash": "1ebced98b85b1f1771ddda93b7f51818"
+  },
+  "src/executor.rs": {
+    "mtime": 1795979961.0461423,
+    "seen": 1795980388.1964908,
+    "ast_hash": "b70aa6ad3f46a3e5dae9770181d011cb",
+    "semantic_hash": "b70aa6ad3f46a3e5dae9770181d011cb"
+  },
+  "src/gemini.rs": {
+    "mtime": 1795979961.0662422,
+    "seen": 1795980388.1964917,
+    "ast_hash": "2344aee98f5dfed52e6a3d6874b8b4b0",
+    "semantic_hash": "2344aee98f5dfed52e6a3d6874b8b4b0"
+  },
+  "src/main.rs": {
+    "mtime": 1795979961.0878804,
+    "seen": 1795980388.1964934,
+    "ast_hash": "fac016cc0f167ee800b0a60e5907e472",
+    "semantic_hash": "fac016cc0f167ee800b0a60e5907e472"
+  },
+  "src/memory.rs": {
+    "mtime": 1795979961.1032736,
+    "seen": 1795980388.1964943,
+    "ast_hash": "6ab1cc31cb9219cdd8d2166183ad0212",
+    "semantic_hash": "6ab1cc31cb9219cdd8d2166183ad0212"
+  },
+  "src/models.rs": {
+    "mtime": 1795979961.118563,
+    "seen": 1795980388.1964955,
+    "ast_hash": "674cef505d8cffe2ffd54c8665167dc3",
+    "semantic_hash": "674cef505d8cffe2ffd54c8665167dc3"
+  },
+  "src/rate_limit.rs": {
+    "mtime": 1795979961.1356814,
+    "seen": 1795980388.196497,
+    "ast_hash": "b1164b53a62c1c941ef6791142cb9c05",
+    "semantic_hash": "b1164b53a62c1c941ef6791142cb9c05"
+  },
+  "src/safety.rs": {
+    "mtime": 1795979961.151858,
+    "seen": 1795980388.196498,
+    "ast_hash": "fdbfaa325d8ee1918202b67379c9c0a5",
+    "semantic_hash": "fdbfaa325d8ee1918202b67379c9c0a5"
+  },
+  "src/ui.rs": {
+    "mtime": 1795979961.1643775,
+    "seen": 1795980388.196499,
+    "ast_hash": "502a1fd852e1fadd62ee46280a610e5b",
+    "semantic_hash": "502a1fd852e1fadd62ee46280a610e5b"
+  },
+  "terminos": {
+    "mtime": 1795980195.6972353,
+    "seen": 1795980388.1965005,
+    "ast_hash": "dfa74e2fbb454036ec4f08a481ff75d6",
+    "semantic_hash": "dfa74e2fbb454036ec4f08a481ff75d6"
+  },
+  "tests/cli_integration.rs": {
+    "mtime": 1795979978.5925477,
+    "seen": 1795980388.1965015,
+    "ast_hash": "24dc48b170efda33da599d3d69288131",
+    "semantic_hash": "24dc48b170efda33da599d3d69288131"
+  },
+  "uninstall.sh": {
+    "mtime": 1795980195.6820145,
+    "seen": 1795980388.1965024,
+    "ast_hash": "2ad7dce0b99356c33ad2185739dfe800",
+    "semantic_hash": "2ad7dce0b99356c33ad2185739dfe800"
+  }
+}

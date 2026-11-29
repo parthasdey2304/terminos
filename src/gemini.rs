@@ -1,0 +1,297 @@
+use crate::models::ModelSpec;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::time::Duration;
+
+const SYSTEM_INSTRUCTION: &str = "\
+You are Terminos, a Linux terminal command agent.
+Return ONLY valid JSON matching {\"commands\": [\"...\"]}.
+Rules:
+1. Never include explanations, prose, markdown, comments, or conversational answers.
+2. Emit exact, minimal POSIX/bash shell commands that directly perform the requested task.
+3. Keep separate logical operations as clean individual array entries (e.g. [\"chmod +x bashfile.sh\", \"chmod +x hello.sh\"]).
+4. Use the provided system snapshot, directory listing, and recalled memory chunks when relevant.
+5. Never invent fake paths when real paths are visible in the directory listing or memory.";
+
+const FIX_SYSTEM_INSTRUCTION: &str = "\
+You are Terminos, a Linux terminal command agent recovering from a failed command.
+Return ONLY valid JSON matching {\"commands\": [\"...\"]}.
+Rules:
+1. Analyze the failed command, exit code, stderr, stdout, system snapshot, and recalled memory.
+2. Emit only corrected POSIX/bash shell command(s) to fix and complete the original request.
+3. Never include prose, markdown, or explanations.";
+
+#[derive(Debug, Clone)]
+pub struct GeminiPlan {
+    pub commands: Vec<String>,
+    pub total_tokens: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CommandPlanPayload {
+    commands: Vec<String>,
+}
+
+pub fn build_plan_input(prompt: &str, system_snapshot: &str, memory_chunks: &str) -> String {
+    if memory_chunks.is_empty() {
+        format!("SYSTEM:\n{system_snapshot}\n\nTASK:\n{prompt}")
+    } else {
+        format!("SYSTEM:\n{system_snapshot}\n\nMEMORY_CHUNKS:\n{memory_chunks}\n\nTASK:\n{prompt}")
+    }
+}
+
+pub fn build_fix_input(
+    original_prompt: &str,
+    failed_cmd: &str,
+    exit_code: i32,
+    stdout_snippet: &str,
+    stderr_snippet: &str,
+    system_snapshot: &str,
+    memory_chunks: &str,
+) -> String {
+    let mut s = format!(
+        "SYSTEM:\n{system_snapshot}\n\nORIGINAL_TASK:\n{original_prompt}\n\nFAILED_CMD:\n{failed_cmd}\nEXIT_CODE: {exit_code}\n"
+    );
+    if !stderr_snippet.trim().is_empty() {
+        s.push_str(&format!(
+            "STDERR:\n{}\n",
+            trim_for_prompt(stderr_snippet, 600)
+        ));
+    }
+    if !stdout_snippet.trim().is_empty() {
+        s.push_str(&format!(
+            "STDOUT:\n{}\n",
+            trim_for_prompt(stdout_snippet, 400)
+        ));
+    }
+    if !memory_chunks.is_empty() {
+        s.push_str(&format!("MEMORY_CHUNKS:\n{memory_chunks}\n"));
+    }
+    s
+}
+
+pub fn request_commands(
+    api_base_url: &str,
+    api_key: &str,
+    model: &ModelSpec,
+    input_text: &str,
+    is_fix: bool,
+) -> Result<GeminiPlan, String> {
+    let url = format!("{}/v1/interactions", api_base_url.trim_end_matches('/'));
+    let instruction = if is_fix {
+        FIX_SYSTEM_INSTRUCTION
+    } else {
+        SYSTEM_INSTRUCTION
+    };
+
+    let body = json!({
+        "model": model.id,
+        "input": input_text,
+        "system_instruction": instruction,
+        "store": false,
+        "generation_config": {
+            "thinking_level": model.thinking_level
+        },
+        "response_format": {
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "commands": {
+                        "type": "array",
+                        "items": { "type": "string" }
+                    }
+                },
+                "required": ["commands"]
+            }
+        }
+    });
+
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(10))
+        .timeout_read(Duration::from_secs(45))
+        .timeout_write(Duration::from_secs(15))
+        .build();
+
+    let resp = agent
+        .post(&url)
+        .set("Content-Type", "application/json")
+        .set("x-goog-api-key", api_key)
+        .set("Api-Revision", "2026-05-20")
+        .send_json(body);
+
+    let val: Value = match resp {
+        Ok(ok_resp) => ok_resp
+            .into_json::<Value>()
+            .map_err(|e| format!("Invalid JSON response from Gemini API: {e}"))?,
+        Err(ureq::Error::Status(code, err_resp)) => {
+            let err_body = err_resp.into_string().unwrap_or_default();
+            let concise = trim_for_prompt(&err_body, 320);
+            return Err(format!("Gemini API HTTP {code}: {concise}"));
+        }
+        Err(ureq::Error::Transport(t)) => {
+            return Err(format!("TRANSPORT:{t}"));
+        }
+    };
+
+    parse_interaction_response(&val)
+}
+
+pub fn parse_interaction_response(val: &Value) -> Result<GeminiPlan, String> {
+    let total_tokens = extract_total_tokens(val);
+    let raw_text = extract_model_text(val)
+        .ok_or_else(|| "Gemini API returned no model_output text.".to_string())?;
+
+    let cleaned = strip_markdown_fences(&raw_text);
+    let parsed: CommandPlanPayload = serde_json::from_str(cleaned).map_err(|e| {
+        format!(
+            "Failed to parse structured commands JSON ({e}): {}",
+            trim_for_prompt(cleaned, 200)
+        )
+    })?;
+
+    let commands: Vec<String> = parsed
+        .commands
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    Ok(GeminiPlan {
+        commands,
+        total_tokens,
+    })
+}
+
+fn extract_total_tokens(val: &Value) -> Option<u32> {
+    let usage = val.get("usage")?;
+    if let Some(total) = usage.get("total_tokens").and_then(|v| v.as_u64()) {
+        return Some(total.min(u32::MAX as u64) as u32);
+    }
+    let inp = usage
+        .get("total_input_tokens")
+        .or_else(|| usage.get("input_tokens"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let out = usage
+        .get("total_output_tokens")
+        .or_else(|| usage.get("output_tokens"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let sum = inp.saturating_add(out);
+    if sum > 0 {
+        Some(sum.min(u32::MAX as u64) as u32)
+    } else {
+        None
+    }
+}
+
+fn extract_model_text(val: &Value) -> Option<String> {
+    // Standard Interactions API steps schema: steps[].type == "model_output" -> content[].text
+    if let Some(steps) = val.get("steps").and_then(|v| v.as_array()) {
+        let mut collected = Vec::new();
+        for step in steps {
+            let is_model_output = step
+                .get("type")
+                .and_then(|t| t.as_str())
+                .map(|t| t == "model_output")
+                .unwrap_or(false);
+            if !is_model_output {
+                continue;
+            }
+            if let Some(content) = step.get("content").and_then(|c| c.as_array()) {
+                for part in content {
+                    if let Some(txt) = part.get("text").and_then(|t| t.as_str()) {
+                        collected.push(txt);
+                    }
+                }
+            }
+        }
+        if !collected.is_empty() {
+            return Some(collected.join(""));
+        }
+    }
+
+    // Fallback: outputs[] array (older Interactions preview shape)
+    if let Some(outputs) = val.get("outputs").and_then(|v| v.as_array()) {
+        let mut collected = Vec::new();
+        for item in outputs {
+            if let Some(txt) = item.get("text").and_then(|t| t.as_str()) {
+                collected.push(txt);
+            }
+        }
+        if !collected.is_empty() {
+            return Some(collected.join(""));
+        }
+    }
+
+    if let Some(txt) = val.get("output_text").and_then(|t| t.as_str()) {
+        return Some(txt.to_string());
+    }
+
+    None
+}
+
+fn strip_markdown_fences(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some(rest) = trimmed.strip_prefix("```json") {
+        if let Some(inner) = rest.strip_suffix("```") {
+            return inner.trim();
+        }
+    }
+    if let Some(rest) = trimmed.strip_prefix("```") {
+        if let Some(inner) = rest.strip_suffix("```") {
+            return inner.trim();
+        }
+    }
+    trimmed
+}
+
+fn trim_for_prompt(s: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= max_chars {
+        s.to_string()
+    } else {
+        let mut out: String = chars[..max_chars.saturating_sub(3)].iter().collect();
+        out.push_str("...");
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_interactions_steps_and_usage() {
+        let payload = json!({
+            "id": "int_123",
+            "status": "completed",
+            "steps": [
+                {
+                    "type": "thought",
+                    "signature": "sig"
+                },
+                {
+                    "type": "model_output",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "{\"commands\":[\"chmod +x bashfile.sh\",\"chmod +x hello.sh\"]}"
+                        }
+                    ]
+                }
+            ],
+            "usage": {
+                "total_tokens": 312
+            }
+        });
+        let plan = parse_interaction_response(&payload).unwrap();
+        assert_eq!(
+            plan.commands,
+            vec!["chmod +x bashfile.sh", "chmod +x hello.sh"]
+        );
+        assert_eq!(plan.total_tokens, Some(312));
+    }
+}

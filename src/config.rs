@@ -1,0 +1,250 @@
+use crate::models::{find_model_by_id, ALLOWED_MODELS, DEFAULT_MODEL_ID};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+
+pub const DEFAULT_API_BASE_URL: &str = "https://generativelanguage.googleapis.com";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RateLimitConfig {
+    pub rpm: u32,
+    pub tpm: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Config {
+    pub active_model: String,
+    pub model_limits: BTreeMap<String, RateLimitConfig>,
+    #[serde(default)]
+    pub api_base_url: Option<String>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        let mut model_limits = BTreeMap::new();
+        for m in ALLOWED_MODELS {
+            model_limits.insert(
+                m.id.to_string(),
+                RateLimitConfig {
+                    rpm: m.default_rpm,
+                    tpm: m.default_tpm,
+                },
+            );
+        }
+        Self {
+            active_model: DEFAULT_MODEL_ID.to_string(),
+            model_limits,
+            api_base_url: None,
+        }
+    }
+}
+
+impl Config {
+    pub fn normalize(&mut self) {
+        if find_model_by_id(&self.active_model).is_none() {
+            self.active_model = DEFAULT_MODEL_ID.to_string();
+        }
+        for m in ALLOWED_MODELS {
+            self.model_limits
+                .entry(m.id.to_string())
+                .or_insert(RateLimitConfig {
+                    rpm: m.default_rpm,
+                    tpm: m.default_tpm,
+                });
+        }
+    }
+
+    pub fn limits_for(&self, model_id: &str) -> RateLimitConfig {
+        if let Some(cfg) = self.model_limits.get(model_id) {
+            return cfg.clone();
+        }
+        if let Some(spec) = find_model_by_id(model_id) {
+            return RateLimitConfig {
+                rpm: spec.default_rpm,
+                tpm: spec.default_tpm,
+            };
+        }
+        RateLimitConfig {
+            rpm: 5,
+            tpm: 250_000,
+        }
+    }
+
+    pub fn effective_api_base_url(&self) -> String {
+        if let Ok(v) = env::var("TERMINOS_API_BASE_URL") {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                return trimmed.trim_end_matches('/').to_string();
+            }
+        }
+        if let Some(ref url) = self.api_base_url {
+            let trimmed = url.trim();
+            if !trimmed.is_empty() {
+                return trimmed.trim_end_matches('/').to_string();
+            }
+        }
+        DEFAULT_API_BASE_URL.to_string()
+    }
+}
+
+pub fn home_dir() -> PathBuf {
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn config_dir() -> PathBuf {
+    if let Some(xdg) = env::var_os("XDG_CONFIG_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("terminos");
+        }
+    }
+    home_dir().join(".config").join("terminos")
+}
+
+pub fn data_dir() -> PathBuf {
+    if let Some(xdg) = env::var_os("XDG_DATA_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("terminos");
+        }
+    }
+    home_dir().join(".local").join("share").join("terminos")
+}
+
+pub fn config_path() -> PathBuf {
+    config_dir().join("config.json")
+}
+
+pub fn credentials_path() -> PathBuf {
+    config_dir().join("credentials")
+}
+
+pub fn memory_db_path() -> PathBuf {
+    data_dir().join("memory.db")
+}
+
+pub fn ensure_private_dir(path: &PathBuf) -> io::Result<()> {
+    fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+pub fn load_config() -> Config {
+    let path = config_path();
+    let mut cfg = match fs::read_to_string(&path) {
+        Ok(raw) => serde_json::from_str::<Config>(&raw).unwrap_or_default(),
+        Err(_) => Config::default(),
+    };
+    cfg.normalize();
+    cfg
+}
+
+pub fn save_config(cfg: &Config) -> io::Result<()> {
+    let dir = config_dir();
+    ensure_private_dir(&dir)?;
+    let path = config_path();
+    let json = serde_json::to_string_pretty(cfg)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    fs::write(&path, format!("{json}\n"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+pub fn load_api_key() -> Option<String> {
+    for var in ["TERMINOS_GEMINI_API_KEY", "GEMINI_API_KEY"] {
+        if let Ok(val) = env::var(var) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    let cred_path = credentials_path();
+    if let Ok(raw) = fs::read_to_string(cred_path) {
+        for line in raw.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(rest) = line
+                .strip_prefix("TERMINOS_GEMINI_API_KEY=")
+                .or_else(|| line.strip_prefix("GEMINI_API_KEY="))
+                .or_else(|| line.strip_prefix("export TERMINOS_GEMINI_API_KEY="))
+                .or_else(|| line.strip_prefix("export GEMINI_API_KEY="))
+            {
+                let key = rest.trim().trim_matches('"').trim_matches('\'').trim();
+                if !key.is_empty() {
+                    return Some(key.to_string());
+                }
+            } else if !line.contains('=') {
+                let key = line.trim_matches('"').trim_matches('\'').trim();
+                if !key.is_empty() {
+                    return Some(key.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+#[allow(dead_code)]
+pub fn save_api_key(key: &str) -> io::Result<()> {
+    let dir = config_dir();
+    ensure_private_dir(&dir)?;
+    let path = credentials_path();
+    let clean = key.trim();
+    fs::write(&path, format!("TERMINOS_GEMINI_API_KEY={clean}\n"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
+pub fn mask_api_key(key: &str) -> String {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return "(not set)".to_string();
+    }
+    let chars: Vec<char> = trimmed.chars().collect();
+    if chars.len() <= 8 {
+        return "****".to_string();
+    }
+    let head: String = chars[..4].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}...{tail}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn masks_api_keys_safely() {
+        assert_eq!(mask_api_key(""), "(not set)");
+        assert_eq!(mask_api_key("short"), "****");
+        assert_eq!(mask_api_key("AIzaSyAbCdEfGhIj1234"), "AIza...1234");
+    }
+
+    #[test]
+    fn default_config_has_only_three_models() {
+        let cfg = Config::default();
+        assert_eq!(cfg.active_model, "gemini-3.5-flash-lite");
+        assert_eq!(cfg.model_limits.len(), 3);
+        assert_eq!(cfg.limits_for("gemini-3.5-flash-lite").rpm, 15);
+        assert_eq!(cfg.limits_for("gemini-3.8-flash").rpm, 5);
+        assert_eq!(cfg.limits_for("gemini-4-hydrogen").rpm, 5);
+    }
+}
