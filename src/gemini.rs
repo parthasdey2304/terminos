@@ -190,6 +190,80 @@ pub fn request_commands(
     parse_interaction_response(&val)
 }
 
+#[derive(Debug, Deserialize)]
+struct HoverDocPayload {
+    #[serde(default)]
+    usage: String,
+    #[serde(default)]
+    example: String,
+    #[serde(default)]
+    output: String,
+}
+
+pub fn fetch_command_hover_doc(
+    api_base_url: &str,
+    api_key: &str,
+    model: &ModelSpec,
+    cmd: &str,
+) -> Result<Option<crate::hover_docs::CommandDoc>, String> {
+    let url = format!("{}/v1/interactions", api_base_url.trim_end_matches('/'));
+    let sys = "You are a concise CLI tooltip assistant. Return ONLY valid JSON {\"usage\":\"...\",\"example\":\"...\",\"output\":\"...\"}. Keep usage to 1-2 short lines (<72 chars total), example to 1 command (<36 chars), and output to 1 short sample line (<36 chars).";
+    let body = json!({
+        "model": model.id,
+        "input": format!("Explain the shell command `{cmd}`."),
+        "system_instruction": sys,
+        "store": false,
+        "generation_config": {
+            "thinking_level": "minimal"
+        },
+        "response_format": {
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "usage": { "type": "string" },
+                    "example": { "type": "string" },
+                    "output": { "type": "string" }
+                },
+                "required": ["usage", "example", "output"]
+            }
+        }
+    });
+
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(4))
+        .timeout_read(Duration::from_secs(6))
+        .timeout_write(Duration::from_secs(4))
+        .build();
+
+    let val: Value = agent
+        .post(&url)
+        .set("Content-Type", "application/json")
+        .set("x-goog-api-key", api_key)
+        .set("Api-Revision", "2026-05-20")
+        .send_json(body)
+        .map_err(|e| format!("{e}"))?
+        .into_json::<Value>()
+        .map_err(|e| format!("{e}"))?;
+
+    let raw_text = match extract_model_text(&val) {
+        Some(t) => t,
+        None => return Ok(None),
+    };
+    let cleaned = strip_markdown_fences(&raw_text);
+    let parsed: HoverDocPayload = serde_json::from_str(cleaned).map_err(|e| format!("{e}"))?;
+    if parsed.usage.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(crate::hover_docs::CommandDoc {
+        cmd: cmd.to_string(),
+        usage: parsed.usage.trim().to_string(),
+        example: parsed.example.trim().to_string(),
+        output: parsed.output.trim().to_string(),
+    }))
+}
+
 pub fn parse_interaction_response(val: &Value) -> Result<GeminiPlan, String> {
     if let Some(err) = val.get("error").filter(|v| !v.is_null()) {
         let msg = err

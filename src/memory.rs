@@ -27,6 +27,13 @@ pub struct MemoryStats {
     pub db_bytes: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryEntry {
+    pub num: usize,
+    pub prompt: String,
+    pub is_code: bool,
+}
+
 pub struct MemoryStore {
     conn: Connection,
 }
@@ -88,6 +95,13 @@ impl MemoryStore {
 
             CREATE INDEX IF NOT EXISTS idx_memory_chunks_created ON memory_chunks(created_at DESC);
             CREATE INDEX IF NOT EXISTS idx_memory_chunks_episode ON memory_chunks(episode_id);
+
+            CREATE TABLE IF NOT EXISTS prompt_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at INTEGER NOT NULL,
+                prompt TEXT NOT NULL,
+                is_code INTEGER NOT NULL DEFAULT 0
+            );
 
             CREATE VIRTUAL TABLE IF NOT EXISTS memory_chunks_fts USING fts5(
                 content,
@@ -350,25 +364,114 @@ impl MemoryStore {
         Ok(rows.flatten().collect())
     }
 
-    pub fn recent_prompts(&self, limit: usize) -> Vec<String> {
+    pub fn record_prompt_history(&self, prompt: &str, is_code: bool) {
+        let trimmed = prompt.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        let last: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT prompt FROM prompt_history ORDER BY id DESC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        if last.as_deref() == Some(trimmed) {
+            return;
+        }
+        let now = now_unix_secs();
+        let _ = self.conn.execute(
+            "INSERT INTO prompt_history (created_at, prompt, is_code) VALUES (?1, ?2, ?3)",
+            params![
+                now,
+                truncate_chars(trimmed, 400),
+                if is_code { 1i64 } else { 0i64 }
+            ],
+        );
+    }
+
+    pub fn list_prompt_history(&self, limit: usize) -> Vec<HistoryEntry> {
         let Ok(mut stmt) = self
             .conn
-            .prepare("SELECT user_prompt FROM episodes ORDER BY id DESC LIMIT ?1")
+            .prepare("SELECT id, prompt, is_code FROM prompt_history ORDER BY id DESC LIMIT ?1")
         else {
             return Vec::new();
         };
-        let Ok(rows) = stmt.query_map(params![(limit * 2) as i64], |row| row.get::<_, String>(0))
-        else {
+        let Ok(rows) = stmt.query_map(params![limit as i64], |r| {
+            let id: i64 = r.get(0)?;
+            let prompt: String = r.get(1)?;
+            let is_code: i64 = r.get(2)?;
+            Ok(HistoryEntry {
+                num: id.max(1) as usize,
+                prompt,
+                is_code: is_code != 0,
+            })
+        }) else {
             return Vec::new();
         };
-        let mut seen = HashSet::new();
+        let mut out: Vec<HistoryEntry> = rows.flatten().collect();
+        out.reverse();
+        out
+    }
+
+    pub fn get_prompt_history_by_num(&self, num: usize) -> Option<HistoryEntry> {
+        self.conn
+            .query_row(
+                "SELECT id, prompt, is_code FROM prompt_history WHERE id = ?1",
+                params![num as i64],
+                |r| {
+                    let id: i64 = r.get(0)?;
+                    let prompt: String = r.get(1)?;
+                    let is_code: i64 = r.get(2)?;
+                    Ok(HistoryEntry {
+                        num: id.max(1) as usize,
+                        prompt,
+                        is_code: is_code != 0,
+                    })
+                },
+            )
+            .ok()
+    }
+
+    pub fn recent_prompts(&self, limit: usize) -> Vec<String> {
         let mut out = Vec::new();
-        for p in rows.flatten() {
-            let t = p.trim().to_string();
-            if !t.is_empty() && seen.insert(t.clone()) {
-                out.push(t);
-                if out.len() >= limit {
-                    break;
+        let mut seen = HashSet::new();
+        if let Ok(mut stmt) = self
+            .conn
+            .prepare("SELECT prompt FROM prompt_history ORDER BY id DESC LIMIT ?1")
+        {
+            if let Ok(rows) =
+                stmt.query_map(params![(limit * 2) as i64], |row| row.get::<_, String>(0))
+            {
+                for p in rows.flatten() {
+                    let t = p.trim().to_string();
+                    if !t.is_empty() && seen.insert(t.clone()) {
+                        out.push(t);
+                        if out.len() >= limit {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if out.is_empty() {
+            if let Ok(mut stmt) = self
+                .conn
+                .prepare("SELECT user_prompt FROM episodes ORDER BY id DESC LIMIT ?1")
+            {
+                if let Ok(rows) =
+                    stmt.query_map(params![(limit * 2) as i64], |row| row.get::<_, String>(0))
+                {
+                    for p in rows.flatten() {
+                        let t = p.trim().to_string();
+                        if !t.is_empty() && seen.insert(t.clone()) {
+                            out.push(t);
+                            if out.len() >= limit {
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -638,5 +741,24 @@ mod tests {
         // Should never panic or return SQL error on weird symbols
         let res = store.recall_chunks("a.sh --flag \"quote\" * : OR NOT -foo", "/tmp", 5);
         assert!(res.is_ok());
+    }
+
+    #[test]
+    fn numbered_prompt_history_tracks_code_vs_gemini_and_recalls_by_id() {
+        let store = MemoryStore::open_in_memory().unwrap();
+        store.record_prompt_history("python main.py", true);
+        store.record_prompt_history("please create a bun app of next.js right now", false);
+        let list = store.list_prompt_history(10);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].num, 1);
+        assert!(list[0].is_code);
+        assert_eq!(list[1].num, 2);
+        assert!(!list[1].is_code);
+
+        let second = store.get_prompt_history_by_num(2).unwrap();
+        assert_eq!(
+            second.prompt,
+            "please create a bun app of next.js right now"
+        );
     }
 }

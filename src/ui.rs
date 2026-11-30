@@ -130,7 +130,7 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
     out.push(format!(
         " {} {}",
         p.slate("▸"),
-        p.slate("Commands: /model  /access  /status  /memory  /clear  /clear-memory  /help  /exit")
+        p.slate("Commands: /model  /access  /status  /memory  /history  /clear  /clear-memory  /help  /exit")
     ));
     out.push(String::new());
     out
