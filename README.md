@@ -1,6 +1,6 @@
 <div align="center">
 
-# Terminos
+# terminOS
 
 **Secure, low-RAM cross-platform terminal agent for Linux and native Windows (no WSL required), written in Rust and powered by Google Gemini.**
 
@@ -27,9 +27,9 @@
 
 ## Overview
 
-**Terminos** opens an interactive full-screen workspace (`terminos`) that keeps the **TERMINOS** header pinned at the top, records every terminal command and output in live session context so Gemini can troubleshoot failures automatically, executes real OS commands directly without wasting API calls, and turns natural-language prompts into exact shell commands—or answers conversational questions directly in blue without unnecessary `echo` wrappers.
+**terminOS** opens an interactive full-screen workspace (`terminos`) that keeps the **terminOS** header pinned at the top, records every terminal command and output in live session context so Gemini can troubleshoot failures automatically, executes real OS commands directly without wasting API calls, and turns natural-language prompts into exact shell commands—or answers conversational questions directly in blue without unnecessary `echo` wrappers.
 
-On **Windows**, Terminos runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, `export`, etc.) or plain English, and Terminos converts and runs them via native PowerShell.
+On **Windows**, terminOS runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, `export`, etc.) or plain English, and terminOS converts and runs them via native PowerShell.
 
 ---
 
@@ -47,15 +47,15 @@ On **Windows**, Terminos runs **natively without WSL**: type familiar Linux comm
 
 ## Key Features
 
-- **Workspace Alt-Screen + Clean `Ctrl+C` Restore**: Launches inside the terminal's alternate screen buffer with the bold **TERMINOS** banner pinned at the top; pressing `Ctrl+C` or typing `/exit` restores your original terminal scrollback cleanly with zero leftover clutter.
-- **Session-Aware Terminal Context**: Every command you run and its output/exit code inside Terminos are captured into a bounded in-memory session log and live scrollback so asking *"why did that fail?"* immediately sees what you ran.
+- **Workspace Alt-Screen + Clean `Ctrl+C` Restore**: Launches inside the terminal's alternate screen buffer with the bold **terminOS** banner pinned at the top; pressing `Ctrl+C` or typing `/exit` restores your original terminal scrollback cleanly with zero leftover clutter.
+- **Session-Aware Terminal Context**: Every command you run and its output/exit code inside terminOS are captured into a bounded in-memory session log and live scrollback so asking *"why did that fail?"* immediately sees what you ran.
 - **Direct OS Command Check (No Unnecessary API Calls)**:
   - **Linux**: Checks shell builtins (`cd`, `export`, `echo`, etc.) and binaries in `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, and `$PATH` before calling Gemini.
   - **Windows (Native, No WSL)**: Translates common Linux commands and pipelines (`ls -la`, `grep -rn`, `cat`, `head`, `tail`, `mkdir -p`, `rm -rf`, `find`, `wc -l`, `du -sh`, `which`, `ps`, `kill`, etc.) or runs Windows/PowerShell commands natively.
 - **Smart Conversational Blue Replies (No Extra `echo` Code)**: Conversational messages like `hi` or questions are rendered directly as clean **blue** text without emitting pointless `echo "..."` commands, while action requests generate executable commands.
 - **Trackpad & Mouse-Wheel Scrollback**: Supports SGR/X10 mouse wheel (`\x1b[?1000h\x1b[?1006h`) and `PgUp`/`PgDn` scrolling across full TUI output history while staying inside the pinned workspace.
 - **Live `/` Slash-Command Autocomplete (`Tab`)**: Typing `/` shows matching commands inline below the prompt with ghost suffix completion; press `Tab` to complete or cycle matches cleanly.
-- **Fish-Style History Autosuggestion (`Tab` / `RightArrow`)**: As you type commands or prompts, Terminos displays dim ghost text from your recent SQLite history; press `Tab` (or `RightArrow` at end of line) to fill the suggestion immediately.
+- **Fish-Style History Autosuggestion (`Tab` / `RightArrow`)**: As you type commands or prompts, terminOS displays dim ghost text from your recent SQLite history; press `Tab` (or `RightArrow` at end of line) to fill the suggestion immediately.
 - **Safe Screen vs. Memory Clearing (`/clear` vs `/clear-memory`)**: `/clear` clears only the visible terminal workspace while preserving your long-term SQLite memory; `/clear-memory` explicitly erases stored memory chunks.
 - **Ultra-Low Memory Footprint (<50 MB RAM)**: Compiled with `opt-level = "z"`, full LTO, and stripped symbols (~2.9 MB binary, ~4–5 MB peak RSS).
 - **Two Permission Modes (`/access`)**:

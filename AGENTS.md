@@ -1,4 +1,4 @@
-# Terminos Project Rules
+# terminOS Project Rules
 
 ## Post-Change Shipping Workflow (Mandatory)
 

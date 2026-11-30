@@ -411,7 +411,7 @@ fn test_interactive_mode_logo_and_slash_commands() {
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success());
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("TERMINOS // Secure Low-RAM Linux Terminal Agent"));
+    assert!(stdout.contains("terminOS // Secure Low-RAM Linux Terminal Agent"));
     assert!(stdout.contains("test...5678"));
     assert!(stdout.contains("gemini-3.5-flash-lite"));
     assert!(stdout.contains("/access"));

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Terminos Uninstallerr
+# terminOS Uninstaller
 
 STEEL='\033[1;38;5;33m'
 CYAN='\033[1;38;5;39m'
@@ -21,7 +21,7 @@ ASSUME_YES=0
 
 usage() {
   cat <<EOF
-Terminos Uninstaller
+terminOS Uninstaller
 
 Usage: ./uninstall.sh [OPTIONS]
   --prefix <dir>   Install prefix (default: /usr/local)
@@ -96,7 +96,7 @@ remove_marker_block() {
   mv "$tmp" "$target"
 }
 
-printf '%bTerminos Uninstaller%b\n' "$STEEL" "$RESET"
+printf '%bterminOS Uninstaller%b\n' "$STEEL" "$RESET"
 
 BIN_DIR="$PREFIX/bin"
 NEED_PRIV=0
@@ -162,4 +162,4 @@ if [[ -d "$CFG_DIR" || -d "$DATA_DIR" ]]; then
   fi
 fi
 
-log_ok "Terminos uninstalled cleanly."
+log_ok "terminOS uninstalled cleanly."

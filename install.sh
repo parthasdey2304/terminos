@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Terminos Cross-Distro Installer
+# terminOS Cross-Distro Installer
 # Supports Debian/Ubuntu (apt), Fedora/RHEL (dnf/yum), Arch (pacman), openSUSE (zypper), Alpine (apk)
 
 STEEL='\033[1;38;5;33m'
@@ -25,7 +25,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<EOF
-Terminos Installer
+terminOS Installer
 
 Usage: ./install.sh [OPTIONS]
   --prefix <dir>      Install prefix (default: /usr/local)
@@ -92,7 +92,7 @@ print_banner() {
     ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║
     ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
 EOF
-  printf '%b %bTerminos Installer — Secure Low-RAM Linux Terminal Agent%b\n\n' "$RESET" "$SLATE" "$RESET"
+  printf '%b %bterminOS Installer — Secure Low-RAM Linux Terminal Agent%b\n\n' "$RESET" "$SLATE" "$RESET"
 }
 
 TARGET_USER=""
@@ -527,7 +527,7 @@ main() {
   install_binaries
   configure_credentials_and_shells
 
-  printf '\n%bTerminos installation complete.%b\n' "$EMERALD" "$RESET"
+  printf '\n%bterminOS installation complete.%b\n' "$EMERALD" "$RESET"
   printf 'Run %bterminos%b to launch interactive mode, or %bterminos "list files"%b for one-shot commands.\n' "$CYAN" "$RESET" "$CYAN" "$RESET"
 }
 

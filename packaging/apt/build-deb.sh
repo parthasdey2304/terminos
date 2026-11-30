@@ -42,7 +42,7 @@ Installed-Size: ${INSTALLED_KB}
 Maintainer: Partha Pratim Dey <parthasdey2304@users.noreply.github.com>
 Homepage: https://github.com/parthasdey2304/terminos
 Description: Secure, low-RAM cross-platform terminal agent powered by Gemini
- Terminos turns natural-language instructions into shell commands, detects
+ terminOS turns natural-language instructions into shell commands, detects
  existing system binaries before calling Gemini, keeps session output context
  inside an alt-screen TUI with mouse scrollback, slash/history Tab completion,
  SQLite FTS5 memory, and <50 MB peak RAM usage.

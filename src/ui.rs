@@ -107,11 +107,12 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
     for (line, code) in lines.iter().zip(codes.iter()) {
         out.push(p.wrap(code, line));
     }
-    out.push(format!(
-        " {} {}",
-        p.slate("▸"),
-        p.silver("TERMINOS // Secure Low-RAM Linux Terminal Agent")
-    ));
+    let subtitle = if cfg!(windows) {
+        "terminOS // Secure Low-RAM Windows Terminal Agent"
+    } else {
+        "terminOS // Secure Low-RAM Linux Terminal Agent"
+    };
+    out.push(format!(" {} {}", p.slate("▸"), p.silver(subtitle)));
     out.push(format!(
         " {} model: {}  {}  access: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
         p.slate("▸"),
