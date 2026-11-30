@@ -6,10 +6,10 @@
     "semantic_hash": "7adf9382ba81f86cd444b2686fdd9562"
   },
   "install.sh": {
-    "mtime": 1795982782.0641577,
-    "seen": 1795982974.1843045,
-    "ast_hash": "97251f5b2d1eb9ff1b679c2455eeb4d3",
-    "semantic_hash": "97251f5b2d1eb9ff1b679c2455eeb4d3"
+    "mtime": 1796025361.8545709,
+    "seen": 1796025543.113809,
+    "ast_hash": "848b5ec7ad44b131d89724b22223457a",
+    "semantic_hash": "848b5ec7ad44b131d89724b22223457a"
   },
   "src/config.rs": {
     "mtime": 1795982782.0907545,
