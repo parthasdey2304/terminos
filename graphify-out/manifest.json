@@ -18,8 +18,8 @@
     "semantic_hash": "db599a8112c3f0c0c6cd091cf34a2cb0"
   },
   "src/context.rs": {
-    "mtime": 1796027473.9719646,
-    "seen": 1796027608.8237557,
+    "mtime": 1796027663.680403,
+    "seen": 1796028122.6015277,
     "ast_hash": "c7d3e5a519906097983f4d5ff5ec7396",
     "semantic_hash": "c7d3e5a519906097983f4d5ff5ec7396"
   },
@@ -30,14 +30,14 @@
     "semantic_hash": "d6d80d8917fa27806ca4a06da01c9ea8"
   },
   "src/gemini.rs": {
-    "mtime": 1796027212.9628055,
-    "seen": 1796027608.835383,
+    "mtime": 1796027663.7256148,
+    "seen": 1796028122.6066685,
     "ast_hash": "0bd85547d38e282585c653bd7059cd22",
     "semantic_hash": "0bd85547d38e282585c653bd7059cd22"
   },
   "src/main.rs": {
-    "mtime": 1796027421.0217953,
-    "seen": 1796027608.8353865,
+    "mtime": 1796027663.7593188,
+    "seen": 1796028122.6066706,
     "ast_hash": "794edd3e23de3a3199dce7417628a19b",
     "semantic_hash": "794edd3e23de3a3199dce7417628a19b"
   },
@@ -66,8 +66,8 @@
     "semantic_hash": "0d29892fb942ef200ed48d8c629c5cda"
   },
   "src/ui.rs": {
-    "mtime": 1796027280.7463346,
-    "seen": 1796027608.873864,
+    "mtime": 1796027663.8172674,
+    "seen": 1796028122.6297035,
     "ast_hash": "41954b36a9277f9c562e7a5b1a7650fe",
     "semantic_hash": "41954b36a9277f9c562e7a5b1a7650fe"
   },
@@ -78,8 +78,8 @@
     "semantic_hash": "b5d184b89143ae3d33a10fe659a40d32"
   },
   "tests/cli_integration.rs": {
-    "mtime": 1796027305.8322406,
-    "seen": 1796027608.8796637,
+    "mtime": 1796027663.8508837,
+    "seen": 1796028122.6346116,
     "ast_hash": "e69ad15ae32aa071394dde0870f72cfb",
     "semantic_hash": "e69ad15ae32aa071394dde0870f72cfb"
   },
@@ -90,15 +90,15 @@
     "semantic_hash": "1924fd611a9d7a76f3a617ec71f957a5"
   },
   "src/shell_detect.rs": {
-    "mtime": 1796027229.5087335,
-    "seen": 1796027608.8738523,
+    "mtime": 1796027663.776632,
+    "seen": 1796028122.6296992,
     "ast_hash": "5583a2f7865f2ce8d247424d5ab2a272",
     "semantic_hash": "5583a2f7865f2ce8d247424d5ab2a272"
   },
   "src/tui.rs": {
-    "mtime": 1796027396.422321,
-    "seen": 1796027608.8738585,
-    "ast_hash": "c155d67f69feb5b15bedc0bd98cd027b",
-    "semantic_hash": "c155d67f69feb5b15bedc0bd98cd027b"
+    "mtime": 1796028027.5537307,
+    "seen": 1796028122.6297014,
+    "ast_hash": "e74d18900e67b9a6f9186a7de6f4ce30",
+    "semantic_hash": "e74d18900e67b9a6f9186a7de6f4ce30"
   }
 }
