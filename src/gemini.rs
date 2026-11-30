@@ -5,31 +5,36 @@ use std::time::Duration;
 
 const SYSTEM_INSTRUCTION: &str = "\
 You are Terminos, a Linux terminal command agent.
-Return ONLY valid JSON matching {\"commands\": [\"...\"]}.
+Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
-1. Never include explanations, prose, markdown, comments, or conversational answers.
-2. Emit exact, minimal POSIX/bash shell commands that directly perform the requested task.
-3. Keep separate logical operations as clean individual array entries (e.g. [\"chmod +x bashfile.sh\", \"chmod +x hello.sh\"]).
-4. Use the provided system snapshot (git state, tools, cwd, files) and recalled memory chunks (including user tool preferences like bun vs node).
-5. If git=no and the task asks to stage/commit/push, initialize or target the right repo directory (e.g., git init && git add ... && git commit ... or git -C <dir>).
-6. Never invent fake paths when real paths are visible in the directory listing or memory.";
+1. If the user asks to perform a shell, file, git, build, or system task: set \"reply\" to \"\" and emit exact, minimal POSIX/bash commands in \"commands\" with zero prose or explanations.
+2. If the user is only conversing or asking a question that needs no shell execution (e.g., \"hi\", \"hello\", \"what did we do earlier\"): set \"commands\" to [] and put a concise, direct answer in \"reply\". NEVER wrap conversational answers inside `echo \"...\"`.
+3. Only use `echo` in \"commands\" when shell `echo` is actually required (e.g., redirecting into a file `echo x > out.txt`, piping, or inspecting an env var).
+4. Keep separate logical operations as clean individual array entries (e.g. [\"chmod +x bashfile.sh\", \"chmod +x hello.sh\"]).
+5. Use the provided system snapshot (git state, tools, cwd, files), live TERMINAL_SESSION, and MEMORY_CHUNKS (including tool preferences like bun vs node).
+6. If git=no and the task asks to stage/commit/push, initialize or target the right repo directory (e.g., git init && git add ... && git commit ... or git -C <dir>).
+7. Never invent fake paths when real paths are visible in the directory listing or memory.";
 
 const FIX_SYSTEM_INSTRUCTION: &str = "\
 You are Terminos, a Linux terminal command agent recovering from a failed command.
-Return ONLY valid JSON matching {\"commands\": [\"...\"]}.
+Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
-1. Analyze the failed command, exit code, stderr, stdout, remaining unexecuted commands, system snapshot, and recalled memory.
-2. Emit corrected POSIX/bash shell command(s) to fix the error AND complete any remaining unexecuted steps of the original task.
+1. Analyze the failed command, exit code, stderr, stdout, remaining unexecuted commands, system snapshot, TERMINAL_SESSION, and MEMORY_CHUNKS.
+2. Set \"reply\" to \"\" and emit corrected POSIX/bash shell command(s) to fix the error AND complete any remaining unexecuted steps of the original task.
 3. Never include prose, markdown, or explanations.";
 
 #[derive(Debug, Clone)]
 pub struct GeminiPlan {
+    pub reply: String,
     pub commands: Vec<String>,
     pub total_tokens: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
 struct CommandPlanPayload {
+    #[serde(default)]
+    reply: String,
+    #[serde(default)]
     commands: Vec<String>,
 }
 
@@ -122,6 +127,7 @@ pub fn request_commands(
             "schema": {
                 "type": "object",
                 "properties": {
+                    "reply": { "type": "string" },
                     "commands": {
                         "type": "array",
                         "items": { "type": "string" }
@@ -197,6 +203,7 @@ pub fn parse_interaction_response(val: &Value) -> Result<GeminiPlan, String> {
         .collect();
 
     Ok(GeminiPlan {
+        reply: parsed.reply.trim().to_string(),
         commands,
         total_tokens,
     })
@@ -331,6 +338,29 @@ mod tests {
             vec!["chmod +x bashfile.sh", "chmod +x hello.sh"]
         );
         assert_eq!(plan.total_tokens, Some(312));
+    }
+
+    #[test]
+    fn parses_conversational_reply_without_commands() {
+        let payload = json!({
+            "id": "int_chat",
+            "status": "completed",
+            "steps": [
+                {
+                    "type": "model_output",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "{\"reply\":\"Hello! I am doing great.\",\"commands\":[]}"
+                        }
+                    ]
+                }
+            ],
+            "usage": { "total_tokens": 88 }
+        });
+        let plan = parse_interaction_response(&payload).unwrap();
+        assert_eq!(plan.reply, "Hello! I am doing great.");
+        assert!(plan.commands.is_empty());
     }
 
     #[test]

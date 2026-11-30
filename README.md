@@ -113,7 +113,8 @@ terminos /access             # Switch between 1) Ask (Y/N) and 2) Auto Pilot
 # Inspection & interactive REPL
 terminos /status             # Active model, access mode, RPM/TPM usage, DB stats
 terminos /memory [query]     # Inspect or search chunked long-term memory
-terminos /clear              # Clear stored memory chunks
+terminos /clear              # Clear the terminal screen
+terminos /clear-memory       # Clear stored memory chunks
 terminos                     # Launch interactive mode with Terminos logo
 ```
 

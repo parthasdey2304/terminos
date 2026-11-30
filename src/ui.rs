@@ -63,7 +63,7 @@ pub struct LogoInfo<'a> {
     pub chunk_count: usize,
 }
 
-pub fn print_logo(p: &Palette, info: &LogoInfo<'_>) {
+pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
     let lines = [
         " ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗",
         " ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝",
@@ -80,16 +80,16 @@ pub fn print_logo(p: &Palette, info: &LogoInfo<'_>) {
         "1;38;5;38",
         "1;38;5;32",
     ];
-    println!();
+    let mut out = Vec::with_capacity(10);
     for (line, code) in lines.iter().zip(codes.iter()) {
-        println!("{}", p.wrap(code, line));
+        out.push(p.wrap(code, line));
     }
-    println!(
+    out.push(format!(
         " {} {}",
         p.slate("▸"),
         p.silver("TERMINOS // Secure Low-RAM Linux Terminal Agent")
-    );
-    println!(
+    ));
+    out.push(format!(
         " {} model: {}  {}  access: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
         p.slate("▸"),
         p.emerald(info.active_model),
@@ -102,15 +102,24 @@ pub fn print_logo(p: &Palette, info: &LogoInfo<'_>) {
         info.tpm_limit,
         p.slate("|"),
         p.cyan_cmd(&info.chunk_count.to_string())
-    );
-    println!(
+    ));
+    out.push(format!(
         " {} {}",
         p.slate("▸"),
-        p.slate("Commands: /model  /access  /status  /memory  /clear  /help  /exit")
-    );
-    println!();
+        p.slate("Commands: /model  /access  /status  /memory  /clear  /clear-memory  /help  /exit")
+    ));
+    out.push(String::new());
+    out
 }
 
 pub fn print_command_line(p: &Palette, cmd: &str) {
     println!("{}", p.cyan_cmd(cmd));
+}
+
+pub fn format_reply_blue(p: &Palette, reply: &str) -> String {
+    p.steel_bold(reply)
+}
+
+pub fn print_reply_blue(p: &Palette, reply: &str) {
+    println!("{}", format_reply_blue(p, reply));
 }
