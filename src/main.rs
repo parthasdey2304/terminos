@@ -7,6 +7,7 @@ mod models;
 mod rate_limit;
 mod safety;
 mod ui;
+mod workspace;
 
 use config::{
     config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
@@ -41,6 +42,12 @@ fn main() -> ExitCode {
     };
 
     if args.is_empty() {
+        if io::stdin().is_terminal()
+            && io::stdout().is_terminal()
+            && env::var_os("TERMINOS_WORKSPACE").is_none()
+        {
+            return workspace::run_workspace(&db_path);
+        }
         return run_interactive(&palette, &mut cfg, &mut store, &db_path);
     }
 
@@ -65,8 +72,16 @@ fn main() -> ExitCode {
             println!("terminos {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        "/model" => handle_model_cmd(&palette, &mut cfg, &rest, true),
-        "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
+        "/model" => {
+            let code = handle_model_cmd(&palette, &mut cfg, &rest, true);
+            notify_workspace_header();
+            code
+        }
+        "/access" => {
+            let code = handle_access_cmd(&palette, &mut cfg, &rest, true);
+            notify_workspace_header();
+            code
+        }
         "/status" => {
             handle_status_cmd(&palette, &cfg, &store, &db_path);
             ExitCode::SUCCESS
@@ -82,6 +97,7 @@ fn main() -> ExitCode {
         _ => {
             let prompt = args.join(" ");
             let code = execute_task(&palette, &cfg, &mut store, &prompt);
+            notify_workspace_header();
             if code == 0 {
                 ExitCode::SUCCESS
             } else {
@@ -191,7 +207,8 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
 
     let snapshot = context::build_system_snapshot(&cwd);
     let memory_ctx = store.recall_for_prompt(prompt, &cwd_str);
-    let input_text = gemini::build_plan_input(prompt, &snapshot, &memory_ctx);
+    let terminal_session = context::read_terminal_session_context();
+    let input_text = gemini::build_plan_input(prompt, &snapshot, &memory_ctx, &terminal_session);
     let est_tokens = estimate_tokens(&input_text);
 
     let reservation = match reserve_slot(store.conn_mut(), model.id, &limits, est_tokens, true) {
@@ -318,6 +335,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
         remaining_commands: remaining_cmds,
         system_snapshot: &fix_snapshot,
         memory_chunks: &memory_ctx,
+        terminal_session: &terminal_session,
     });
     let fix_est = estimate_tokens(&fix_input);
 
@@ -452,6 +470,23 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
         Some(fix_exit),
     );
     fix_exit
+}
+
+fn notify_workspace_header() {
+    #[cfg(unix)]
+    if let Ok(pid_str) = env::var("TERMINOS_WORKSPACE_PID") {
+        if let Ok(pid) = pid_str.trim().parse::<i32>() {
+            if pid > 1 {
+                extern "C" {
+                    fn kill(pid: i32, sig: i32) -> i32;
+                }
+                const SIGUSR1: i32 = 10;
+                unsafe {
+                    kill(pid, SIGUSR1);
+                }
+            }
+        }
+    }
 }
 
 fn try_standalone_cd(cmd: &str, cwd: &Path) -> Option<PathBuf> {

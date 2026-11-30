@@ -4,6 +4,59 @@ use std::path::{Path, PathBuf};
 
 const MAX_ENTRIES: usize = 35;
 const MAX_SNAPSHOT_CHARS: usize = 1050;
+const MAX_SESSION_CONTEXT_CHARS: usize = 950;
+
+pub fn redact_secrets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for word in text.split_inclusive(char::is_whitespace) {
+        let trimmed = word.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if trimmed.starts_with("AIza") && trimmed.len() >= 16 {
+            let ws = &word[trimmed.len()..];
+            out.push_str("[REDACTED_KEY]");
+            out.push_str(ws);
+        } else if (lower.contains("api_key=")
+            || lower.contains("token=")
+            || lower.contains("password="))
+            && trimmed.contains('=')
+        {
+            let eq = word.find('=').unwrap_or(0);
+            let ws_start = word.trim_end().len();
+            out.push_str(&word[..=eq]);
+            out.push_str("[REDACTED]");
+            out.push_str(&word[ws_start..]);
+        } else {
+            out.push_str(word);
+        }
+    }
+    out
+}
+
+pub fn read_terminal_session_context() -> String {
+    let Ok(path) = env::var("TERMINOS_SESSION_LOG") else {
+        return String::new();
+    };
+    let trimmed_path = path.trim();
+    if trimmed_path.is_empty() {
+        return String::new();
+    }
+    let Ok(raw) = fs::read_to_string(trimmed_path) else {
+        return String::new();
+    };
+    let clean = redact_secrets(raw.trim());
+    if clean.is_empty() {
+        return String::new();
+    }
+    let chars: Vec<char> = clean.chars().collect();
+    if chars.len() <= MAX_SESSION_CONTEXT_CHARS {
+        clean
+    } else {
+        let tail: String = chars[chars.len() - (MAX_SESSION_CONTEXT_CHARS - 3)..]
+            .iter()
+            .collect();
+        format!("...{tail}")
+    }
+}
 
 fn read_distro_pretty_name() -> String {
     if let Ok(content) = fs::read_to_string("/etc/os-release") {
@@ -184,5 +237,15 @@ mod tests {
         assert!(snap.contains("git="));
         assert!(snap.contains("tools=["));
         assert!(snap.chars().count() <= MAX_SNAPSHOT_CHARS);
+    }
+
+    #[test]
+    fn redacts_secrets_and_bounds_session_context() {
+        let raw = "export GEMINI_API_KEY=AIzaSySecretKey1234567890 token=mysecret123\n";
+        let red = redact_secrets(raw);
+        assert!(!red.contains("AIzaSySecretKey"));
+        assert!(!red.contains("mysecret123"));
+        assert!(red.contains("[REDACTED_KEY]"));
+        assert!(red.contains("token=[REDACTED]"));
     }
 }
