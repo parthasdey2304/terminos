@@ -33,12 +33,21 @@ struct CommandPlanPayload {
     commands: Vec<String>,
 }
 
-pub fn build_plan_input(prompt: &str, system_snapshot: &str, memory_chunks: &str) -> String {
-    if memory_chunks.is_empty() {
-        format!("SYSTEM:\n{system_snapshot}\n\nTASK:\n{prompt}")
-    } else {
-        format!("SYSTEM:\n{system_snapshot}\n\nMEMORY_CHUNKS:\n{memory_chunks}\n\nTASK:\n{prompt}")
+pub fn build_plan_input(
+    prompt: &str,
+    system_snapshot: &str,
+    memory_chunks: &str,
+    terminal_session: &str,
+) -> String {
+    let mut out = format!("SYSTEM:\n{system_snapshot}\n");
+    if !terminal_session.is_empty() {
+        out.push_str(&format!("\nTERMINAL_SESSION:\n{terminal_session}\n"));
     }
+    if !memory_chunks.is_empty() {
+        out.push_str(&format!("\nMEMORY_CHUNKS:\n{memory_chunks}\n"));
+    }
+    out.push_str(&format!("\nTASK:\n{prompt}"));
+    out
 }
 
 pub struct FixContext<'a> {
@@ -50,6 +59,7 @@ pub struct FixContext<'a> {
     pub remaining_commands: &'a [String],
     pub system_snapshot: &'a str,
     pub memory_chunks: &'a str,
+    pub terminal_session: &'a str,
 }
 
 pub fn build_fix_input(ctx: &FixContext<'_>) -> String {
@@ -74,6 +84,9 @@ pub fn build_fix_input(ctx: &FixContext<'_>) -> String {
             "STDOUT:\n{}\n",
             trim_for_prompt(ctx.stdout_snippet, 400)
         ));
+    }
+    if !ctx.terminal_session.is_empty() {
+        s.push_str(&format!("TERMINAL_SESSION:\n{}\n", ctx.terminal_session));
     }
     if !ctx.memory_chunks.is_empty() {
         s.push_str(&format!("MEMORY_CHUNKS:\n{}\n", ctx.memory_chunks));

@@ -534,3 +534,30 @@ fn test_special_chars_git_autofix_and_colors() {
         "expected ANSI color codes in stdout: {colored_stdout:?}"
     );
 }
+
+#[test]
+fn test_terminal_session_log_is_injected_and_redacted() {
+    let ws = TempWorkspace::new("session_ctx");
+    let log_file = ws.root.join("session.log");
+    fs::write(
+        &log_file,
+        "$ bun run build\nerror: Cannot find module './App.jsx'\nGEMINI_API_KEY=AIzaSySecretValue9999999\n",
+    )
+    .unwrap();
+
+    let server = MockGeminiServer::start(vec![make_interaction_resp(&["ls -la"], 110)]);
+    let out = ws
+        .cmd(&server.base_url)
+        .env("TERMINOS_SESSION_LOG", &log_file)
+        .arg("fix the error I just got")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+
+    let reqs = server.requests();
+    assert_eq!(reqs.len(), 1);
+    let inp = reqs[0]["input"].as_str().unwrap();
+    assert!(inp.contains("TERMINAL_SESSION:"));
+    assert!(inp.contains("Cannot find module './App.jsx'"));
+    assert!(!inp.contains("AIzaSySecretValue9999999"));
+}
