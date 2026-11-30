@@ -30,20 +30,20 @@
     "semantic_hash": "d5826a53750e33657a0712a7766c8ed8"
   },
   "src/gemini.rs": {
-    "mtime": 1796044626.064398,
-    "seen": 1796045165.3090162,
+    "mtime": 1796045216.126578,
+    "seen": 1796045554.9130917,
     "ast_hash": "9794bbf825f25f1c23cf44682a04bdb7",
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796044836.0571673,
-    "seen": 1796045165.309023,
-    "ast_hash": "c7ee1f17fad24a12ddbededf16b11a9b",
-    "semantic_hash": "c7ee1f17fad24a12ddbededf16b11a9b"
+    "mtime": 1796045336.540485,
+    "seen": 1796045554.9130998,
+    "ast_hash": "80dc6f63730e102317b84b9063eca386",
+    "semantic_hash": "80dc6f63730e102317b84b9063eca386"
   },
   "src/memory.rs": {
-    "mtime": 1796044880.6269636,
-    "seen": 1796045165.3090246,
+    "mtime": 1796045216.1958945,
+    "seen": 1796045554.9131062,
     "ast_hash": "3bd1fe640bd49297ab8be50299f67ae2",
     "semantic_hash": "3bd1fe640bd49297ab8be50299f67ae2"
   },
@@ -66,8 +66,8 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796044808.0786524,
-    "seen": 1796045165.3335016,
+    "mtime": 1796045216.2379048,
+    "seen": 1796045554.9464915,
     "ast_hash": "7474e631030bf0d44b1242d55c54a3cd",
     "semantic_hash": "7474e631030bf0d44b1242d55c54a3cd"
   },
@@ -96,10 +96,10 @@
     "semantic_hash": "7d02d53434834d77c4f8731b64bcb410"
   },
   "src/tui.rs": {
-    "mtime": 1796044981.0061886,
-    "seen": 1796045165.3334978,
-    "ast_hash": "b15f550a7e5725342aaf78e77128e86e",
-    "semantic_hash": "b15f550a7e5725342aaf78e77128e86e"
+    "mtime": 1796045344.3460171,
+    "seen": 1796045554.9464886,
+    "ast_hash": "78e969c541145cca2832929b5b592966",
+    "semantic_hash": "78e969c541145cca2832929b5b592966"
   },
   ".github/workflows/release.yml": {
     "mtime": 1796029356.423107,
@@ -169,9 +169,15 @@
     "semantic_hash": "a6a9e776927f49ef6dcea1ec4cf3b869"
   },
   "src/hover_docs.rs": {
-    "mtime": 1796045020.27285,
-    "seen": 1796045165.309021,
+    "mtime": 1796045216.1431706,
+    "seen": 1796045554.913098,
     "ast_hash": "61baec273a6d2cd04046f161307e747a",
     "semantic_hash": "61baec273a6d2cd04046f161307e747a"
+  },
+  "src/path_complete.rs": {
+    "mtime": 1796045401.1821873,
+    "seen": 1796045554.9228337,
+    "ast_hash": "d15f4de5207a2c35974aedeb7c64788a",
+    "semantic_hash": "d15f4de5207a2c35974aedeb7c64788a"
   }
 }

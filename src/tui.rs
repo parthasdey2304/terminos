@@ -3,6 +3,10 @@ use crate::hover_docs::{
     extract_token_at_col, render_tooltip_overlay, ActiveTooltip, HoverDocCache,
 };
 use crate::memory::HistoryEntry;
+use crate::path_complete::{
+    complete_path_token, format_fish_grid_lines, longest_common_prefix, replace_token_in_buf,
+    PathMatch,
+};
 use crate::ui::Palette;
 use std::collections::VecDeque;
 use std::io::{self, Write};
@@ -501,6 +505,7 @@ pub fn read_prompt_tty(
     let mut render_state = PromptRenderState::default();
     let mut hover_cache = HoverDocCache::default();
     let mut active_tooltip: Option<ActiveTooltip> = None;
+    let mut path_grid: Option<(Vec<PathMatch>, Option<usize>)> = None;
 
     macro_rules! redraw {
         ($buf:expr, $cursor:expr, $suggest:expr) => {
@@ -512,6 +517,8 @@ pub fn read_prompt_tty(
                 $suggest,
                 history,
                 numbered_history,
+                cwd,
+                path_grid.as_ref(),
                 &mut render_state,
             );
         };
@@ -539,15 +546,19 @@ pub fn read_prompt_tty(
         if b != 0x1b && active_tooltip.is_some() {
             dismiss_tooltip!();
         }
+        if b != b'\t' && b != 0x1b {
+            path_grid = None;
+        }
         match b {
             // Ctrl+C -> restore old terminal screen and exit cleanly
             0x03 => return PromptOutcome::Exit,
             // Ctrl+D on empty buffer -> exit cleanly
             0x04 if buf.is_empty() => return PromptOutcome::Exit,
-            // Tab -> accept or cycle slash-command suggestion, !N recall, or Fish history
+            // Tab -> slash-command, !N recall, Fish case-insensitive path completion, or history
             b'\t' => {
                 let matches = matching_slash_commands(&buf);
                 if !matches.is_empty() {
+                    path_grid = None;
                     let sel = suggest_idx % matches.len();
                     let chosen = matches[sel].0;
                     if buf.eq_ignore_ascii_case(chosen) && matches.len() > 1 {
@@ -559,8 +570,60 @@ pub fn read_prompt_tty(
                     cursor = buf.chars().count();
                     redraw!(&buf, cursor, suggest_idx);
                 } else if let Some(recalled) = lookup_bang_history(&buf, numbered_history) {
+                    path_grid = None;
                     buf = recalled.to_string();
                     cursor = buf.chars().count();
+                    redraw!(&buf, cursor, suggest_idx);
+                } else if let Some((ref grid_matches, sel_opt)) = path_grid.clone() {
+                    if !grid_matches.is_empty() {
+                        let next_sel = match sel_opt {
+                            Some(s) => (s + 1) % grid_matches.len(),
+                            None => 0,
+                        };
+                        let (tok_start, tok_end, _) =
+                            crate::path_complete::active_token_range(&buf, cursor);
+                        cursor = replace_token_in_buf(
+                            &mut buf,
+                            tok_start,
+                            tok_end,
+                            &grid_matches[next_sel].insert_token,
+                        );
+                        path_grid = Some((grid_matches.clone(), Some(next_sel)));
+                        redraw!(&buf, cursor, suggest_idx);
+                    }
+                } else if let Some(res) = complete_path_token(&buf, cursor, cwd, true) {
+                    if res.matches.len() == 1 {
+                        cursor = replace_token_in_buf(
+                            &mut buf,
+                            res.token_start_char,
+                            res.token_end_char,
+                            &res.matches[0].insert_token,
+                        );
+                        path_grid = None;
+                    } else {
+                        let lcp = longest_common_prefix(&res.matches);
+                        let expanded_lcp = lcp.as_ref().filter(|p| {
+                            p.chars().count() > res.active_token.chars().count()
+                                || *p != &res.active_token
+                        });
+                        if let Some(prefix) = expanded_lcp {
+                            cursor = replace_token_in_buf(
+                                &mut buf,
+                                res.token_start_char,
+                                res.token_end_char,
+                                prefix,
+                            );
+                            path_grid = Some((res.matches, None));
+                        } else {
+                            cursor = replace_token_in_buf(
+                                &mut buf,
+                                res.token_start_char,
+                                res.token_end_char,
+                                &res.matches[0].insert_token,
+                            );
+                            path_grid = Some((res.matches, Some(0)));
+                        }
+                    }
                     redraw!(&buf, cursor, suggest_idx);
                 } else if let Some(full) = matching_history_suggestion(&buf, history) {
                     buf = full.to_string();
@@ -1144,6 +1207,8 @@ fn redraw_prompt_with_suggestions(
     suggest_idx: usize,
     history: &[String],
     numbered_history: &[HistoryEntry],
+    cwd: &Path,
+    path_grid: Option<&(Vec<PathMatch>, Option<usize>)>,
     render_state: &mut PromptRenderState,
 ) {
     let (_, cols) = terminal_size();
@@ -1201,6 +1266,13 @@ fn redraw_prompt_with_suggestions(
             }
         }
         extra_rows = shown;
+    } else if let Some((grid_matches, sel_opt)) = path_grid {
+        let grid_lines = format_fish_grid_lines(p, grid_matches, *sel_opt, cols);
+        extra_rows = grid_lines.len();
+        for gl in grid_lines {
+            out_str.push_str("\r\n");
+            out_str.push_str(&gl);
+        }
     } else if cursor_chars == input.chars().count() {
         let max_avail = if layout.lines.len() == 1 {
             cols.saturating_sub(visible_char_len(prompt_prefix) + 1)
@@ -1214,6 +1286,17 @@ fn redraw_prompt_with_suggestions(
         if rem_w >= 4 {
             let raw_ghost = if let Some(recalled) = lookup_bang_history(input, numbered_history) {
                 Some(format!(" -> {recalled}"))
+            } else if let Some(path_res) = complete_path_token(input, cursor_chars, cwd, false) {
+                let top = &path_res.matches[0].insert_token;
+                if let Some(rest) = top.strip_prefix(&path_res.active_token) {
+                    if !rest.is_empty() {
+                        Some(rest.to_string())
+                    } else {
+                        None
+                    }
+                } else {
+                    Some(format!(" -> {top}"))
+                }
             } else {
                 matching_history_suggestion(input, history)
                     .map(|full| full[input.len()..].to_string())
