@@ -9,6 +9,7 @@ mod safety;
 mod shell_detect;
 mod tui;
 mod ui;
+mod win_translate;
 
 use config::{
     config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
@@ -30,6 +31,7 @@ use ui::{format_reply_blue, logo_lines, print_command_line, print_reply_blue, Lo
 const MAX_SESSION_BUF_CHARS: usize = 950;
 
 fn main() -> ExitCode {
+    ui::enable_windows_vt();
     let args: Vec<String> = env::args().skip(1).collect();
     let palette = Palette::new();
     let mut cfg = load_config();
@@ -245,7 +247,7 @@ fn run_interactive(
     }
 
     let mut scrollback = tui::Scrollback::new(initial_logo);
-    let mut history: Vec<String> = Vec::new();
+    let mut history: Vec<String> = store.recent_prompts(80);
     let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut session_log = context::read_terminal_session_context();
     let prompt_prefix = p.steel_bold("terminos❯");
@@ -259,21 +261,9 @@ fn run_interactive(
             break;
         }
         let raw_line = if is_tty {
-            #[cfg(unix)]
             match tui::read_prompt_tty(p, &mut scrollback, &history, &prompt_prefix) {
                 tui::PromptOutcome::Line(l) => l,
                 tui::PromptOutcome::Exit => break,
-            }
-            #[cfg(not(unix))]
-            {
-                print!("{prompt_prefix} ");
-                let _ = io::stdout().flush();
-                let mut l = String::new();
-                match io::stdin().lock().read_line(&mut l) {
-                    Ok(0) => break,
-                    Ok(_) => l,
-                    Err(_) => break,
-                }
             }
         } else {
             print!("{prompt_prefix} ");
@@ -402,10 +392,24 @@ fn run_direct_command_capture(
     session_log: &mut String,
     echo_cmd: bool,
 ) -> (i32, String) {
-    if echo_cmd {
-        print_command_line(p, cmd);
+    #[cfg(windows)]
+    let translated_owned = win_translate::translate_linux_to_windows(cmd);
+    #[cfg(windows)]
+    let effective_cmd: &str = translated_owned.as_deref().unwrap_or(cmd);
+    #[cfg(not(windows))]
+    let effective_cmd: &str = cmd;
+
+    #[cfg(windows)]
+    let should_echo = echo_cmd || translated_owned.is_some();
+    #[cfg(not(windows))]
+    let should_echo = echo_cmd;
+
+    if should_echo {
+        print_command_line(p, effective_cmd);
     }
-    if !confirm_if_high_risk(p, cfg, cmd, cwd) {
+    if !confirm_if_high_risk(p, cfg, cmd, cwd)
+        || (effective_cmd != cmd && !confirm_if_high_risk(p, cfg, effective_cmd, cwd))
+    {
         return (130, String::new());
     }
 
@@ -421,7 +425,7 @@ fn run_direct_command_capture(
         return (1, format!("{err_s}\n"));
     }
 
-    match executor::run_command(cmd, cwd) {
+    match executor::run_command(effective_cmd, cwd) {
         Ok(res) => {
             append_session_entry(session_log, cmd, &res.stdout, &res.stderr);
             if res.exit_code != 0 {

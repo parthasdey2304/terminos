@@ -227,6 +227,15 @@ pub fn is_terminal_statement(input: &str, cwd: &Path) -> bool {
         return false;
     }
 
+    #[cfg(windows)]
+    {
+        if crate::win_translate::is_windows_native_command(trimmed, cwd)
+            || crate::win_translate::translate_linux_to_windows(trimmed).is_some()
+        {
+            return true;
+        }
+    }
+
     let tokens: Vec<&str> = trimmed.split_whitespace().collect();
     let mut idx = 0;
     while idx < tokens.len() && is_env_assignment(tokens[idx]) {

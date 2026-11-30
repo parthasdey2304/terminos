@@ -2,7 +2,7 @@
 name = "terminos"
 version = "0.1.0"
 edition = "2021"
-description = "Secure, low-RAM Linux terminal agent powered by Gemini"
+description = "Secure, low-RAM cross-platform Linux and Windows terminal agent powered by Gemini"
 license = "Apache-2.0"
 
 [[bin]]

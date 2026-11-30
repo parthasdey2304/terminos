@@ -15,6 +15,7 @@ pub struct ExecResult {
     pub stderr: String,
 }
 
+#[cfg(not(windows))]
 fn posix_shell() -> &'static str {
     if Path::new("/bin/bash").exists() {
         "/bin/bash"
@@ -41,6 +42,7 @@ fn augmented_path() -> Option<OsString> {
     env::join_paths(paths).ok()
 }
 
+#[cfg(not(windows))]
 fn prepare_shell_command(shell: &str, cmd: &str, colorize_tty: bool) -> String {
     if colorize_tty && shell == "/bin/bash" {
         // Non-interactive `bash -c` skips ~/.bashrc aliases, so enable color defaults for ls/grep.
@@ -66,13 +68,34 @@ pub fn run_command(cmd: &str, cwd: &Path) -> io::Result<ExecResult> {
     run_command_piped(cmd, cwd, color_allowed && is_tty)
 }
 
+#[cfg(windows)]
+fn windows_shell() -> &'static str {
+    let in_path = env::var_os("PATH")
+        .map(|p| env::split_paths(&p).any(|d| d.join("pwsh.exe").is_file()))
+        .unwrap_or(false);
+    if in_path {
+        "pwsh.exe"
+    } else {
+        "powershell.exe"
+    }
+}
+
 fn run_command_piped(cmd: &str, cwd: &Path, colorize: bool) -> io::Result<ExecResult> {
-    let shell = posix_shell();
-    let script = prepare_shell_command(shell, cmd, colorize);
-    let mut command = Command::new(shell);
+    #[cfg(windows)]
+    let mut command = {
+        let mut c = Command::new(windows_shell());
+        c.arg("-NoLogo").arg("-NoProfile").arg("-Command").arg(cmd);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut command = {
+        let shell = posix_shell();
+        let script = prepare_shell_command(shell, cmd, colorize);
+        let mut c = Command::new(shell);
+        c.arg("-c").arg(script);
+        c
+    };
     command
-        .arg("-c")
-        .arg(script)
         .current_dir(cwd)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
