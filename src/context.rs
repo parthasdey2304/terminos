@@ -69,14 +69,21 @@ pub fn read_terminal_session_context() -> String {
 }
 
 fn read_distro_pretty_name() -> String {
-    if let Ok(content) = fs::read_to_string("/etc/os-release") {
-        for line in content.lines() {
-            if let Some(rest) = line.strip_prefix("PRETTY_NAME=") {
-                return rest.trim().trim_matches('"').to_string();
+    #[cfg(windows)]
+    {
+        return format!("Windows (native/{})", env::consts::ARCH);
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(content) = fs::read_to_string("/etc/os-release") {
+            for line in content.lines() {
+                if let Some(rest) = line.strip_prefix("PRETTY_NAME=") {
+                    return rest.trim().trim_matches('"').to_string();
+                }
             }
         }
+        format!("{}/{}", env::consts::OS, env::consts::ARCH)
     }
-    format!("{}/{}", env::consts::OS, env::consts::ARCH)
 }
 
 fn find_git_info(cwd: &Path) -> String {
@@ -126,18 +133,42 @@ fn find_git_info(cwd: &Path) -> String {
 
 pub fn extra_user_bin_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
-        for sub in [".bun/bin", ".cargo/bin", ".local/bin"] {
-            let p = home.join(sub);
-            if p.is_dir() {
-                dirs.push(p);
-            }
+    let home = crate::config::home_dir();
+    for sub in [".bun/bin", ".cargo/bin", ".local/bin"] {
+        let p = home.join(sub);
+        if p.is_dir() {
+            dirs.push(p);
+        }
+    }
+    #[cfg(windows)]
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        let p = PathBuf::from(local).join("Terminos");
+        if p.is_dir() {
+            dirs.push(p);
         }
     }
     dirs
 }
 
 fn detect_available_tools() -> String {
+    #[cfg(windows)]
+    let candidates = [
+        "git",
+        "gh",
+        "bun",
+        "node",
+        "npm",
+        "npx",
+        "cargo",
+        "rustc",
+        "python",
+        "uv",
+        "docker",
+        "winget",
+        "pwsh",
+        "powershell",
+    ];
+    #[cfg(not(windows))]
     let candidates = [
         "git", "gh", "bun", "node", "npm", "npx", "cargo", "rustc", "python3", "uv", "docker",
     ];
@@ -153,8 +184,16 @@ fn detect_available_tools() -> String {
     let mut found = Vec::new();
     for tool in candidates {
         let present = search_dirs.iter().any(|dir| {
-            let full = dir.join(tool);
-            full.is_file()
+            #[cfg(windows)]
+            {
+                ["", ".exe", ".cmd", ".bat"]
+                    .iter()
+                    .any(|ext| dir.join(format!("{tool}{ext}")).is_file())
+            }
+            #[cfg(not(windows))]
+            {
+                dir.join(tool).is_file()
+            }
         });
         if present {
             found.push(tool);
@@ -169,8 +208,19 @@ fn detect_available_tools() -> String {
 
 pub fn build_system_snapshot(cwd: &Path) -> String {
     let os = read_distro_pretty_name();
-    let user = env::var("USER").unwrap_or_else(|_| "unknown".to_string());
-    let shell = env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
+    let user = env::var("USER")
+        .or_else(|_| env::var("USERNAME"))
+        .unwrap_or_else(|_| "unknown".to_string());
+    let shell = env::var("SHELL")
+        .or_else(|_| env::var("ComSpec"))
+        .unwrap_or_else(|_| {
+            if cfg!(windows) {
+                "powershell.exe".to_string()
+            } else {
+                "/bin/sh".to_string()
+            }
+        });
+    let exec_shell = if cfg!(windows) { "powershell" } else { "posix" };
     let git_info = find_git_info(cwd);
     let tools = detect_available_tools();
 
@@ -221,7 +271,7 @@ pub fn build_system_snapshot(cwd: &Path) -> String {
     };
 
     let raw = format!(
-        "os={os}; arch={}; user={user}; login_shell={shell}; exec_shell=posix; cwd={}; git={git_info}; tools=[{tools}]; files=[{files_str}]",
+        "os={os}; arch={}; user={user}; login_shell={shell}; exec_shell={exec_shell}; cwd={}; git={git_info}; tools=[{tools}]; files=[{files_str}]",
         env::consts::ARCH,
         cwd.display()
     );

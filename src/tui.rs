@@ -40,6 +40,17 @@ pub fn matching_slash_commands(input: &str) -> Vec<(&'static str, &'static str)>
         .collect()
 }
 
+pub fn matching_history_suggestion<'a>(input: &str, history: &'a [String]) -> Option<&'a str> {
+    if input.is_empty() || input.starts_with('/') {
+        return None;
+    }
+    history
+        .iter()
+        .rev()
+        .find(|h| h.len() > input.len() && h.starts_with(input))
+        .map(|s| s.as_str())
+}
+
 pub struct Scrollback {
     lines: VecDeque<String>,
     pub scroll_offset: usize,
@@ -166,12 +177,8 @@ pub enum PromptOutcome {
 }
 
 #[cfg(unix)]
-pub fn read_prompt_tty(
-    p: &Palette,
-    scrollback: &mut Scrollback,
-    history: &[String],
-    prompt_prefix: &str,
-) -> PromptOutcome {
+mod raw_console {
+    use std::io::{self, Write};
     use std::os::raw::{c_int, c_void};
 
     #[repr(C)]
@@ -197,10 +204,11 @@ pub fn read_prompt_tty(
         fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
     }
 
-    struct RawGuard {
+    pub struct RawGuard {
         orig: TermiosRaw,
         active: bool,
     }
+
     impl Drop for RawGuard {
         fn drop(&mut self) {
             if self.active {
@@ -214,18 +222,20 @@ pub fn read_prompt_tty(
         }
     }
 
-    let mut orig = TermiosRaw {
-        c_iflag: 0,
-        c_oflag: 0,
-        c_cflag: 0,
-        c_lflag: 0,
-        c_line: 0,
-        c_cc: [0; 32],
-        c_ispeed: 0,
-        c_ospeed: 0,
-    };
-    let raw_ok = unsafe { tcgetattr(STDIN_FILENO, &mut orig) } == 0;
-    let _guard = if raw_ok {
+    pub fn enter_raw() -> Option<RawGuard> {
+        let mut orig = TermiosRaw {
+            c_iflag: 0,
+            c_oflag: 0,
+            c_cflag: 0,
+            c_lflag: 0,
+            c_line: 0,
+            c_cc: [0; 32],
+            c_ispeed: 0,
+            c_ospeed: 0,
+        };
+        if unsafe { tcgetattr(STDIN_FILENO, &mut orig) } != 0 {
+            return None;
+        }
         let mut raw = orig;
         unsafe { cfmakeraw(&mut raw) };
         raw.c_oflag = orig.c_oflag;
@@ -236,9 +246,139 @@ pub fn read_prompt_tty(
             let _ = out.flush();
         }
         Some(RawGuard { orig, active })
-    } else {
+    }
+
+    pub fn read_raw_byte() -> Option<u8> {
+        let mut byte = [0u8; 1];
+        let n = unsafe { read(STDIN_FILENO, byte.as_mut_ptr() as *mut c_void, 1) };
+        if n <= 0 {
+            None
+        } else {
+            Some(byte[0])
+        }
+    }
+}
+
+#[cfg(windows)]
+mod raw_console {
+    use std::io::{self, Write};
+    use std::os::raw::c_void;
+
+    const STD_INPUT_HANDLE: u32 = (-10i32) as u32;
+    const ENABLE_PROCESSED_INPUT: u32 = 0x0001;
+    const ENABLE_LINE_INPUT: u32 = 0x0002;
+    const ENABLE_ECHO_INPUT: u32 = 0x0004;
+    const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
+
+    extern "system" {
+        fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
+        fn GetConsoleMode(hConsoleHandle: *mut c_void, lpMode: *mut u32) -> i32;
+        fn SetConsoleMode(hConsoleHandle: *mut c_void, dwMode: u32) -> i32;
+        fn ReadFile(
+            hFile: *mut c_void,
+            lpBuffer: *mut c_void,
+            nNumberOfBytesToRead: u32,
+            lpNumberOfBytesRead: *mut u32,
+            lpOverlapped: *mut c_void,
+        ) -> i32;
+    }
+
+    pub struct RawGuard {
+        handle: *mut c_void,
+        orig_mode: u32,
+        active: bool,
+    }
+
+    impl Drop for RawGuard {
+        fn drop(&mut self) {
+            if self.active && !self.handle.is_null() {
+                unsafe {
+                    SetConsoleMode(self.handle, self.orig_mode);
+                }
+            }
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l");
+            let _ = out.flush();
+        }
+    }
+
+    pub fn enter_raw() -> Option<RawGuard> {
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        if handle.is_null() || handle == (-1isize as *mut c_void) {
+            return None;
+        }
+        let mut orig_mode = 0u32;
+        if unsafe { GetConsoleMode(handle, &mut orig_mode) } == 0 {
+            return None;
+        }
+        let raw_mode = (orig_mode
+            & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT))
+            | ENABLE_VIRTUAL_TERMINAL_INPUT;
+        let active = unsafe { SetConsoleMode(handle, raw_mode) } != 0;
+        if active {
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(b"\x1b[?1000h\x1b[?1006h");
+            let _ = out.flush();
+        }
+        Some(RawGuard {
+            handle,
+            orig_mode,
+            active,
+        })
+    }
+
+    pub fn read_raw_byte() -> Option<u8> {
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        if handle.is_null() || handle == (-1isize as *mut c_void) {
+            return None;
+        }
+        let mut byte = [0u8; 1];
+        let mut read_len = 0u32;
+        let ok = unsafe {
+            ReadFile(
+                handle,
+                byte.as_mut_ptr() as *mut c_void,
+                1,
+                &mut read_len,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 || read_len == 0 {
+            None
+        } else {
+            Some(byte[0])
+        }
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+mod raw_console {
+    use std::io::Read;
+
+    pub struct RawGuard;
+    pub fn enter_raw() -> Option<RawGuard> {
         None
-    };
+    }
+    pub fn read_raw_byte() -> Option<u8> {
+        let mut byte = [0u8; 1];
+        let n = std::io::stdin().read(&mut byte).ok()?;
+        if n == 0 {
+            None
+        } else {
+            Some(byte[0])
+        }
+    }
+}
+
+use raw_console::{enter_raw, read_raw_byte};
+
+pub fn read_prompt_tty(
+    p: &Palette,
+    scrollback: &mut Scrollback,
+    history: &[String],
+    prompt_prefix: &str,
+) -> PromptOutcome {
+    let _guard = enter_raw();
 
     let mut buf = String::new();
     let mut cursor = 0usize; // char index
@@ -246,18 +386,15 @@ pub fn read_prompt_tty(
     let mut saved_draft = String::new();
     let mut suggest_idx = 0usize;
 
-    redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+    redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx, history);
 
-    let mut byte = [0u8; 1];
     loop {
         if EXIT_ON_SIGINT.load(Ordering::SeqCst) {
             return PromptOutcome::Exit;
         }
-        let n = unsafe { read(STDIN_FILENO, byte.as_mut_ptr() as *mut c_void, 1) };
-        if n <= 0 {
+        let Some(b) = read_raw_byte() else {
             return PromptOutcome::Exit;
-        }
-        let b = byte[0];
+        };
         match b {
             // Ctrl+C -> restore old terminal screen and exit cleanly
             0x03 => return PromptOutcome::Exit,
@@ -276,7 +413,25 @@ pub fn read_prompt_tty(
                         buf = chosen.to_string();
                     }
                     cursor = buf.chars().count();
-                    redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                    redraw_prompt_with_suggestions(
+                        p,
+                        prompt_prefix,
+                        &buf,
+                        cursor,
+                        suggest_idx,
+                        history,
+                    );
+                } else if let Some(full) = matching_history_suggestion(&buf, history) {
+                    buf = full.to_string();
+                    cursor = buf.chars().count();
+                    redraw_prompt_with_suggestions(
+                        p,
+                        prompt_prefix,
+                        &buf,
+                        cursor,
+                        suggest_idx,
+                        history,
+                    );
                 }
             }
             // Enter
@@ -294,7 +449,14 @@ pub fn read_prompt_tty(
             // Ctrl+L -> redraw viewport
             0x0c => {
                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                redraw_prompt_with_suggestions(
+                    p,
+                    prompt_prefix,
+                    &buf,
+                    cursor,
+                    suggest_idx,
+                    history,
+                );
             }
             // Backspace / DEL
             0x7f | 0x08 => {
@@ -310,44 +472,69 @@ pub fn read_prompt_tty(
                     if scrollback.is_scrolled() {
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                     } else {
-                        redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                        redraw_prompt_with_suggestions(
+                            p,
+                            prompt_prefix,
+                            &buf,
+                            cursor,
+                            suggest_idx,
+                            history,
+                        );
                     }
                 }
             }
             // Ctrl+A / Home
             0x01 => {
                 cursor = 0;
-                redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                redraw_prompt_with_suggestions(
+                    p,
+                    prompt_prefix,
+                    &buf,
+                    cursor,
+                    suggest_idx,
+                    history,
+                );
             }
             // Ctrl+E / End
             0x05 => {
                 cursor = buf.chars().count();
-                redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                redraw_prompt_with_suggestions(
+                    p,
+                    prompt_prefix,
+                    &buf,
+                    cursor,
+                    suggest_idx,
+                    history,
+                );
             }
             // Ctrl+U -> clear line
             0x15 => {
                 buf.clear();
                 cursor = 0;
                 suggest_idx = 0;
-                redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                redraw_prompt_with_suggestions(
+                    p,
+                    prompt_prefix,
+                    &buf,
+                    cursor,
+                    suggest_idx,
+                    history,
+                );
             }
             // Escape sequence (arrows, PgUp/PgDn, SGR mouse wheel)
             0x1b => {
                 let mut seq = Vec::new();
-                let mut sb = [0u8; 1];
-                let sn = unsafe { read(STDIN_FILENO, sb.as_mut_ptr() as *mut c_void, 1) };
-                if sn <= 0 {
+                let Some(first_seq) = read_raw_byte() else {
                     continue;
-                }
-                seq.push(sb[0]);
-                if sb[0] == b'[' || sb[0] == b'O' {
+                };
+                seq.push(first_seq);
+                if first_seq == b'[' || first_seq == b'O' {
                     while seq.len() < 32 {
-                        let sn2 = unsafe { read(STDIN_FILENO, sb.as_mut_ptr() as *mut c_void, 1) };
-                        if sn2 <= 0 {
+                        let Some(nb) = read_raw_byte() else {
                             break;
-                        }
-                        seq.push(sb[0]);
-                        if (0x40..=0x7e).contains(&sb[0]) {
+                        };
+                        seq.push(nb);
+                        if (0x40..=0x7e).contains(&nb) {
                             break;
                         }
                     }
@@ -377,7 +564,7 @@ pub fn read_prompt_tty(
                 if seq == b"[M" {
                     let mut m3 = [0u8; 3];
                     for item in &mut m3 {
-                        let _ = unsafe { read(STDIN_FILENO, (item as *mut u8) as *mut c_void, 1) };
+                        *item = read_raw_byte().unwrap_or(32);
                     }
                     let btn = m3[0].saturating_sub(32);
                     let (rows, _) = terminal_size();
@@ -412,6 +599,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         }
                     }
@@ -425,6 +613,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         } else if !history.is_empty() {
                             let next = match hist_idx {
@@ -443,6 +632,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         }
                     }
@@ -456,6 +646,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         } else if let Some(i) = hist_idx {
                             if i + 1 < history.len() {
@@ -473,6 +664,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         }
                     }
@@ -485,6 +677,18 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
+                            );
+                        } else if let Some(full) = matching_history_suggestion(&buf, history) {
+                            buf = full.to_string();
+                            cursor = buf.chars().count();
+                            redraw_prompt_with_suggestions(
+                                p,
+                                prompt_prefix,
+                                &buf,
+                                cursor,
+                                suggest_idx,
+                                history,
                             );
                         }
                     }
@@ -497,16 +701,31 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         }
                     }
                     b"[H" | b"OH" => {
                         cursor = 0;
-                        redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                        redraw_prompt_with_suggestions(
+                            p,
+                            prompt_prefix,
+                            &buf,
+                            cursor,
+                            suggest_idx,
+                            history,
+                        );
                     }
                     b"[F" | b"OF" => {
                         cursor = buf.chars().count();
-                        redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                        redraw_prompt_with_suggestions(
+                            p,
+                            prompt_prefix,
+                            &buf,
+                            cursor,
+                            suggest_idx,
+                            history,
+                        );
                     }
                     b"[3~" => {
                         let len = buf.chars().count();
@@ -521,6 +740,7 @@ pub fn read_prompt_tty(
                                 &buf,
                                 cursor,
                                 suggest_idx,
+                                history,
                             );
                         }
                     }
@@ -535,11 +755,10 @@ pub fn read_prompt_tty(
                     let width = utf8_width(b);
                     let mut ubuf = vec![b];
                     for _ in 1..width {
-                        let mut nb = [0u8; 1];
-                        if unsafe { read(STDIN_FILENO, nb.as_mut_ptr() as *mut c_void, 1) } <= 0 {
+                        let Some(nb) = read_raw_byte() else {
                             break;
-                        }
-                        ubuf.push(nb[0]);
+                        };
+                        ubuf.push(nb);
                     }
                     match std::str::from_utf8(&ubuf)
                         .ok()
@@ -560,7 +779,14 @@ pub fn read_prompt_tty(
                     let byte_idx = char_to_byte_idx(&buf, cursor);
                     buf.insert(byte_idx, ch);
                     cursor += 1;
-                    redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx);
+                    redraw_prompt_with_suggestions(
+                        p,
+                        prompt_prefix,
+                        &buf,
+                        cursor,
+                        suggest_idx,
+                        history,
+                    );
                 }
             }
             _ => {}
@@ -601,6 +827,7 @@ fn redraw_prompt_with_suggestions(
     input: &str,
     cursor_chars: usize,
     suggest_idx: usize,
+    history: &[String],
 ) {
     let matches = matching_slash_commands(input);
     let prefix_len = visible_char_len(prompt_prefix) + 1;
@@ -638,6 +865,11 @@ fn redraw_prompt_with_suggestions(
             }
         }
         out_str.push_str(&format!("\x1b[{shown}A"));
+    } else if cursor_chars == input.chars().count() {
+        if let Some(full) = matching_history_suggestion(input, history) {
+            let suffix = &full[input.len()..];
+            out_str.push_str(&p.slate(&format!("{suffix}  [Tab]")));
+        }
     }
 
     out_str.push_str(&format!("\x1b[{col}G"));
@@ -693,7 +925,60 @@ pub fn terminal_size() -> (usize, usize) {
     ((ws.ws_row as usize).max(6), (ws.ws_col as usize).max(20))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub fn terminal_size() -> (usize, usize) {
+    #[repr(C)]
+    struct Coord {
+        x: i16,
+        y: i16,
+    }
+    #[repr(C)]
+    struct SmallRect {
+        left: i16,
+        top: i16,
+        right: i16,
+        bottom: i16,
+    }
+    #[repr(C)]
+    struct ConsoleScreenBufferInfo {
+        dw_size: Coord,
+        dw_cursor_position: Coord,
+        w_attributes: u16,
+        sr_window: SmallRect,
+        dw_maximum_window_size: Coord,
+    }
+    const STD_OUTPUT_HANDLE: u32 = (-11i32) as u32;
+    extern "system" {
+        fn GetStdHandle(nStdHandle: u32) -> isize;
+        fn GetConsoleScreenBufferInfo(
+            hConsoleOutput: isize,
+            lpConsoleScreenBufferInfo: *mut ConsoleScreenBufferInfo,
+        ) -> i32;
+    }
+    let mut info = ConsoleScreenBufferInfo {
+        dw_size: Coord { x: 80, y: 24 },
+        dw_cursor_position: Coord { x: 0, y: 0 },
+        w_attributes: 0,
+        sr_window: SmallRect {
+            left: 0,
+            top: 0,
+            right: 79,
+            bottom: 23,
+        },
+        dw_maximum_window_size: Coord { x: 80, y: 24 },
+    };
+    unsafe {
+        let h = GetStdHandle(STD_OUTPUT_HANDLE);
+        if h != 0 && h != -1 && GetConsoleScreenBufferInfo(h, &mut info) != 0 {
+            let rows = (info.sr_window.bottom - info.sr_window.top + 1) as usize;
+            let cols = (info.sr_window.right - info.sr_window.left + 1) as usize;
+            return (rows.max(6), cols.max(20));
+        }
+    }
+    (24, 80)
+}
+
+#[cfg(all(not(unix), not(windows)))]
 pub fn terminal_size() -> (usize, usize) {
     (24, 80)
 }
@@ -739,5 +1024,21 @@ mod tests {
 
         assert!(matching_slash_commands("/model 2").is_empty());
         assert!(matching_slash_commands("ls").is_empty());
+    }
+
+    #[test]
+    fn history_autosuggestion_picks_most_recent_match() {
+        let hist = vec![
+            "git status".to_string(),
+            "ls -la".to_string(),
+            "git commit -m fix".to_string(),
+        ];
+        assert_eq!(
+            matching_history_suggestion("git ", &hist),
+            Some("git commit -m fix")
+        );
+        assert_eq!(matching_history_suggestion("ls", &hist), Some("ls -la"));
+        assert_eq!(matching_history_suggestion("ls -la", &hist), None);
+        assert_eq!(matching_history_suggestion("/m", &hist), None);
     }
 }

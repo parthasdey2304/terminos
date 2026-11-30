@@ -182,6 +182,14 @@ fn assess_tokens(tokens: &[String], cwd: &Path, reasons: &mut Vec<String>, depth
             }
         }
         "touch" | "mkdir" | "rmdir" | "truncate" | "unlink" => {
+            if prog == "rmdir"
+                && args.iter().any(|a| {
+                    let l = a.to_ascii_lowercase();
+                    l == "-recurse" || l == "-force" || l == "/s" || l == "/q"
+                })
+            {
+                reasons.push("destructive Windows deletion (rmdir)".to_string());
+            }
             for a in args {
                 if !a.starts_with('-') && a != "/dev/null" && resolves_outside_cwd(a, cwd) {
                     reasons.push(format!("{prog} outside cwd ({a})"));
@@ -239,6 +247,29 @@ fn assess_tokens(tokens: &[String], cwd: &Path, reasons: &mut Vec<String>, depth
                 .any(|a| matches!(a.as_str(), "stop" | "disable" | "mask" | "restart")) =>
         {
             reasons.push("system service modification (systemctl)".to_string());
+        }
+        // Windows / PowerShell destructive commands
+        "remove-item" | "ri" | "del" | "erase" | "rd"
+            if args.iter().any(|a| {
+                let l = a.to_ascii_lowercase();
+                l == "-recurse" || l == "-force" || l == "/s" || l == "/q"
+            }) || args
+                .iter()
+                .any(|a| !a.starts_with('-') && resolves_outside_cwd(a, cwd)) =>
+        {
+            reasons.push(format!("destructive Windows deletion ({prog})"));
+        }
+        "format-volume" | "clear-disk" | "diskpart" | "bcdedit" | "stop-computer"
+        | "restart-computer" => {
+            reasons.push(format!("destructive Windows system command ({prog})"));
+        }
+        "reg"
+            if args
+                .first()
+                .map(|a| a.eq_ignore_ascii_case("delete"))
+                .unwrap_or(false) =>
+        {
+            reasons.push("Windows registry deletion (reg delete)".to_string());
         }
         _ => {}
     }

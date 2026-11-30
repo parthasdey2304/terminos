@@ -2,12 +2,12 @@
 
 # Terminos
 
-**Secure, low-RAM Linux terminal agent written in Rust and powered by Google Gemini.**
+**Secure, low-RAM cross-platform terminal agent for Linux and native Windows (no WSL required), written in Rust and powered by Google Gemini.**
 
 <p>
   <img src="https://img.shields.io/badge/Rust-1.99+-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
-  <img src="https://img.shields.io/badge/GNU%20Bash-Entrypoint-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white" alt="Bash" />
-  <img src="https://img.shields.io/badge/Linux-Debian%20%7C%20Fedora%20%7C%20Arch%20%7C%20openSUSE%20%7C%20Alpine-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
+  <img src="https://img.shields.io/badge/Linux-apt%20%7C%20pacman%20%7C%20dnf-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
+  <img src="https://img.shields.io/badge/Windows-Native%20%7C%20WinGet-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/Google%20Gemini-Interactions%20API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini" />
   <img src="https://img.shields.io/badge/SQLite-FTS5%20Memory-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite FTS5" />
   <a href="./LICENSE">
@@ -17,8 +17,8 @@
 
 <p>
   <img src="https://img.shields.io/badge/Release%20Binary-~2.9%20MB-0ea5e9?style=flat-square" alt="Binary Size" />
-  <img src="https://img.shields.io/badge/Peak%20RSS-~4.2%20MB-10b981?style=flat-square" alt="Low RAM" />
-  <img src="https://img.shields.io/badge/Shells-fish%20%7C%20bash%20%7C%20zsh-f59e0b?style=flat-square" alt="Supported Shells" />
+  <img src="https://img.shields.io/badge/Peak%20RSS-%3C5%20MB%20(%3C50%20MB%20cap)-10b981?style=flat-square" alt="Low RAM" />
+  <img src="https://img.shields.io/badge/Shells-bash%20%7C%20zsh%20%7C%20fish%20%7C%20PowerShell-f59e0b?style=flat-square" alt="Supported Shells" />
 </p>
 
 </div>
@@ -27,45 +27,47 @@
 
 ## Overview
 
-**Terminos** turns natural-language instructions directly into POSIX/bash commands and executes them in your terminal—without conversational clutter. Built with a stripped LTO Rust core (`terminos-core`) and a lightweight Bash entrypoint (`terminos`), it stays fast and memory-frugal while persisting compact, searchable long-term memory and strict per-model Gemini rate limits.
+**Terminos** opens an interactive full-screen workspace (`terminos`) that keeps the **TERMINOS** header pinned at the top, records every terminal command and output in live session context so Gemini can troubleshoot failures automatically, executes real OS commands directly without wasting API calls, and turns natural-language prompts into exact shell commands—or answers conversational questions directly in blue without unnecessary `echo` wrappers.
 
-```bash
-$ terminos can you please make the 2 files bashfile.sh and hello.sh into executables
-chmod +x bashfile.sh
-chmod +x hello.sh
-```
+On **Windows**, Terminos runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, `export`, etc.) or plain English, and Terminos converts and runs them via native PowerShell.
 
 ---
 
-## Tech Stack & Icons
+## Tech Stack & Architecture
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| ![Rust](https://img.shields.io/badge/-Rust-000000?style=flat-square&logo=rust&logoColor=white) | `terminos-core` (`opt-level = "z"`, LTO, stripped) | Low-RAM CLI engine, PTY runner, safety gate, rate limiter |
-| ![Bash](https://img.shields.io/badge/-Bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white) | `terminos`, `install.sh`, `uninstall.sh` | Cross-distro installer, masked key setup, shell wrapper |
-| ![Gemini](https://img.shields.io/badge/-Gemini%20AI-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) | `v1/interactions` (`response_format` JSON schema) | Structured command & auto-fix generation |
-| ![SQLite](https://img.shields.io/badge/-SQLite%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white) | Bundled SQLite + Porter tokenizer | Chunked long-term recall & persistent 60s RPM/TPM ledger |
-| ![Shells](https://img.shields.io/badge/-fish%20%7C%20zsh%20%7C%20bash-1f2937?style=flat-square&logo=gnu&logoColor=white) | Shell integration | Enter-key prompt quoting in `fish`, `noglob` in `zsh`, env loading |
+| ![Rust](https://img.shields.io/badge/-Rust-000000?style=flat-square&logo=rust&logoColor=white) | `terminos-core` (`opt-level = "z"`, LTO, stripped) | Low-RAM CLI/TUI engine, PTY/console runner, safety gate, rate limiter |
+| ![Linux](https://img.shields.io/badge/-POSIX%20%2F%20PTY-4EAA25?style=flat-square&logo=gnubash&logoColor=white) | `terminos`, `/usr/bin` & `/usr/sbin` scanner | Direct binary resolution (`bash`/`posix_openpt`) before calling Gemini |
+| ![Windows](https://img.shields.io/badge/-Native%20Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `win_translate.rs`, VT Console + `TerminosSetup.cs` | Linux-to-PowerShell translation (no WSL) & WinForms GUI installer |
+| ![Gemini](https://img.shields.io/badge/-Gemini%20AI-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) | `v1/interactions` (`response_format` JSON schema) | Command synthesis, auto-fix recovery, and blue conversational replies |
+| ![SQLite](https://img.shields.io/badge/-SQLite%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white) | Bundled SQLite + Porter tokenizer | Chunked long-term recall, prompt history, and 60s RPM/TPM ledger |
 
 ---
 
-## Core Features
+## Key Features
 
-- **Zero-Prose Direct Execution**: Outputs the generated shell commands in bold masculine ANSI styling (`steel`, `cyan`, `slate`, `emerald`, `amber`, respecting `NO_COLOR`) and executes them directly.
-- **Real PTY Color & Interactive Tools**: Runs commands inside a pseudo-terminal (`posix_openpt`) on interactive terminals so `git`, `bun`, `npm`, `vite`, `ls`, and `grep` preserve native colors and interactive prompts.
-- **Unquoted Prompt Safety (`fish` / `zsh`)**: Handles unquoted special characters like `??`, `*`, `'`, and `$` smoothly (e.g., `terminos please create an app over here using vite fine??`) via shell integration in `fish` and `noglob` in `zsh`.
+- **Workspace Alt-Screen + Clean `Ctrl+C` Restore**: Launches inside the terminal's alternate screen buffer with the bold **TERMINOS** banner pinned at the top; pressing `Ctrl+C` or typing `/exit` restores your original terminal scrollback cleanly with zero leftover clutter.
+- **Session-Aware Terminal Context**: Every command you run and its output/exit code inside Terminos are captured into a bounded in-memory session log and live scrollback so asking *"why did that fail?"* immediately sees what you ran.
+- **Direct OS Command Check (No Unnecessary API Calls)**:
+  - **Linux**: Checks shell builtins (`cd`, `export`, `echo`, etc.) and binaries in `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, and `$PATH` before calling Gemini.
+  - **Windows (Native, No WSL)**: Translates common Linux commands and pipelines (`ls -la`, `grep -rn`, `cat`, `head`, `tail`, `mkdir -p`, `rm -rf`, `find`, `wc -l`, `du -sh`, `which`, `ps`, `kill`, etc.) or runs Windows/PowerShell commands natively.
+- **Smart Conversational Blue Replies (No Extra `echo` Code)**: Conversational messages like `hi` or questions are rendered directly as clean **blue** text without emitting pointless `echo "..."` commands, while action requests generate executable commands.
+- **Trackpad & Mouse-Wheel Scrollback**: Supports SGR/X10 mouse wheel (`\x1b[?1000h\x1b[?1006h`) and `PgUp`/`PgDn` scrolling across full TUI output history while staying inside the pinned workspace.
+- **Live `/` Slash-Command Autocomplete (`Tab`)**: Typing `/` shows matching commands inline below the prompt with ghost suffix completion; press `Tab` to complete or cycle matches cleanly.
+- **Fish-Style History Autosuggestion (`Tab` / `RightArrow`)**: As you type commands or prompts, Terminos displays dim ghost text from your recent SQLite history; press `Tab` (or `RightArrow` at end of line) to fill the suggestion immediately.
+- **Safe Screen vs. Memory Clearing (`/clear` vs `/clear-memory`)**: `/clear` clears only the visible terminal workspace while preserving your long-term SQLite memory; `/clear-memory` explicitly erases stored memory chunks.
+- **Ultra-Low Memory Footprint (<50 MB RAM)**: Compiled with `opt-level = "z"`, full LTO, and stripped symbols (~2.9 MB binary, ~4–5 MB peak RSS).
 - **Two Permission Modes (`/access`)**:
-  1. **Ask (`Y/N`)** *(default)* — Auto-executes normal workspace commands; prompts `[y/N]` for destructive, privileged, or outside-CWD commands (`rm -rf`, `sudo`, `dd`, `mkfs`, `curl | sh`, `find -delete`, `>|` outside CWD, etc.).
+  1. **Ask (`Y/N`)** *(default)* — Auto-executes normal workspace commands; prompts `[y/N]` for destructive, privileged, or outside-CWD commands (`rm -rf`, `sudo`, `dd`, `mkfs`, `Remove-Item -Recurse -Force`, `diskpart`, `reg delete`, etc.).
   2. **Auto Pilot** — Executes all generated commands directly without `[y/N]` prompts.
-- **Tiny Chunked Long-Term Memory**: Records compact episodes (`action`, `output`, `error`, `fix`) in small bounded chunks (`<= 260` chars/chunk, up to `1200` chars recalled via FTS5) so weeks-old fixes and tool preferences stay searchable without inflating prompt tokens.
-- **One-Shot Auto-Fix Retry**: On a non-zero exit code, passes the compact error and remaining unexecuted commands to Gemini for one safety-gated recovery attempt.
-- **System & Git Awareness**: Injects a compact snapshot (`os`, `arch`, `cwd`, `git` branch/repo state, available tools like `git`/`bun`/`node`/`cargo`, and shallow directory entries) on each call.
+- **Tiny Chunked Long-Term Memory & One-Shot Auto-Fix**: Persists compact FTS5 episodes (`<= 260` chars/chunk, up to `1200` chars recalled) and passes compact command errors back to Gemini for a single safety-gated recovery attempt.
 
 ---
 
 ## Curated Gemini Models (`/model`)
 
-Only these 3 models are exposed by default, with persistent cross-process sliding-window rate enforcement (`60s` window in SQLite, editable in `~/.config/terminos/config.json`):
+Only these 3 models are exposed by default, with persistent cross-process sliding-window rate enforcement (`60s` window in SQLite, editable in config):
 
 | # | Model Name | API Model ID | `thinking_level` | Default RPM | Default TPM |
 | :---: | :--- | :--- | :---: | :---: | :---: |
@@ -75,9 +77,51 @@ Only these 3 models are exposed by default, with persistent cross-process slidin
 
 ---
 
-## Cross-Distro Installation
+## Installation (`apt`, `pacman`, `winget`, Windows GUI, or Source)
 
-`install.sh` automatically detects your Linux family (`apt-get` for Debian/Ubuntu, `dnf`/`yum` for Fedora/RHEL/CentOS, `pacman` for Arch/Manjaro, `zypper` for openSUSE, `apk` for Alpine), installs missing build dependencies and Rust (`rustup`) if needed, builds the release binary, prompts securely for your Gemini API key (masked input, stored at `~/.config/terminos/credentials` with `0600`), and configures `fish`, `bash`, and `zsh`.
+### 1. Debian / Ubuntu (`apt`)
+
+Configure the APT repository and install with one command:
+```bash
+curl -fsSL https://raw.githubusercontent.com/parthasdey2304/terminos/main/packaging/apt/add-repo.sh | bash
+sudo apt install terminos -y
+```
+Or install a local/release `.deb`:
+```bash
+./packaging/apt/build-deb.sh
+sudo apt install ./dist/terminos_*_amd64.deb -y
+```
+
+### 2. Arch Linux / Manjaro (`pacman`)
+
+Add the `[terminos]` repository and install via `pacman`:
+```bash
+curl -fsSL https://raw.githubusercontent.com/parthasdey2304/terminos/main/packaging/pacman/add-repo.sh | bash
+sudo pacman -S terminos
+```
+Or build locally with [`packaging/pacman/PKGBUILD`](./packaging/pacman/PKGBUILD):
+```bash
+cd packaging/pacman && makepkg -si
+```
+
+### 3. Windows (`winget` & Native GUI Installer Dialog)
+
+Install with `winget`:
+```powershell
+winget install terminos
+```
+Or run the native Windows GUI Setup Dialog (`terminos-setup-x64.exe` from Releases or [`packaging/windows/install.ps1`](./packaging/windows/install.ps1)):
+- Choose custom install directory (`Browse...`, defaults to `%LOCALAPPDATA%\Terminos\bin`)
+- Optionally enter & mask-save your Gemini API key (`%APPDATA%\terminos\credentials`)
+- Toggle **Add to PATH**, **Desktop Shortcut**, and **Autostart when turning on Windows** (`HKCU\...\Run\Terminos`)
+- Clean one-click **Uninstall** button (`winget uninstall terminos` or `packaging\windows\uninstall.ps1`)
+
+```powershell
+# Launch the interactive Windows Setup GUI from source
+.\packaging\windows\install.ps1
+```
+
+### 4. Build from Source on Linux (`install.sh`)
 
 ```bash
 git clone https://github.com/parthasdey2304/terminos.git
@@ -89,41 +133,53 @@ Useful installer flags:
 ```bash
 ./install.sh --user                     # Install to ~/.local/bin without sudo
 ./install.sh --skip-deps --skip-key     # Upgrade binaries/shell hooks while keeping saved key
-```
-
-Uninstall cleanly:
-```bash
 ./uninstall.sh                          # Remove binaries & shell hooks (keep memory/config)
 ./uninstall.sh --purge                  # Also remove ~/.config/terminos and ~/.local/share/terminos
 ```
 
 ---
 
-## Usage
+## Usage & Slash Commands
 
 ```bash
-# One-shot commands
+# Interactive OpenCode-style workspace (alt-screen, mouse scroll, Tab suggestions)
+terminos
+
+# Direct Linux commands (also works natively on Windows without WSL!)
+ls -la
+grep -rn "fn main" src/
+
+# Natural language prompts & one-shot execution
 terminos can you please make the 2 files bashfile.sh and hello.sh into executables
-terminos please create an app over here using vite fine??
-
-# Model & permission controls
-terminos /model              # Switch between the 3 Gemini models (1-3)
-terminos /access             # Switch between 1) Ask (Y/N) and 2) Auto Pilot
-
-# Inspection & interactive REPL
-terminos /status             # Active model, access mode, RPM/TPM usage, DB stats
-terminos /memory [query]     # Inspect or search chunked long-term memory
-terminos /clear              # Clear the terminal screen
-terminos /clear-memory       # Clear stored memory chunks
-terminos                     # Launch interactive mode with Terminos logo
 ```
+
+| Command | Action |
+| :--- | :--- |
+| `/model` | Switch between Gemini 3.5 Flash lite, Gemini 3.8 Flash, and Gemini 4 Hydrogen |
+| `/access` | Toggle `Ask (Y/N)` vs `Auto Pilot` |
+| `/status` | Show active model, access mode, RPM/TPM limits, and DB stats |
+| `/memory [query]` | Inspect or search chunked SQLite FTS5 memory |
+| `/clear` | Clear visible screen workspace (keeps memory intact) |
+| `/clear-memory` | Erase persisted long-term memory chunks |
+| `/help` | Show slash commands & shortcuts (`Tab`, mouse wheel, `Ctrl+C`) |
+| `/exit` / `Ctrl+C` | Exit workspace cleanly and restore original terminal screen |
+
+---
+
+## Packaging & Release Layout
+
+- [`packaging/apt/`](./packaging/apt) — Debian `.deb` builder (`build-deb.sh`) & APT repo helper
+- [`packaging/pacman/`](./packaging/pacman) — Arch `PKGBUILD`, `.SRCINFO`, and `[terminos]` repo helper
+- [`packaging/winget/`](./packaging/winget) — WinGet 1.6 manifests (`Parthasdey.Terminos.*.yaml`) and [notes](./packaging/winget-README.md)
+- [`packaging/windows/`](./packaging/windows) — Native WinForms GUI installer (`TerminosSetup.cs`), `install.ps1`, `uninstall.ps1`
+- [`.github/workflows/release.yml`](./.github/workflows/release.yml) — Automated multi-OS release builds + APT/Arch repo publishing
 
 ---
 
 ## Architecture & Knowledge Graph
 
 - Repository knowledge graph and call-flow diagrams are maintained in [`graphify-out/`](./graphify-out) (`graph.html`, `GRAPH_TREE.html`, `terminos-callflow.html`, `GRAPH_REPORT.md`).
-- Automated verification suite: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (`14` unit + `7` integration tests), and `bash -n install.sh uninstall.sh terminos`.
+- Automated verification suite: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `bash -n`, and `winget validate --manifest packaging\winget`.
 
 ---
 

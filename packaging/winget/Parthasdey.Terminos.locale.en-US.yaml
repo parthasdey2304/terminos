@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: Parthasdey.Terminos
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Partha Pratim Dey
+PublisherUrl: https://github.com/parthasdey2304
+PublisherSupportUrl: https://github.com/parthasdey2304/terminos/issues
+PackageName: Terminos
+PackageUrl: https://github.com/parthasdey2304/terminos
+License: Apache-2.0
+LicenseUrl: https://github.com/parthasdey2304/terminos/blob/main/LICENSE
+ShortDescription: Secure, low-RAM cross-platform terminal agent powered by Google Gemini.
+Description: >-
+  Terminos is a fast, low-RAM (<50 MB RSS) terminal agent for Linux and native
+  Windows (no WSL required). It runs existing system binaries directly, translates
+  Linux commands to PowerShell on Windows, keeps session output context inside an
+  alt-screen TUI with mouse scrollback, supports Tab autocomplete for slash commands
+  and Fish-style history autosuggestions, and persists compact SQLite FTS5 memory.
+Moniker: terminos
+Tags:
+  - terminal
+  - cli
+  - ai
+  - gemini
+  - rust
+  - shell
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

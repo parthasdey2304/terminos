@@ -121,6 +121,14 @@ impl Config {
 }
 
 pub fn home_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        if let Some(up) = env::var_os("USERPROFILE") {
+            if !up.is_empty() {
+                return PathBuf::from(up);
+            }
+        }
+    }
     env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
@@ -132,6 +140,12 @@ pub fn config_dir() -> PathBuf {
             return PathBuf::from(xdg).join("terminos");
         }
     }
+    #[cfg(windows)]
+    if let Some(appdata) = env::var_os("APPDATA") {
+        if !appdata.is_empty() {
+            return PathBuf::from(appdata).join("terminos");
+        }
+    }
     home_dir().join(".config").join("terminos")
 }
 
@@ -139,6 +153,12 @@ pub fn data_dir() -> PathBuf {
     if let Some(xdg) = env::var_os("XDG_DATA_HOME") {
         if !xdg.is_empty() {
             return PathBuf::from(xdg).join("terminos");
+        }
+    }
+    #[cfg(windows)]
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        if !local.is_empty() {
+            return PathBuf::from(local).join("terminos");
         }
     }
     home_dir().join(".local").join("share").join("terminos")

@@ -350,6 +350,33 @@ impl MemoryStore {
         Ok(rows.flatten().collect())
     }
 
+    pub fn recent_prompts(&self, limit: usize) -> Vec<String> {
+        let Ok(mut stmt) = self
+            .conn
+            .prepare("SELECT user_prompt FROM episodes ORDER BY id DESC LIMIT ?1")
+        else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map(params![(limit * 2) as i64], |row| row.get::<_, String>(0))
+        else {
+            return Vec::new();
+        };
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for p in rows.flatten() {
+            let t = p.trim().to_string();
+            if !t.is_empty() && seen.insert(t.clone()) {
+                out.push(t);
+                if out.len() >= limit {
+                    break;
+                }
+            }
+        }
+        // Chronological order (oldest -> newest) so `.iter().rev()` finds most recent first
+        out.reverse();
+        out
+    }
+
     pub fn clear_memories(&mut self) -> Result<()> {
         self.conn.execute_batch(
             "DELETE FROM memory_chunks;
