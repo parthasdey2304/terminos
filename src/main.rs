@@ -6,14 +6,16 @@ mod memory;
 mod models;
 mod rate_limit;
 mod safety;
+mod shell_detect;
+mod tui;
 mod ui;
-mod workspace;
 
 use config::{
     config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
     resolve_access_choice, save_config, AccessMode, Config,
 };
-use memory::{format_relative_age, now_unix_secs, MemoryStore};
+use context::redact_secrets;
+use memory::{format_relative_age, now_unix_secs, strip_ansi, MemoryStore};
 use models::{find_model_by_id, resolve_model_choice, ALLOWED_MODELS, DEFAULT_MODEL_ID};
 use rate_limit::{
     current_usage, estimate_tokens, finalize_tokens, reserve_slot, rollback_reservation,
@@ -23,7 +25,9 @@ use std::env;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use ui::{print_command_line, print_logo, LogoInfo, Palette};
+use ui::{format_reply_blue, logo_lines, print_command_line, print_reply_blue, LogoInfo, Palette};
+
+const MAX_SESSION_BUF_CHARS: usize = 950;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -42,12 +46,6 @@ fn main() -> ExitCode {
     };
 
     if args.is_empty() {
-        if io::stdin().is_terminal()
-            && io::stdout().is_terminal()
-            && env::var_os("TERMINOS_WORKSPACE").is_none()
-        {
-            return workspace::run_workspace(&db_path);
-        }
         return run_interactive(&palette, &mut cfg, &mut store, &db_path);
     }
 
@@ -72,16 +70,8 @@ fn main() -> ExitCode {
             println!("terminos {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        "/model" => {
-            let code = handle_model_cmd(&palette, &mut cfg, &rest, true);
-            notify_workspace_header();
-            code
-        }
-        "/access" => {
-            let code = handle_access_cmd(&palette, &mut cfg, &rest, true);
-            notify_workspace_header();
-            code
-        }
+        "/model" => handle_model_cmd(&palette, &mut cfg, &rest, true),
+        "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
         "/status" => {
             handle_status_cmd(&palette, &cfg, &store, &db_path);
             ExitCode::SUCCESS
@@ -91,13 +81,37 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "/clear" => {
+            handle_clear_screen_cmd(&palette, &cfg, &store, &db_path);
+            ExitCode::SUCCESS
+        }
+        "/clear-memory" => {
             handle_clear_cmd(&palette, &mut store);
             ExitCode::SUCCESS
         }
         _ => {
             let prompt = args.join(" ");
-            let code = execute_task(&palette, &cfg, &mut store, &prompt);
-            notify_workspace_header();
+            let mut cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+            let mut session_log = context::read_terminal_session_context();
+            let code = if shell_detect::is_terminal_statement(&prompt, &cwd) {
+                run_direct_command(
+                    &palette,
+                    &cfg,
+                    &mut store,
+                    &prompt,
+                    &mut cwd,
+                    &mut session_log,
+                    true,
+                )
+            } else {
+                execute_task(
+                    &palette,
+                    &cfg,
+                    &mut store,
+                    &prompt,
+                    &mut cwd,
+                    &mut session_log,
+                )
+            };
             if code == 0 {
                 ExitCode::SUCCESS
             } else {
@@ -108,19 +122,101 @@ fn main() -> ExitCode {
     }
 }
 
-fn run_interactive(
+struct AltScreenGuard {
+    active: bool,
+}
+
+impl AltScreenGuard {
+    fn enter_if_tty(is_tty: bool) -> Self {
+        if is_tty {
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(b"\x1b[?1049h\x1b[2J\x1b[H");
+            let _ = out.flush();
+        }
+        Self { active: is_tty }
+    }
+}
+
+impl Drop for AltScreenGuard {
+    fn drop(&mut self) {
+        if self.active {
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l\x1b[?1049l\x1b[?25h");
+            let _ = out.flush();
+        }
+    }
+}
+
+#[cfg(unix)]
+fn install_prompt_sigint_handler() {
+    extern "C" fn on_sigint(_sig: std::os::raw::c_int) {
+        tui::EXIT_ON_SIGINT.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    extern "C" {
+        fn signal(sig: std::os::raw::c_int, handler: usize) -> usize;
+        fn siginterrupt(sig: std::os::raw::c_int, flag: std::os::raw::c_int)
+            -> std::os::raw::c_int;
+    }
+    const SIGINT: std::os::raw::c_int = 2;
+    tui::EXIT_ON_SIGINT.store(false, std::sync::atomic::Ordering::SeqCst);
+    unsafe {
+        signal(SIGINT, on_sigint as *const () as usize);
+        siginterrupt(SIGINT, 1);
+    }
+}
+
+#[cfg(unix)]
+fn ignore_sigint_during_child() {
+    extern "C" {
+        fn signal(sig: std::os::raw::c_int, handler: usize) -> usize;
+    }
+    const SIGINT: std::os::raw::c_int = 2;
+    const SIG_IGN: usize = 1;
+    unsafe {
+        signal(SIGINT, SIG_IGN);
+    }
+}
+
+#[cfg(not(unix))]
+fn install_prompt_sigint_handler() {}
+
+#[cfg(not(unix))]
+fn ignore_sigint_during_child() {}
+
+fn append_session_entry(session_log: &mut String, cmd: &str, out: &str, err: &str) {
+    let clean_out = strip_ansi(out);
+    let clean_err = strip_ansi(err);
+    let mut entry = format!("$ {cmd}\n");
+    if !clean_out.trim().is_empty() {
+        entry.push_str(clean_out.trim());
+        entry.push('\n');
+    }
+    if !clean_err.trim().is_empty() {
+        entry.push_str(clean_err.trim());
+        entry.push('\n');
+    }
+    let redacted = redact_secrets(&entry);
+    session_log.push_str(&redacted);
+    let chars: Vec<char> = session_log.chars().collect();
+    if chars.len() > MAX_SESSION_BUF_CHARS {
+        *session_log = chars[chars.len() - MAX_SESSION_BUF_CHARS..]
+            .iter()
+            .collect();
+    }
+}
+
+fn current_logo_lines(
     p: &Palette,
-    cfg: &mut Config,
-    store: &mut MemoryStore,
+    cfg: &Config,
+    store: &MemoryStore,
     db_path: &Path,
-) -> ExitCode {
+) -> Vec<String> {
     let active = find_model_by_id(&cfg.active_model).unwrap_or(&ALLOWED_MODELS[0]);
     let limits = cfg.limits_for(active.id);
     let (rpm_used, tpm_used) = current_usage(store.conn(), active.id);
     let stats = store.stats(Some(db_path)).ok();
     let chunks = stats.map(|s| s.chunk_count).unwrap_or(0);
-
-    print_logo(
+    logo_lines(
         p,
         &LogoInfo {
             active_model: active.display_name,
@@ -131,32 +227,81 @@ fn run_interactive(
             tpm_limit: limits.tpm,
             chunk_count: chunks,
         },
-    );
+    )
+}
 
-    let stdin = io::stdin();
+fn run_interactive(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &mut MemoryStore,
+    db_path: &Path,
+) -> ExitCode {
+    let is_tty = io::stdin().is_terminal() && io::stdout().is_terminal();
+    let _alt_guard = AltScreenGuard::enter_if_tty(is_tty);
+
+    let initial_logo = current_logo_lines(p, cfg, store, db_path);
+    for line in &initial_logo {
+        println!("{line}");
+    }
+
+    let mut scrollback = tui::Scrollback::new(initial_logo);
+    let mut history: Vec<String> = Vec::new();
+    let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let mut session_log = context::read_terminal_session_context();
+    let prompt_prefix = p.steel_bold("terminos❯");
+
+    if is_tty {
+        install_prompt_sigint_handler();
+    }
+
     loop {
-        print!("{} ", p.steel_bold("terminos❯"));
-        let _ = io::stdout().flush();
-
-        let mut line = String::new();
-        match stdin.lock().read_line(&mut line) {
-            Ok(0) => {
-                println!();
-                break;
-            }
-            Ok(_) => {}
-            Err(e) => {
-                eprintln!("{}", p.crimson(&format!("[terminos] input error: {e}")));
-                return ExitCode::from(1);
-            }
+        if tui::EXIT_ON_SIGINT.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
         }
+        let raw_line = if is_tty {
+            #[cfg(unix)]
+            match tui::read_prompt_tty(p, &mut scrollback, &history, &prompt_prefix) {
+                tui::PromptOutcome::Line(l) => l,
+                tui::PromptOutcome::Exit => break,
+            }
+            #[cfg(not(unix))]
+            {
+                print!("{prompt_prefix} ");
+                let _ = io::stdout().flush();
+                let mut l = String::new();
+                match io::stdin().lock().read_line(&mut l) {
+                    Ok(0) => break,
+                    Ok(_) => l,
+                    Err(_) => break,
+                }
+            }
+        } else {
+            print!("{prompt_prefix} ");
+            let _ = io::stdout().flush();
+            let mut l = String::new();
+            match io::stdin().lock().read_line(&mut l) {
+                Ok(0) => {
+                    println!();
+                    break;
+                }
+                Ok(_) => l,
+                Err(e) => {
+                    eprintln!("{}", p.crimson(&format!("[terminos] input error: {e}")));
+                    return ExitCode::from(1);
+                }
+            }
+        };
 
-        let trimmed = line.trim();
+        let trimmed = raw_line.trim();
         if trimmed.is_empty() {
             continue;
         }
+        if history.last().map(|s| s.as_str()) != Some(trimmed) {
+            history.push(trimmed.to_string());
+        }
+        scrollback.push_line(format!("{prompt_prefix} {trimmed}"));
 
-        if trimmed.starts_with('/') {
+        if trimmed.starts_with('/') && !shell_detect::is_terminal_statement(trimmed, &session_cwd) {
             let mut parts = trimmed.splitn(2, char::is_whitespace);
             let cmd = parts.next().unwrap_or("");
             let arg = parts.next().unwrap_or("").trim();
@@ -165,7 +310,19 @@ fn run_interactive(
                 "/help" => print_help(p),
                 "/status" => handle_status_cmd(p, cfg, store, db_path),
                 "/memory" => handle_memory_cmd(p, store, arg),
-                "/clear" => handle_clear_cmd(p, store),
+                "/clear" => {
+                    let fresh = current_logo_lines(p, cfg, store, db_path);
+                    if is_tty {
+                        let mut out = io::stdout().lock();
+                        let _ = out.write_all(b"\x1b[H\x1b[J");
+                        let _ = out.flush();
+                    }
+                    for l in &fresh {
+                        println!("{l}");
+                    }
+                    scrollback.clear_with(fresh);
+                }
+                "/clear-memory" => handle_clear_cmd(p, store),
                 "/model" => {
                     let _ = handle_model_cmd(p, cfg, arg, true);
                 }
@@ -173,49 +330,167 @@ fn run_interactive(
                     let _ = handle_access_cmd(p, cfg, arg, true);
                 }
                 _ => {
-                    eprintln!(
-                        "{}",
-                        p.amber(&format!(
-                            "[terminos] unknown slash command '{cmd}'. Type /help for options."
-                        ))
-                    );
+                    let msg = p.amber(&format!(
+                        "[terminos] unknown slash command '{cmd}'. Type /help for options."
+                    ));
+                    eprintln!("{msg}");
+                    scrollback.push_line(msg);
                 }
             }
             continue;
         }
 
-        let _ = execute_task(p, cfg, store, trimmed);
+        if is_tty && trimmed == "clear" {
+            let fresh = current_logo_lines(p, cfg, store, db_path);
+            let mut out = io::stdout().lock();
+            let _ = out.write_all(b"\x1b[H\x1b[J");
+            let _ = out.flush();
+            for l in &fresh {
+                println!("{l}");
+            }
+            scrollback.clear_with(fresh);
+            continue;
+        }
+
+        if is_tty {
+            ignore_sigint_during_child();
+        }
+
+        if shell_detect::is_terminal_statement(trimmed, &session_cwd) {
+            let (_, captured) = run_direct_command_capture(
+                p,
+                cfg,
+                store,
+                trimmed,
+                &mut session_cwd,
+                &mut session_log,
+                false,
+            );
+            scrollback.push_captured(&captured);
+        } else {
+            let (_, captured) =
+                execute_task_capture(p, cfg, store, trimmed, &mut session_cwd, &mut session_log);
+            scrollback.push_captured(&captured);
+        }
+
+        if is_tty {
+            install_prompt_sigint_handler();
+        }
     }
 
     ExitCode::SUCCESS
 }
 
-fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str) -> i32 {
+fn run_direct_command(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    cmd: &str,
+    cwd: &mut PathBuf,
+    session_log: &mut String,
+    echo_cmd: bool,
+) -> i32 {
+    run_direct_command_capture(p, cfg, store, cmd, cwd, session_log, echo_cmd).0
+}
+
+fn run_direct_command_capture(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    cmd: &str,
+    cwd: &mut PathBuf,
+    session_log: &mut String,
+    echo_cmd: bool,
+) -> (i32, String) {
+    if echo_cmd {
+        print_command_line(p, cmd);
+    }
+    if !confirm_if_high_risk(p, cfg, cmd, cwd) {
+        return (130, String::new());
+    }
+
+    if let Some(new_dir) = try_standalone_cd(cmd, cwd) {
+        if new_dir.is_dir() {
+            *cwd = new_dir;
+            append_session_entry(session_log, cmd, "", "");
+            return (0, String::new());
+        }
+        let err_s = format!("cd: {}: No such file or directory", new_dir.display());
+        eprintln!("{}", p.crimson(&err_s));
+        append_session_entry(session_log, cmd, "", &err_s);
+        return (1, format!("{err_s}\n"));
+    }
+
+    match executor::run_command(cmd, cwd) {
+        Ok(res) => {
+            append_session_entry(session_log, cmd, &res.stdout, &res.stderr);
+            if res.exit_code != 0 {
+                let cwd_str = cwd.to_string_lossy().into_owned();
+                let _ = store.record_episode(
+                    &cwd_str,
+                    cmd,
+                    &[cmd.to_string()],
+                    res.exit_code,
+                    "failed",
+                    &res.stdout,
+                    &res.stderr,
+                    &[],
+                    None,
+                );
+            }
+            let combined = format!("{}{}", res.stdout, res.stderr);
+            (res.exit_code, combined)
+        }
+        Err(e) => {
+            let err_s = format!("spawn failed: {e}");
+            eprintln!("{}", p.crimson(&err_s));
+            append_session_entry(session_log, cmd, "", &err_s);
+            (127, format!("{err_s}\n"))
+        }
+    }
+}
+
+fn execute_task(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    prompt: &str,
+    cwd: &mut PathBuf,
+    session_log: &mut String,
+) -> i32 {
+    execute_task_capture(p, cfg, store, prompt, cwd, session_log).0
+}
+
+fn execute_task_capture(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    prompt: &str,
+    cwd: &mut PathBuf,
+    session_log: &mut String,
+) -> (i32, String) {
     let Some(api_key) = load_api_key() else {
-        eprintln!(
-            "{}",
-            p.crimson("[terminos] Gemini API key not found. Run install.sh or set GEMINI_API_KEY.")
-        );
-        return 1;
+        let msg = "[terminos] Gemini API key not found. Run install.sh or set GEMINI_API_KEY.";
+        eprintln!("{}", p.crimson(msg));
+        return (1, format!("{}\n", p.crimson(msg)));
     };
 
-    let cwd = env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let cwd_str = cwd.to_string_lossy().into_owned();
     let model = find_model_by_id(&cfg.active_model).unwrap_or(&ALLOWED_MODELS[0]);
     let limits = cfg.limits_for(model.id);
     let base_url = cfg.effective_api_base_url();
 
-    let snapshot = context::build_system_snapshot(&cwd);
+    let snapshot = context::build_system_snapshot(cwd);
     let memory_ctx = store.recall_for_prompt(prompt, &cwd_str);
-    let terminal_session = context::read_terminal_session_context();
-    let input_text = gemini::build_plan_input(prompt, &snapshot, &memory_ctx, &terminal_session);
+    let input_text = gemini::build_plan_input(prompt, &snapshot, &memory_ctx, session_log);
     let est_tokens = estimate_tokens(&input_text);
 
     let reservation = match reserve_slot(store.conn_mut(), model.id, &limits, est_tokens, true) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("{}", p.crimson(&format!("[terminos] {e}")));
-            return 1;
+            let msg = p.crimson(&format!("[terminos] {e}"));
+            eprintln!("{msg}");
+            return (1, format!("{msg}\n"));
         }
     };
 
@@ -231,14 +506,38 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 rollback_reservation(store.conn(), reservation.event_id);
             }
             let msg = err.strip_prefix("TRANSPORT:").unwrap_or(&err);
-            eprintln!("{}", p.crimson(&format!("[terminos] {msg}")));
-            return 1;
+            let styled = p.crimson(&format!("[terminos] {msg}"));
+            eprintln!("{styled}");
+            return (1, format!("{styled}\n"));
         }
     };
 
+    let mut scroll_buf = String::new();
+    if !plan.reply.is_empty() {
+        print_reply_blue(p, &plan.reply);
+        scroll_buf.push_str(&format_reply_blue(p, &plan.reply));
+        scroll_buf.push('\n');
+    }
+
     if plan.commands.is_empty() {
-        eprintln!("{}", p.amber("[terminos] no executable commands returned."));
-        return 1;
+        if !plan.reply.is_empty() {
+            append_session_entry(session_log, prompt, &plan.reply, "");
+            let _ = store.record_episode(
+                &cwd_str,
+                prompt,
+                &[],
+                0,
+                "reply",
+                &plan.reply,
+                "",
+                &[],
+                None,
+            );
+            return (0, scroll_buf);
+        }
+        let msg = p.amber("[terminos] no executable commands returned.");
+        eprintln!("{msg}");
+        return (1, format!("{msg}\n"));
     }
 
     let mut agg_stdout = String::new();
@@ -248,6 +547,8 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
 
     for (idx, cmd) in plan.commands.iter().enumerate() {
         print_command_line(p, cmd);
+        scroll_buf.push_str(&p.cyan_cmd(cmd));
+        scroll_buf.push('\n');
         if !confirm_if_high_risk(p, cfg, cmd, &effective_cwd) {
             let _ = store.record_episode(
                 &cwd_str,
@@ -260,23 +561,30 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 &[],
                 None,
             );
-            return 130;
+            return (130, scroll_buf);
         }
 
         if let Some(new_dir) = try_standalone_cd(cmd, &effective_cwd) {
             if new_dir.is_dir() {
                 effective_cwd = new_dir;
+                append_session_entry(session_log, cmd, "", "");
                 continue;
             }
             let err_s = format!("cd: {}: No such file or directory", new_dir.display());
             eprintln!("{}", p.crimson(&err_s));
+            scroll_buf.push_str(&p.crimson(&err_s));
+            scroll_buf.push('\n');
             agg_stderr.push_str(&err_s);
+            append_session_entry(session_log, cmd, "", &err_s);
             failed_info = Some((idx, cmd.clone(), 1, String::new(), err_s));
             break;
         }
 
         match executor::run_command(cmd, &effective_cwd) {
             Ok(res) => {
+                append_session_entry(session_log, cmd, &res.stdout, &res.stderr);
+                scroll_buf.push_str(&res.stdout);
+                scroll_buf.push_str(&res.stderr);
                 if !res.stdout.is_empty() {
                     agg_stdout.push_str(&res.stdout);
                 }
@@ -291,6 +599,9 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
             Err(e) => {
                 let err_s = format!("spawn failed: {e}");
                 agg_stderr.push_str(&err_s);
+                scroll_buf.push_str(&err_s);
+                scroll_buf.push('\n');
+                append_session_entry(session_log, cmd, "", &err_s);
                 failed_info = Some((idx, cmd.clone(), 127, String::new(), err_s));
                 break;
             }
@@ -298,6 +609,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
     }
 
     let Some((failed_idx, failed_cmd, exit_code, fail_out, fail_err)) = failed_info else {
+        *cwd = effective_cwd;
         let _ = store.record_episode(
             &cwd_str,
             prompt,
@@ -309,19 +621,19 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
             &[],
             None,
         );
-        return 0;
+        return (0, scroll_buf);
     };
 
     // Auto-retry once with AI-generated fix (gated by safety + RPM/TPM)
-    eprintln!(
-        "{}",
-        p.amber(&format!(
-            "[terminos] command exited {exit_code}; attempting 1 auto-fix..."
-        ))
-    );
+    let retry_msg = p.amber(&format!(
+        "[terminos] command exited {exit_code}; attempting 1 auto-fix..."
+    ));
+    eprintln!("{retry_msg}");
+    scroll_buf.push_str(&retry_msg);
+    scroll_buf.push('\n');
 
     let remaining_cmds = &plan.commands[failed_idx + 1..];
-    let fix_snapshot = if effective_cwd == cwd {
+    let fix_snapshot = if &effective_cwd == cwd {
         snapshot.clone()
     } else {
         context::build_system_snapshot(&effective_cwd)
@@ -335,17 +647,17 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
         remaining_commands: remaining_cmds,
         system_snapshot: &fix_snapshot,
         memory_chunks: &memory_ctx,
-        terminal_session: &terminal_session,
+        terminal_session: session_log,
     });
     let fix_est = estimate_tokens(&fix_input);
 
     let fix_res = match reserve_slot(store.conn_mut(), model.id, &limits, fix_est, true) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!(
-                "{}",
-                p.crimson(&format!("[terminos] auto-fix skipped: {e}"))
-            );
+            let msg = p.crimson(&format!("[terminos] auto-fix skipped: {e}"));
+            eprintln!("{msg}");
+            scroll_buf.push_str(&msg);
+            scroll_buf.push('\n');
             let _ = store.record_episode(
                 &cwd_str,
                 prompt,
@@ -357,7 +669,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 &[],
                 None,
             );
-            return exit_code;
+            return (exit_code, scroll_buf);
         }
     };
 
@@ -373,10 +685,10 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 rollback_reservation(store.conn(), fix_res.event_id);
             }
             let msg = err.strip_prefix("TRANSPORT:").unwrap_or(&err);
-            eprintln!(
-                "{}",
-                p.crimson(&format!("[terminos] auto-fix error: {msg}"))
-            );
+            let styled = p.crimson(&format!("[terminos] auto-fix error: {msg}"));
+            eprintln!("{styled}");
+            scroll_buf.push_str(&styled);
+            scroll_buf.push('\n');
             let _ = store.record_episode(
                 &cwd_str,
                 prompt,
@@ -388,7 +700,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 &[],
                 None,
             );
-            return exit_code;
+            return (exit_code, scroll_buf);
         }
     };
 
@@ -404,12 +716,14 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
             &[],
             None,
         );
-        return exit_code;
+        return (exit_code, scroll_buf);
     }
 
     let mut fix_exit = 0;
     for fcmd in &fix_plan.commands {
         print_command_line(p, fcmd);
+        scroll_buf.push_str(&p.cyan_cmd(fcmd));
+        scroll_buf.push('\n');
         if !confirm_if_high_risk(p, cfg, fcmd, &effective_cwd) {
             let _ = store.record_episode(
                 &cwd_str,
@@ -422,22 +736,29 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 &fix_plan.commands,
                 Some(130),
             );
-            return 130;
+            return (130, scroll_buf);
         }
         if let Some(new_dir) = try_standalone_cd(fcmd, &effective_cwd) {
             if new_dir.is_dir() {
                 effective_cwd = new_dir;
+                append_session_entry(session_log, fcmd, "", "");
                 fix_exit = 0;
                 continue;
             }
             let err_s = format!("cd: {}: No such file or directory", new_dir.display());
             eprintln!("{}", p.crimson(&err_s));
+            scroll_buf.push_str(&p.crimson(&err_s));
+            scroll_buf.push('\n');
             agg_stderr.push_str(&err_s);
+            append_session_entry(session_log, fcmd, "", &err_s);
             fix_exit = 1;
             break;
         }
         match executor::run_command(fcmd, &effective_cwd) {
             Ok(res) => {
+                append_session_entry(session_log, fcmd, &res.stdout, &res.stderr);
+                scroll_buf.push_str(&res.stdout);
+                scroll_buf.push_str(&res.stderr);
                 if !res.stdout.is_empty() {
                     agg_stdout.push_str(&res.stdout);
                 }
@@ -450,13 +771,20 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
                 }
             }
             Err(e) => {
-                agg_stderr.push_str(&format!("fix spawn failed: {e}"));
+                let err_s = format!("fix spawn failed: {e}");
+                agg_stderr.push_str(&err_s);
+                scroll_buf.push_str(&err_s);
+                scroll_buf.push('\n');
+                append_session_entry(session_log, fcmd, "", &err_s);
                 fix_exit = 127;
                 break;
             }
         }
     }
 
+    if fix_exit == 0 {
+        *cwd = effective_cwd;
+    }
     let outcome = if fix_exit == 0 { "fixed" } else { "failed" };
     let _ = store.record_episode(
         &cwd_str,
@@ -469,24 +797,7 @@ fn execute_task(p: &Palette, cfg: &Config, store: &mut MemoryStore, prompt: &str
         &fix_plan.commands,
         Some(fix_exit),
     );
-    fix_exit
-}
-
-fn notify_workspace_header() {
-    #[cfg(unix)]
-    if let Ok(pid_str) = env::var("TERMINOS_WORKSPACE_PID") {
-        if let Ok(pid) = pid_str.trim().parse::<i32>() {
-            if pid > 1 {
-                extern "C" {
-                    fn kill(pid: i32, sig: i32) -> i32;
-                }
-                const SIGUSR1: i32 = 10;
-                unsafe {
-                    kill(pid, SIGUSR1);
-                }
-            }
-        }
-    }
+    (fix_exit, scroll_buf)
 }
 
 fn try_standalone_cd(cmd: &str, cwd: &Path) -> Option<PathBuf> {
@@ -785,6 +1096,15 @@ fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
     }
 }
 
+fn handle_clear_screen_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &Path) {
+    let mut out = io::stdout().lock();
+    let _ = out.write_all(b"\x1b[H\x1b[J");
+    let _ = out.flush();
+    for l in current_logo_lines(p, cfg, store, db_path) {
+        println!("{l}");
+    }
+}
+
 fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) {
     match store.clear_memories() {
         Ok(()) => println!("{}", p.emerald("✓ Memory chunks cleared.")),
@@ -807,6 +1127,7 @@ fn print_help(p: &Palette) {
     println!("  terminos /access [1|2]      Switch between Ask (Y/N) and Auto Pilot");
     println!("  terminos /status            Show active model, access, rate limits & DB stats");
     println!("  terminos /memory [query]    Inspect or search chunked memory");
-    println!("  terminos /clear             Clear stored memory chunks");
+    println!("  terminos /clear             Clear the terminal screen");
+    println!("  terminos /clear-memory      Clear stored memory chunks");
     println!("  terminos /help              Show this help");
 }

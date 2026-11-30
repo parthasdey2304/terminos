@@ -561,3 +561,84 @@ fn test_terminal_session_log_is_injected_and_redacted() {
     assert!(inp.contains("Cannot find module './App.jsx'"));
     assert!(!inp.contains("AIzaSySecretValue9999999"));
 }
+
+#[test]
+fn test_direct_shell_skips_gemini_and_reply_prints_in_blue() {
+    let ws = TempWorkspace::new("direct_and_blue");
+    fs::write(ws.cwd.join("sample.txt"), "hello\n").unwrap();
+
+    // Server expects ONLY 2 requests: 1) conversational "hi", 2) follow-up "what did ls show?"
+    // The direct `ls` and `pwd` commands inside interactive mode must NOT call Gemini!
+    let server = MockGeminiServer::start(vec![
+        json!({
+            "id": "int_hi",
+            "status": "completed",
+            "steps": [{
+                "type": "model_output",
+                "content": [{"type": "text", "text": "{\"reply\":\"Hello! Doing great.\",\"commands\":[]}"}]
+            }],
+            "usage": { "total_tokens": 90 }
+        }),
+        json!({
+            "id": "int_followup",
+            "status": "completed",
+            "steps": [{
+                "type": "model_output",
+                "content": [{"type": "text", "text": "{\"reply\":\"It showed sample.txt.\",\"commands\":[]}"}]
+            }],
+            "usage": { "total_tokens": 110 }
+        }),
+    ]);
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_terminos-core"))
+        .current_dir(&ws.cwd)
+        .env("HOME", &ws.home)
+        .env("XDG_CONFIG_HOME", &ws.config)
+        .env("XDG_DATA_HOME", &ws.data)
+        .env_remove("NO_COLOR")
+        .env("TERMINOS_GEMINI_API_KEY", "test-key-12345678")
+        .env("TERMINOS_API_BASE_URL", &server.base_url)
+        .env("TERMINOS_NO_RATE_WAIT", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"pwd\nls\nhi\nwhat did ls show?\n/exit\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    // Conversational reply is printed in blue (\x1b[1;38;5;33m) without any `echo "..."` command
+    assert!(stdout.contains("\x1b[1;38;5;33mHello! Doing great.\x1b[0m"));
+    assert!(!stdout.contains("echo \"Hello"));
+    assert!(stdout.contains("sample.txt"));
+
+    // Only "hi" and "what did ls show?" hit Gemini; `pwd` and `ls` ran directly
+    let reqs = server.requests();
+    assert_eq!(reqs.len(), 2);
+    let second_inp = reqs[1]["input"].as_str().unwrap();
+    assert!(second_inp.contains("TERMINAL_SESSION:"));
+    assert!(second_inp.contains("sample.txt"));
+
+    // /clear must keep stored memory; /clear-memory must wipe it
+    let clear_screen = ws.cmd(&server.base_url).arg("/clear").output().unwrap();
+    assert!(clear_screen.status.success());
+    let mem_after_clear = ws.cmd(&server.base_url).arg("/memory").output().unwrap();
+    assert!(String::from_utf8_lossy(&mem_after_clear.stdout).contains("reply"));
+
+    let clear_mem = ws
+        .cmd(&server.base_url)
+        .arg("/clear-memory")
+        .output()
+        .unwrap();
+    assert!(clear_mem.status.success());
+    let mem_after_wipe = ws.cmd(&server.base_url).arg("/memory").output().unwrap();
+    assert!(String::from_utf8_lossy(&mem_after_wipe.stdout).contains("no memory chunks"));
+}

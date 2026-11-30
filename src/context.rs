@@ -17,7 +17,8 @@ pub fn redact_secrets(text: &str) -> String {
             out.push_str(ws);
         } else if (lower.contains("api_key=")
             || lower.contains("token=")
-            || lower.contains("password="))
+            || lower.contains("password=")
+            || trimmed.contains("AIza"))
             && trimmed.contains('=')
         {
             let eq = word.find('=').unwrap_or(0);
@@ -25,6 +26,15 @@ pub fn redact_secrets(text: &str) -> String {
             out.push_str(&word[..=eq]);
             out.push_str("[REDACTED]");
             out.push_str(&word[ws_start..]);
+        } else if let Some(idx) = trimmed.find("AIza") {
+            if trimmed.len() - idx >= 16 {
+                let ws = &word[trimmed.len()..];
+                out.push_str(&trimmed[..idx]);
+                out.push_str("[REDACTED_KEY]");
+                out.push_str(ws);
+            } else {
+                out.push_str(word);
+            }
         } else {
             out.push_str(word);
         }
@@ -241,11 +251,16 @@ mod tests {
 
     #[test]
     fn redacts_secrets_and_bounds_session_context() {
-        let raw = "export GEMINI_API_KEY=AIzaSySecretKey1234567890 token=mysecret123\n";
+        let raw = "export GEMINI_API_KEY=AIzaSySecretKey1234567890 key=AIzaAnotherKey99999999 token=mysecret123\n";
         let red = redact_secrets(raw);
         assert!(!red.contains("AIzaSySecretKey"));
+        assert!(!red.contains("AIzaAnotherKey"));
         assert!(!red.contains("mysecret123"));
-        assert!(red.contains("[REDACTED_KEY]"));
+        assert!(red.contains("GEMINI_API_KEY=[REDACTED]"));
         assert!(red.contains("token=[REDACTED]"));
+
+        let standalone = redact_secrets("leaked AIzaStandaloneSecret12345 here");
+        assert!(!standalone.contains("AIzaStandaloneSecret"));
+        assert!(standalone.contains("[REDACTED_KEY]"));
     }
 }
