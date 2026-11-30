@@ -13,13 +13,13 @@ namespace TerminosSetup
 {
     internal static class Program
     {
-        internal const string AppName = "Terminos";
+        internal const string AppName = "terminOS";
         internal const string AppVersion = "0.1.0";
         internal const string Publisher = "Partha Pratim Dey";
         internal const string RepoSlug = "parthasdey2304/terminos";
         internal const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         internal const string EnvRegKey = @"Environment";
-        internal const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Terminos";
+        internal const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\terminOS";
 
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessageTimeout(
@@ -429,7 +429,7 @@ namespace TerminosSetup
 
         public SetupForm(string initialDir, bool defaultAutostart, bool focusUninstall)
         {
-            Text = "Terminos Setup — Windows Native Installer";
+            Text = "terminOS Setup — Windows Native Installer";
             ClientSize = new Size(560, 390);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -440,7 +440,7 @@ namespace TerminosSetup
 
             var title = new Label
             {
-                Text = "TERMINOS // Native Windows Setup",
+                Text = "terminOS // Native Windows Setup",
                 Location = new Point(22, 18),
                 Size = new Size(516, 28),
                 Font = new Font("Segoe UI Semibold", 13.5f),
@@ -509,14 +509,14 @@ namespace TerminosSetup
 
             _addPathBox = new CheckBox
             {
-                Text = "Add Terminos to user PATH (recommended)",
+                Text = "Add terminOS to user PATH (recommended)",
                 Checked = true,
                 Location = new Point(24, 210),
                 Size = new Size(512, 24)
             };
             _autostartBox = new CheckBox
             {
-                Text = "Autostart Terminos automatically when turning on Windows",
+                Text = "Autostart terminOS automatically when turning on Windows",
                 Checked = defaultAutostart,
                 Location = new Point(24, 236),
                 Size = new Size(512, 24)
@@ -537,7 +537,7 @@ namespace TerminosSetup
             };
             _statusLabel = new Label
             {
-                Text = focusUninstall ? "Ready to uninstall Terminos." : "Ready to install Terminos.",
+                Text = focusUninstall ? "Ready to uninstall terminOS." : "Ready to install terminOS.",
                 Location = new Point(24, 318),
                 Size = new Size(512, 20),
                 ForeColor = Color.FromArgb(165, 220, 180)
@@ -604,8 +604,8 @@ namespace TerminosSetup
                 _progressBar.Value = 100;
                 MessageBox.Show(
                     this,
-                    "Terminos was installed to:\n" + _dirBox.Text + "\n\nOpen a new terminal and run: terminos",
-                    "Terminos Installed",
+                    "terminOS was installed to:\n" + _dirBox.Text + "\n\nOpen a new terminal and run: terminos",
+                    "terminOS Installed",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
@@ -631,8 +631,8 @@ namespace TerminosSetup
             {
                 Program.Uninstall(_dirBox.Text);
                 _progressBar.Value = 100;
-                _statusLabel.Text = "Terminos uninstalled cleanly.";
-                MessageBox.Show(this, "Terminos was removed from PATH, startup, and install directory.", "Terminos Uninstalled", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _statusLabel.Text = "terminOS uninstalled cleanly.";
+                MessageBox.Show(this, "terminOS was removed from PATH, startup, and install directory.", "terminOS Uninstalled", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {

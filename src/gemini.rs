@@ -5,7 +5,7 @@ use std::time::Duration;
 
 #[cfg(not(windows))]
 const SYSTEM_INSTRUCTION: &str = "\
-You are Terminos, a Linux terminal command agent.
+You are terminOS, a Linux terminal command agent.
 Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
 1. If the user asks to perform a shell, file, git, build, or system task: set \"reply\" to \"\" and emit exact, minimal POSIX/bash commands in \"commands\" with zero prose or explanations.
@@ -18,7 +18,7 @@ Rules:
 
 #[cfg(windows)]
 const SYSTEM_INSTRUCTION: &str = "\
-You are Terminos, a native Windows PowerShell terminal agent (NEVER emit WSL or bash commands).
+You are terminOS, a native Windows PowerShell terminal agent (NEVER emit WSL or bash commands).
 Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
 1. If the user writes a Linux command (like ls, cat, grep, find, rm, cp, mkdir, df, ps) or a natural-language task: set \"reply\" to \"\" and emit exact, minimal native Windows PowerShell commands in \"commands\" (no WSL, no bash, no explanations).
@@ -29,7 +29,7 @@ Rules:
 
 #[cfg(not(windows))]
 const FIX_SYSTEM_INSTRUCTION: &str = "\
-You are Terminos, a Linux terminal command agent recovering from a failed command.
+You are terminOS, a Linux terminal command agent recovering from a failed command.
 Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
 1. Analyze the failed command, exit code, stderr, stdout, remaining unexecuted commands, system snapshot, TERMINAL_SESSION, and MEMORY_CHUNKS.
@@ -38,7 +38,7 @@ Rules:
 
 #[cfg(windows)]
 const FIX_SYSTEM_INSTRUCTION: &str = "\
-You are Terminos, a native Windows PowerShell terminal agent recovering from a failed command (NEVER use WSL).
+You are terminOS, a native Windows PowerShell terminal agent recovering from a failed command (NEVER use WSL).
 Return ONLY valid JSON matching {\"reply\": \"\", \"commands\": [\"...\"]}.
 Rules:
 1. Analyze the failed command, exit code, stderr, stdout, remaining unexecuted commands, system snapshot, TERMINAL_SESSION, and MEMORY_CHUNKS.

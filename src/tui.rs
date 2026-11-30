@@ -24,8 +24,8 @@ pub const SLASH_COMMANDS: &[(&str, &str)] = &[
     ("/clear", "Clear the terminal screen"),
     ("/clear-memory", "Clear stored memory chunks"),
     ("/help", "Show available commands and usage"),
-    ("/exit", "Exit Terminos and restore previous terminal"),
-    ("/quit", "Exit Terminos and restore previous terminal"),
+    ("/exit", "Exit terminOS and restore previous terminal"),
+    ("/quit", "Exit terminOS and restore previous terminal"),
 ];
 
 pub fn matching_slash_commands(input: &str) -> Vec<(&'static str, &'static str)> {
@@ -385,8 +385,23 @@ pub fn read_prompt_tty(
     let mut hist_idx: Option<usize> = None;
     let mut saved_draft = String::new();
     let mut suggest_idx = 0usize;
+    let mut render_state = PromptRenderState::default();
 
-    redraw_prompt_with_suggestions(p, prompt_prefix, &buf, cursor, suggest_idx, history);
+    macro_rules! redraw {
+        ($buf:expr, $cursor:expr, $suggest:expr) => {
+            redraw_prompt_with_suggestions(
+                p,
+                prompt_prefix,
+                $buf,
+                $cursor,
+                $suggest,
+                history,
+                &mut render_state,
+            );
+        };
+    }
+
+    redraw!(&buf, cursor, suggest_idx);
 
     loop {
         if EXIT_ON_SIGINT.load(Ordering::SeqCst) {
@@ -413,25 +428,11 @@ pub fn read_prompt_tty(
                         buf = chosen.to_string();
                     }
                     cursor = buf.chars().count();
-                    redraw_prompt_with_suggestions(
-                        p,
-                        prompt_prefix,
-                        &buf,
-                        cursor,
-                        suggest_idx,
-                        history,
-                    );
+                    redraw!(&buf, cursor, suggest_idx);
                 } else if let Some(full) = matching_history_suggestion(&buf, history) {
                     buf = full.to_string();
                     cursor = buf.chars().count();
-                    redraw_prompt_with_suggestions(
-                        p,
-                        prompt_prefix,
-                        &buf,
-                        cursor,
-                        suggest_idx,
-                        history,
-                    );
+                    redraw!(&buf, cursor, suggest_idx);
                 }
             }
             // Enter
@@ -439,8 +440,9 @@ pub fn read_prompt_tty(
                 if scrollback.is_scrolled() {
                     scrollback.scroll_offset = 0;
                     scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                    render_state = PromptRenderState::default();
                 }
-                clear_suggestions_and_draw_plain(prompt_prefix, &buf, cursor);
+                clear_suggestions_and_draw_plain(prompt_prefix, &buf, cursor, &mut render_state);
                 let mut out = io::stdout().lock();
                 let _ = out.write_all(b"\r\n");
                 let _ = out.flush();
@@ -449,14 +451,8 @@ pub fn read_prompt_tty(
             // Ctrl+L -> redraw viewport
             0x0c => {
                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                redraw_prompt_with_suggestions(
-                    p,
-                    prompt_prefix,
-                    &buf,
-                    cursor,
-                    suggest_idx,
-                    history,
-                );
+                render_state = PromptRenderState::default();
+                redraw!(&buf, cursor, suggest_idx);
             }
             // Backspace / DEL
             0x7f | 0x08 => {
@@ -471,55 +467,28 @@ pub fn read_prompt_tty(
                     suggest_idx = 0;
                     if scrollback.is_scrolled() {
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                        render_state = PromptRenderState::default();
                     } else {
-                        redraw_prompt_with_suggestions(
-                            p,
-                            prompt_prefix,
-                            &buf,
-                            cursor,
-                            suggest_idx,
-                            history,
-                        );
+                        redraw!(&buf, cursor, suggest_idx);
                     }
                 }
             }
             // Ctrl+A / Home
             0x01 => {
                 cursor = 0;
-                redraw_prompt_with_suggestions(
-                    p,
-                    prompt_prefix,
-                    &buf,
-                    cursor,
-                    suggest_idx,
-                    history,
-                );
+                redraw!(&buf, cursor, suggest_idx);
             }
             // Ctrl+E / End
             0x05 => {
                 cursor = buf.chars().count();
-                redraw_prompt_with_suggestions(
-                    p,
-                    prompt_prefix,
-                    &buf,
-                    cursor,
-                    suggest_idx,
-                    history,
-                );
+                redraw!(&buf, cursor, suggest_idx);
             }
             // Ctrl+U -> clear line
             0x15 => {
                 buf.clear();
                 cursor = 0;
                 suggest_idx = 0;
-                redraw_prompt_with_suggestions(
-                    p,
-                    prompt_prefix,
-                    &buf,
-                    cursor,
-                    suggest_idx,
-                    history,
-                );
+                redraw!(&buf, cursor, suggest_idx);
             }
             // Escape sequence (arrows, PgUp/PgDn, SGR mouse wheel)
             0x1b => {
@@ -549,10 +518,12 @@ pub fn read_prompt_tty(
                             Some(64) => {
                                 scrollback.scroll_up(3, rows.saturating_sub(1));
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                                render_state = PromptRenderState::default();
                             }
                             Some(65) => {
                                 scrollback.scroll_down(3);
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                                render_state = PromptRenderState::default();
                             }
                             _ => {}
                         }
@@ -571,9 +542,11 @@ pub fn read_prompt_tty(
                     if btn == 64 {
                         scrollback.scroll_up(3, rows.saturating_sub(1));
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                        render_state = PromptRenderState::default();
                     } else if btn == 65 {
                         scrollback.scroll_down(3);
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                        render_state = PromptRenderState::default();
                     }
                     continue;
                 }
@@ -583,38 +556,26 @@ pub fn read_prompt_tty(
                         let (rows, _) = terminal_size();
                         scrollback.scroll_up(rows.saturating_sub(3).max(3), rows.saturating_sub(1));
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                        render_state = PromptRenderState::default();
                     }
                     b"[6~" => {
                         let (rows, _) = terminal_size();
                         scrollback.scroll_down(rows.saturating_sub(3).max(3));
                         scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                        render_state = PromptRenderState::default();
                     }
                     b"[Z" => {
                         let matches = matching_slash_commands(&buf);
                         if !matches.is_empty() {
                             suggest_idx = (suggest_idx + matches.len() - 1) % matches.len();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     b"[A" => {
                         let matches = matching_slash_commands(&buf);
                         if !matches.is_empty() {
                             suggest_idx = (suggest_idx + matches.len() - 1) % matches.len();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         } else if !history.is_empty() {
                             let next = match hist_idx {
                                 None => {
@@ -626,28 +587,14 @@ pub fn read_prompt_tty(
                             hist_idx = Some(next);
                             buf = history[next].clone();
                             cursor = buf.chars().count();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     b"[B" => {
                         let matches = matching_slash_commands(&buf);
                         if !matches.is_empty() {
                             suggest_idx = (suggest_idx + 1) % matches.len();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         } else if let Some(i) = hist_idx {
                             if i + 1 < history.len() {
                                 let next = i + 1;
@@ -658,74 +605,32 @@ pub fn read_prompt_tty(
                                 buf = saved_draft.clone();
                             }
                             cursor = buf.chars().count();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     b"[C" => {
                         if cursor < buf.chars().count() {
                             cursor += 1;
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         } else if let Some(full) = matching_history_suggestion(&buf, history) {
                             buf = full.to_string();
                             cursor = buf.chars().count();
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     b"[D" => {
                         if cursor > 0 {
                             cursor -= 1;
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     b"[H" | b"OH" => {
                         cursor = 0;
-                        redraw_prompt_with_suggestions(
-                            p,
-                            prompt_prefix,
-                            &buf,
-                            cursor,
-                            suggest_idx,
-                            history,
-                        );
+                        redraw!(&buf, cursor, suggest_idx);
                     }
                     b"[F" | b"OF" => {
                         cursor = buf.chars().count();
-                        redraw_prompt_with_suggestions(
-                            p,
-                            prompt_prefix,
-                            &buf,
-                            cursor,
-                            suggest_idx,
-                            history,
-                        );
+                        redraw!(&buf, cursor, suggest_idx);
                     }
                     b"[3~" => {
                         let len = buf.chars().count();
@@ -734,14 +639,7 @@ pub fn read_prompt_tty(
                             let b1 = char_to_byte_idx(&buf, cursor + 1);
                             buf.replace_range(b0..b1, "");
                             suggest_idx = 0;
-                            redraw_prompt_with_suggestions(
-                                p,
-                                prompt_prefix,
-                                &buf,
-                                cursor,
-                                suggest_idx,
-                                history,
-                            );
+                            redraw!(&buf, cursor, suggest_idx);
                         }
                     }
                     _ => {}
@@ -775,18 +673,12 @@ pub fn read_prompt_tty(
                     buf.insert(byte_idx, ch);
                     cursor += 1;
                     scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                    render_state = PromptRenderState::default();
                 } else {
                     let byte_idx = char_to_byte_idx(&buf, cursor);
                     buf.insert(byte_idx, ch);
                     cursor += 1;
-                    redraw_prompt_with_suggestions(
-                        p,
-                        prompt_prefix,
-                        &buf,
-                        cursor,
-                        suggest_idx,
-                        history,
-                    );
+                    redraw!(&buf, cursor, suggest_idx);
                 }
             }
             _ => {}
@@ -813,12 +705,215 @@ fn char_to_byte_idx(s: &str, char_idx: usize) -> usize {
         .unwrap_or(s.len())
 }
 
-fn clear_suggestions_and_draw_plain(prompt_prefix: &str, input: &str, cursor_chars: usize) {
-    let prefix_len = visible_char_len(prompt_prefix) + 1;
-    let col = prefix_len + cursor_chars + 1;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PromptRenderState {
+    pub cursor_row: usize,
+    pub total_rows: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PromptWrappedLayout {
+    pub lines: Vec<String>,
+    pub cursor_row: usize,
+    pub cursor_col: usize,
+}
+
+pub fn compute_prompt_layout(
+    prompt_prefix: &str,
+    input: &str,
+    cursor_chars: usize,
+    terminal_cols: usize,
+) -> PromptWrappedLayout {
+    let prefix_w = visible_char_len(prompt_prefix) + 1;
+    let cols = terminal_cols.max(20);
+    let max_w_0 = cols.saturating_sub(prefix_w).max(10);
+    let max_w_cont = cols.saturating_sub(2).max(10);
+
+    if input.is_empty() {
+        return PromptWrappedLayout {
+            lines: vec![String::new()],
+            cursor_row: 0,
+            cursor_col: prefix_w + 1,
+        };
+    }
+
+    struct Token<'a> {
+        text: &'a str,
+        start: usize,
+        len: usize,
+        is_whitespace: bool,
+    }
+
+    let mut tokens: Vec<Token> = Vec::new();
+    let mut cur_start = 0usize;
+    let mut cur_is_ws = false;
+    let mut cur_byte_start = 0usize;
+
+    for (char_idx, (byte_idx, ch)) in input.char_indices().enumerate() {
+        let is_ws = ch.is_whitespace();
+        if char_idx == 0 {
+            cur_start = 0;
+            cur_is_ws = is_ws;
+            cur_byte_start = byte_idx;
+        } else if is_ws != cur_is_ws {
+            tokens.push(Token {
+                text: &input[cur_byte_start..byte_idx],
+                start: cur_start,
+                len: char_idx - cur_start,
+                is_whitespace: cur_is_ws,
+            });
+            cur_start = char_idx;
+            cur_is_ws = is_ws;
+            cur_byte_start = byte_idx;
+        }
+    }
+    let total_chars = input.chars().count();
+    if total_chars > cur_start {
+        tokens.push(Token {
+            text: &input[cur_byte_start..],
+            start: cur_start,
+            len: total_chars - cur_start,
+            is_whitespace: cur_is_ws,
+        });
+    }
+
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur_line = String::new();
+    let mut cur_line_w = 0usize;
+    let mut cur_row = 0usize;
+    let mut cursor_pos: Option<(usize, usize)> = None;
+
+    let get_pref_w = |row: usize| if row == 0 { prefix_w } else { 2 };
+    let get_max_w = |row: usize| if row == 0 { max_w_0 } else { max_w_cont };
+
+    for tok in tokens {
+        let mut max_w = get_max_w(cur_row);
+        let pref_w = get_pref_w(cur_row);
+
+        if !tok.is_whitespace {
+            if cur_line_w + tok.len <= max_w {
+                if cursor_pos.is_none()
+                    && cursor_chars >= tok.start
+                    && cursor_chars <= tok.start + tok.len
+                {
+                    cursor_pos = Some((
+                        cur_row,
+                        pref_w + cur_line_w + (cursor_chars - tok.start) + 1,
+                    ));
+                }
+                cur_line.push_str(tok.text);
+                cur_line_w += tok.len;
+            } else {
+                if cur_line_w > 0 {
+                    lines.push(cur_line.trim_end().to_string());
+                    cur_line.clear();
+                    cur_row += 1;
+                    max_w = get_max_w(cur_row);
+                }
+                let cur_pref = get_pref_w(cur_row);
+
+                let mut rem_text = tok.text;
+                let mut rem_start = tok.start;
+                let mut rem_len = tok.len;
+
+                while rem_len > max_w {
+                    let split_byte = rem_text
+                        .char_indices()
+                        .nth(max_w)
+                        .map(|(i, _)| i)
+                        .unwrap_or(rem_text.len());
+                    let chunk = &rem_text[..split_byte];
+                    if cursor_pos.is_none()
+                        && cursor_chars >= rem_start
+                        && cursor_chars <= rem_start + max_w
+                    {
+                        cursor_pos = Some((cur_row, cur_pref + (cursor_chars - rem_start) + 1));
+                    }
+                    lines.push(chunk.to_string());
+                    cur_row += 1;
+                    rem_start += max_w;
+                    rem_len -= max_w;
+                    rem_text = &rem_text[split_byte..];
+                    max_w = get_max_w(cur_row);
+                }
+
+                let cur_pref = get_pref_w(cur_row);
+                if cursor_pos.is_none()
+                    && cursor_chars >= rem_start
+                    && cursor_chars <= rem_start + rem_len
+                {
+                    cursor_pos = Some((cur_row, cur_pref + (cursor_chars - rem_start) + 1));
+                }
+                cur_line.push_str(rem_text);
+                cur_line_w = rem_len;
+            }
+        } else {
+            if cur_line_w + tok.len <= max_w {
+                if cursor_pos.is_none()
+                    && cursor_chars >= tok.start
+                    && cursor_chars <= tok.start + tok.len
+                {
+                    cursor_pos = Some((
+                        cur_row,
+                        pref_w + cur_line_w + (cursor_chars - tok.start) + 1,
+                    ));
+                }
+                cur_line.push_str(tok.text);
+                cur_line_w += tok.len;
+            } else {
+                if cursor_pos.is_none()
+                    && cursor_chars >= tok.start
+                    && cursor_chars <= tok.start + tok.len
+                {
+                    let capped = (cursor_chars - tok.start).min(max_w.saturating_sub(cur_line_w));
+                    cursor_pos = Some((cur_row, pref_w + cur_line_w + capped + 1));
+                }
+                lines.push(cur_line.trim_end().to_string());
+                cur_line.clear();
+                cur_row += 1;
+                cur_line_w = 0;
+            }
+        }
+    }
+
+    lines.push(cur_line);
+
+    let (cursor_row, cursor_col) = cursor_pos.unwrap_or_else(|| {
+        let last_row = lines.len().saturating_sub(1);
+        let pref = get_pref_w(last_row);
+        let last_chars = lines.last().map(|l| l.chars().count()).unwrap_or(0);
+        (last_row, pref + last_chars + 1)
+    });
+
+    PromptWrappedLayout {
+        lines,
+        cursor_row,
+        cursor_col,
+    }
+}
+
+fn clear_suggestions_and_draw_plain(
+    prompt_prefix: &str,
+    input: &str,
+    cursor_chars: usize,
+    render_state: &mut PromptRenderState,
+) {
+    let (_, cols) = terminal_size();
+    let layout = compute_prompt_layout(prompt_prefix, input, cursor_chars, cols);
     let mut out = io::stdout().lock();
-    let _ = write!(out, "\r\x1b[J{prompt_prefix} {input}\x1b[{col}G");
+    if render_state.cursor_row > 0 {
+        let _ = write!(out, "\x1b[{}A", render_state.cursor_row);
+    }
+    let _ = write!(out, "\r\x1b[J");
+    for (i, line) in layout.lines.iter().enumerate() {
+        if i == 0 {
+            let _ = write!(out, "{prompt_prefix} {line}");
+        } else {
+            let _ = write!(out, "\r\n  {line}");
+        }
+    }
     let _ = out.flush();
+    *render_state = PromptRenderState::default();
 }
 
 fn redraw_prompt_with_suggestions(
@@ -828,13 +923,33 @@ fn redraw_prompt_with_suggestions(
     cursor_chars: usize,
     suggest_idx: usize,
     history: &[String],
+    render_state: &mut PromptRenderState,
 ) {
-    let matches = matching_slash_commands(input);
-    let prefix_len = visible_char_len(prompt_prefix) + 1;
-    let col = prefix_len + cursor_chars + 1;
     let (_, cols) = terminal_size();
+    let layout = compute_prompt_layout(prompt_prefix, input, cursor_chars, cols);
 
-    let mut out_str = format!("\r\x1b[J{prompt_prefix} {input}");
+    let mut out_str = String::with_capacity(4096);
+
+    // 1. Move cursor UP to row 0 of previous render if it was on a wrapped row
+    if render_state.cursor_row > 0 {
+        out_str.push_str(&format!("\x1b[{}A", render_state.cursor_row));
+    }
+    // 2. Move to column 1 and clear to bottom of screen
+    out_str.push_str("\r\x1b[J");
+
+    // 3. Print the wrapped prompt lines
+    let last_idx = layout.lines.len().saturating_sub(1);
+    for (i, line) in layout.lines.iter().enumerate() {
+        if i == 0 {
+            out_str.push_str(&format!("{prompt_prefix} {line}"));
+        } else {
+            out_str.push_str(&format!("\r\n  {line}"));
+        }
+    }
+
+    // 4. Ghost text or slash command suggestions
+    let matches = matching_slash_commands(input);
+    let mut extra_rows = 0usize;
 
     if !matches.is_empty() {
         let sel = suggest_idx % matches.len();
@@ -864,18 +979,45 @@ fn redraw_prompt_with_suggestions(
                 out_str.push_str(&p.slate(&clipped));
             }
         }
-        out_str.push_str(&format!("\x1b[{shown}A"));
+        extra_rows = shown;
     } else if cursor_chars == input.chars().count() {
         if let Some(full) = matching_history_suggestion(input, history) {
             let suffix = &full[input.len()..];
-            out_str.push_str(&p.slate(&format!("{suffix}  [Tab]")));
+            let max_avail = if layout.lines.len() == 1 {
+                cols.saturating_sub(visible_char_len(prompt_prefix) + 1)
+            } else {
+                cols.saturating_sub(2)
+            };
+            let last_len = layout.lines.last().map(|l| l.chars().count()).unwrap_or(0);
+            let rem_w = max_avail.saturating_sub(last_len);
+            if rem_w >= 8 {
+                let label = format!("{suffix}  [Tab]");
+                let disp = if label.chars().count() > rem_w {
+                    let mut s: String = suffix.chars().take(rem_w.saturating_sub(8)).collect();
+                    s.push_str("... [Tab]");
+                    s
+                } else {
+                    label
+                };
+                out_str.push_str(&p.slate(&disp));
+            }
         }
     }
 
-    out_str.push_str(&format!("\x1b[{col}G"));
+    // 5. Position cursor exactly at (layout.cursor_row, layout.cursor_col)
+    let current_row = last_idx + extra_rows;
+    let up_moves = current_row.saturating_sub(layout.cursor_row);
+    if up_moves > 0 {
+        out_str.push_str(&format!("\x1b[{}A", up_moves));
+    }
+    out_str.push_str(&format!("\x1b[{}G", layout.cursor_col));
+
     let mut out = io::stdout().lock();
     let _ = out.write_all(out_str.as_bytes());
     let _ = out.flush();
+
+    render_state.cursor_row = layout.cursor_row;
+    render_state.total_rows = layout.lines.len() + extra_rows;
 }
 
 pub fn visible_char_len(s: &str) -> usize {
@@ -1040,5 +1182,40 @@ mod tests {
         assert_eq!(matching_history_suggestion("ls", &hist), Some("ls -la"));
         assert_eq!(matching_history_suggestion("ls -la", &hist), None);
         assert_eq!(matching_history_suggestion("/m", &hist), None);
+    }
+
+    #[test]
+    fn prompt_layout_wraps_long_input_cleanly_on_word_boundaries() {
+        let prefix = "terminos❯"; // visible len 9 + 1 = 10
+        let input = "ok so I am using omarchy over here in the VMWare and in the bar of the";
+        // Terminal width 40 cols:
+        // Line 0 avail: 40 - 10 = 30 chars
+        // Line 1+ avail: 40 - 2 = 38 chars
+        let layout = compute_prompt_layout(prefix, input, input.chars().count(), 40);
+        assert!(layout.lines.len() >= 2);
+        // Ensure no line exceeds available width
+        assert!(layout.lines[0].chars().count() <= 30);
+        for line in &layout.lines[1..] {
+            assert!(line.chars().count() <= 38);
+        }
+        // Words should not be split in half if they can fit on the next line
+        assert_eq!(layout.cursor_row, layout.lines.len() - 1);
+    }
+
+    #[test]
+    fn prompt_layout_positions_cursor_across_wrapped_lines() {
+        let prefix = "terminos❯";
+        let input = "first line text that will trigger wrapping to second line";
+        // cursor at 0 -> line 0, column 11
+        let l0 = compute_prompt_layout(prefix, input, 0, 35);
+        assert_eq!(l0.cursor_row, 0);
+        assert_eq!(l0.cursor_col, 11);
+
+        // cursor at end -> last line, appropriate column
+        let end_idx = input.chars().count();
+        let lend = compute_prompt_layout(prefix, input, end_idx, 35);
+        assert_eq!(lend.cursor_row, lend.lines.len() - 1);
+        let expected_col = 2 + lend.lines.last().unwrap().chars().count() + 1;
+        assert_eq!(lend.cursor_col, expected_col);
     }
 }

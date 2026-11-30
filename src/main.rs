@@ -864,7 +864,7 @@ fn handle_model_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: bool
         return apply_model_selection(p, cfg, arg);
     }
 
-    println!("{}", p.steel_bold("Available Terminos Models:"));
+    println!("{}", p.steel_bold("Available terminOS Models:"));
     for (i, m) in ALLOWED_MODELS.iter().enumerate() {
         let lim = cfg.limits_for(m.id);
         let is_active = cfg.active_model.eq_ignore_ascii_case(m.id);
@@ -958,7 +958,7 @@ fn handle_access_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: boo
         return apply_access_selection(p, cfg, arg);
     }
 
-    println!("{}", p.steel_bold("Terminos Execution Access Mode:"));
+    println!("{}", p.steel_bold("terminOS Execution Access Mode:"));
     let ask_active = cfg.access_mode == AccessMode::Ask;
     let auto_active = cfg.access_mode == AccessMode::AutoPilot;
     println!(
@@ -1046,7 +1046,7 @@ fn handle_status_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &P
         .unwrap_or_else(|| "(not set)".to_string());
     let stats = store.stats(Some(db_path)).ok();
 
-    println!("{}", p.steel_bold("Terminos Status"));
+    println!("{}", p.steel_bold("terminOS Status"));
     println!(
         "  model      : {} ({})",
         p.cyan_cmd(active.display_name),
@@ -1089,7 +1089,7 @@ fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
         return;
     }
 
-    println!("{}", p.steel_bold("Terminos Chunked Memory:"));
+    println!("{}", p.steel_bold("terminOS Chunked Memory:"));
     for c in chunks {
         let age = format_relative_age(now - c.created_at);
         println!(
@@ -1120,10 +1120,12 @@ fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) {
 }
 
 fn print_help(p: &Palette) {
-    println!(
-        "{}",
-        p.steel_bold("Terminos — Secure Low-RAM Linux Terminal Agent")
-    );
+    let title = if cfg!(windows) {
+        "terminOS — Secure Low-RAM Windows Terminal Agent"
+    } else {
+        "terminOS — Secure Low-RAM Linux Terminal Agent"
+    };
+    println!("{}", p.steel_bold(title));
     println!("Usage:");
     println!("  terminos                    Launch interactive mode with logo");
     println!("  terminos <task>             Generate & run shell command(s) directly");

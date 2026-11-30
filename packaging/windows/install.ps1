@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs Terminos natively on Windows and optionally opens the GUI installer dialog.
+    Installs terminOS natively on Windows and optionally opens the GUI installer dialog.
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +24,7 @@ if (-not (Test-Path $setupExe)) {
     if (-not (Test-Path $csc)) {
         throw "Could not find .NET C# compiler (csc.exe) to build terminos-setup.exe."
     }
-    Write-Host "Building Terminos GUI setup (terminos-setup.exe)..." -ForegroundColor Cyan
+    Write-Host "Building terminOS GUI setup (terminos-setup.exe)..." -ForegroundColor Cyan
     & $csc /nologo /target:winexe /optimize+ /out:$setupExe `
         /r:System.Windows.Forms.dll /r:System.Drawing.dll $csPath
     if ($LASTEXITCODE -ne 0) {
