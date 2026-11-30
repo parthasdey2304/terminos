@@ -5,6 +5,7 @@ mod gemini;
 mod hover_docs;
 mod memory;
 mod models;
+mod path_complete;
 mod rate_limit;
 mod safety;
 mod shell_detect;
