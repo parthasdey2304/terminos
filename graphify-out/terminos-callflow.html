@@ -60,7 +60,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
 <div class="container">
 
 <h1>terminos — Complete Call Flow &amp; Architecture Documentation</h1>
-<p class="subtitle">Generated from graphify knowledge graph: 492 nodes, 1050 edges, 22 communities. Commit: 12da62b</p>
+<p class="subtitle">Generated from graphify knowledge graph: 526 nodes, 1158 edges, 22 communities. Commit: 6dd468f</p>
 
 <div class="nav">
     <a href="#overview">Architecture Overview</a>
@@ -68,7 +68,6 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
     <a href="#build-graph">Graph Build</a>
     <a href="#analysis-clustering">Analysis &amp; Clustering</a>
     <a href="#cli-skills">CLI &amp; Skill Installers</a>
-    <a href="#serve-api">Serving API</a>
     <a href="#security-global">Security &amp; Global Graph</a>
     <a href="#tests-fixtures">Tests &amp; Fixtures</a>
     <a href="#tui-rs">tui.rs</a>
@@ -86,44 +85,42 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
 
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    EXTRACT_PIPELINE_5F350230("Extraction Pipeline<br/><small>37 nodes</small>")
+    EXTRACT_PIPELINE_5F350230("Extraction Pipeline<br/><small>36 nodes</small>")
     class EXTRACT_PIPELINE_5F350230 module;
-    BUILD_GRAPH_321CBB04("Graph Build<br/><small>38 nodes</small>")
+    BUILD_GRAPH_321CBB04("Graph Build<br/><small>88 nodes</small>")
     class BUILD_GRAPH_321CBB04 module;
-    ANALYSIS_CLUSTERING_C79796DA("Analysis &amp; Clustering<br/><small>33 nodes</small>")
+    ANALYSIS_CLUSTERING_C79796DA("Analysis &amp; Clustering<br/><small>41 nodes</small>")
     class ANALYSIS_CLUSTERING_C79796DA module;
-    CLI_SKILLS_9964CBB8("CLI &amp; Skill Installers<br/><small>166 nodes</small>")
+    CLI_SKILLS_9964CBB8("CLI &amp; Skill Installers<br/><small>181 nodes</small>")
     class CLI_SKILLS_9964CBB8 module;
-    SERVE_API_35EC8E86("Serving API<br/><small>43 nodes</small>")
-    class SERVE_API_35EC8E86 module;
     SECURITY_GLOBAL_5B9C6A04("Security &amp; Global Graph<br/><small>29 nodes</small>")
     class SECURITY_GLOBAL_5B9C6A04 module;
-    TESTS_FIXTURES_B84B1DCC("Tests &amp; Fixtures<br/><small>28 nodes</small>")
+    TESTS_FIXTURES_B84B1DCC("Tests &amp; Fixtures<br/><small>27 nodes</small>")
     class TESTS_FIXTURES_B84B1DCC module;
-    TUI_RS_A88B2AC3("tui.rs<br/><small>61 nodes</small>")
+    TUI_RS_A88B2AC3("tui.rs<br/><small>69 nodes</small>")
     class TUI_RS_A88B2AC3 module;
     PARTHASDEY_TERMINOS_INSTALLER_YAML_3CE3CF55("Parthasdey.Terminos.installer.yaml<br/><small>18 nodes</small>")
     class PARTHASDEY_TERMINOS_INSTALLER_YAML_3CE3CF55 module;
     PARTHASDEY_TERMINOS_LOCALE_EN_US_YAML_6AF9151B("Parthasdey.Terminos.locale.en-US.yaml<br/><small>17 nodes</small>")
     class PARTHASDEY_TERMINOS_LOCALE_EN_US_YAML_6AF9151B module;
-    RATE_LIMIT_RS_75C6BA03("rate_limit.rs<br/><small>17 nodes</small>")
+    RATE_LIMIT_RS_75C6BA03("rate_limit.rs<br/><small>15 nodes</small>")
     class RATE_LIMIT_RS_75C6BA03 module;
     TERMINOS_7D23F9E2("terminos<br/><small>4 nodes</small>")
     class TERMINOS_7D23F9E2 module;
     TERMINOS_7D23F9_9A517CE2("terminos<br/><small>1 nodes</small>")
     class TERMINOS_7D23F9_9A517CE2 module;
-    CLI_SKILLS_9964CBB8 -->|calls x16| SERVE_API_35EC8E86
-    CLI_SKILLS_9964CBB8 -->|method x14| ANALYSIS_CLUSTERING_C79796DA
-    SERVE_API_35EC8E86 -->|contains x14| CLI_SKILLS_9964CBB8
-    CLI_SKILLS_9964CBB8 -->|imports x10| EXTRACT_PIPELINE_5F350230
-    TUI_RS_A88B2AC3 -->|imports x7| CLI_SKILLS_9964CBB8
-    PARTHASDEY_TERMINOS_LOCALE_EN_US_YAML_6AF9151B -->|contains x7| CLI_SKILLS_9964CBB8
-    CLI_SKILLS_9964CBB8 -->|references x6| PARTHASDEY_TERMINOS_LOCALE_EN_US_YAML_6AF9151B
-    CLI_SKILLS_9964CBB8 -->|calls x6| TUI_RS_A88B2AC3
-    ANALYSIS_CLUSTERING_C79796DA -->|contains x5| CLI_SKILLS_9964CBB8
-    EXTRACT_PIPELINE_5F350230 -->|imports x4| SERVE_API_35EC8E86
-    CLI_SKILLS_9964CBB8 -->|imports x3| SECURITY_GLOBAL_5B9C6A04
-    ANALYSIS_CLUSTERING_C79796DA -->|imports x3| PARTHASDEY_TERMINOS_LOCALE_EN_US_YAML_6AF9151B
+    CLI_SKILLS_9964CBB8 -->|references x15| ANALYSIS_CLUSTERING_C79796DA
+    CLI_SKILLS_9964CBB8 -->|imports x12| BUILD_GRAPH_321CBB04
+    BUILD_GRAPH_321CBB04 -->|imports x10| CLI_SKILLS_9964CBB8
+    TUI_RS_A88B2AC3 -->|imports x9| CLI_SKILLS_9964CBB8
+    CLI_SKILLS_9964CBB8 -->|imports x8| RATE_LIMIT_RS_75C6BA03
+    CLI_SKILLS_9964CBB8 -->|imports x8| EXTRACT_PIPELINE_5F350230
+    RATE_LIMIT_RS_75C6BA03 -->|contains x8| CLI_SKILLS_9964CBB8
+    CLI_SKILLS_9964CBB8 -->|calls x7| TUI_RS_A88B2AC3
+    TUI_RS_A88B2AC3 -->|imports x7| BUILD_GRAPH_321CBB04
+    TESTS_FIXTURES_B84B1DCC -->|imports x5| CLI_SKILLS_9964CBB8
+    ANALYSIS_CLUSTERING_C79796DA -->|contains x4| CLI_SKILLS_9964CBB8
+    EXTRACT_PIPELINE_5F350230 -->|imports x4| RATE_LIMIT_RS_75C6BA03
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -140,39 +137,39 @@ flowchart LR
     <h4>Architecture Layers</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>Layer</th><th>Nodes</th><th>Communities</th></tr>
-      <tr><td>Extraction Pipeline</td><td>37</td><td><code>4</code></td></tr><tr><td>Graph Build</td><td>38</td><td><code>5, 17</code></td></tr><tr><td>Analysis &amp; Clustering</td><td>33</td><td><code>6</code></td></tr><tr><td>CLI &amp; Skill Installers</td><td>166</td><td><code>0, 2, 9, 10, 14, 19, 20</code></td></tr><tr><td>Serving API</td><td>43</td><td><code>3</code></td></tr><tr><td>Security &amp; Global Graph</td><td>29</td><td><code>8, 16, 18</code></td></tr><tr><td>Tests &amp; Fixtures</td><td>28</td><td><code>7</code></td></tr><tr><td>tui.rs</td><td>61</td><td><code>1</code></td></tr><tr><td>Parthasdey.Terminos.installer.yaml</td><td>18</td><td><code>11</code></td></tr><tr><td>Parthasdey.Terminos.locale.en-US.yaml</td><td>17</td><td><code>12</code></td></tr><tr><td>rate_limit.rs</td><td>17</td><td><code>13</code></td></tr><tr><td>terminos</td><td>4</td><td><code>15</code></td></tr><tr><td>terminos</td><td>1</td><td><code>21</code></td></tr>
+      <tr><td>Extraction Pipeline</td><td>36</td><td><code>6</code></td></tr><tr><td>Graph Build</td><td>88</td><td><code>2, 5, 17</code></td></tr><tr><td>Analysis &amp; Clustering</td><td>41</td><td><code>4</code></td></tr><tr><td>CLI &amp; Skill Installers</td><td>181</td><td><code>0, 3, 10, 9, 14, 19, 20</code></td></tr><tr><td>Security &amp; Global Graph</td><td>29</td><td><code>8, 16, 18</code></td></tr><tr><td>Tests &amp; Fixtures</td><td>27</td><td><code>7</code></td></tr><tr><td>tui.rs</td><td>69</td><td><code>1</code></td></tr><tr><td>Parthasdey.Terminos.installer.yaml</td><td>18</td><td><code>11</code></td></tr><tr><td>Parthasdey.Terminos.locale.en-US.yaml</td><td>17</td><td><code>12</code></td></tr><tr><td>rate_limit.rs</td><td>15</td><td><code>13</code></td></tr><tr><td>terminos</td><td>4</td><td><code>15</code></td></tr><tr><td>terminos</td><td>1</td><td><code>21</code></td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Core Flow</h4>
-    <div class="arrow-chain">Graph Build -&gt; Extraction Pipeline -&gt; Serving API -&gt; CLI &amp; Skill Installers -&gt; Analysis &amp; Clustering -&gt; Parthasdey.Terminos.locale.en-US.yaml -&gt; Security &amp; Global Graph</div>
+    <div class="arrow-chain">Tests &amp; Fixtures -&gt; CLI &amp; Skill Installers -&gt; Analysis &amp; Clustering -&gt; tui.rs -&gt; Graph Build -&gt; Extraction Pipeline -&gt; rate_limit.rs</div>
   </div>
 </div>
 <div class="grid">
   <div class="card">
     <h4>Graph Report Highlights</h4>
     <ul>
-      <li>492 nodes · 1050 edges · 22 communities (15 shown, 7 thin omitted)</li>
-      <li>Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 62 edges (avg confidence: 0.85)</li>
+      <li>526 nodes · 1158 edges · 22 communities (15 shown, 7 thin omitted)</li>
+      <li>Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 69 edges (avg confidence: 0.85)</li>
       <li>Token cost: 0 input · 0 output</li>
-      <li>1. `Palette` - 35 edges</li>
-      <li>2. `MemoryStore` - 27 edges</li>
-      <li>3. `Config` - 23 edges</li>
+      <li>1. `Palette` - 39 edges</li>
+      <li>2. `MemoryStore` - 31 edges</li>
+      <li>3. `Config` - 27 edges</li>
     </ul>
   </div>
 </div>
 <hr>
 <!-- ====== 2. Extraction Pipeline ====== -->
 <h2 id="extract-pipeline">2. Extraction Pipeline</h2>
-<p>Extraction Pipeline groups implementation around shell, contextrs, detectrs, win, mostly in src/context.rs, src/shell_detect.rs, src/win_translate.rs. This section covers 37 nodes and 65 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>Extraction Pipeline groups implementation around shell, contextrs, detectrs, win, mostly in src/context.rs, src/shell_detect.rs, src/win_translate.rs. This section covers 36 nodes and 62 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Extraction Pipeline (37 nodes, 65 edges)
+    %% Section: Extraction Pipeline (36 nodes, 62 edges)
     subgraph extract_pipeline_src_context_rs_6044d395["src/context.rs"]
-        src_context_0a6dab24("context.rs")
         src_context_build_system_snapshot_4622807f("build_system_snapshot()<br/><small>src/context.rs</small>")
+        src_context_0a6dab24("context.rs")
         src_context_read_distro_pretty_name_35864291("read_distro_pretty_name()<br/><small>src/context.rs</small>")
         src_context_find_git_info_af522b06("find_git_info()<br/><small>src/context.rs</small>")
         src_context_detect_available_tools_94098d51("detect_available_tools()<br/><small>src/context.rs</small>")
@@ -189,8 +186,8 @@ flowchart LR
         src_shell_detect_is_executable_file_20d03add("is_executable_file()<br/><small>src/shell_detect.rs</small>")
     end
     subgraph extract_pipeline_src_win_translate_rs_5a55aad7["src/win_translate.rs"]
-        src_win_translate_d6b967e5("win_translate.rs")
         src_win_translate_translate_single_segment_e808600e("translate_single_segment()<br/><small>src/win_translate.rs</small>")
+        src_win_translate_d6b967e5("win_translate.rs")
         src_win_translate_is_windows_native_command_71fefbee("is_windows_native_command()<br/><small>src/win_translate.rs</small>")
         src_win_translate_translate_linux_to_windows_e43371f8("translate_linux_to_windows()<br/><small>src/win_translate.rs</small>")
     end
@@ -209,9 +206,9 @@ flowchart LR
     src_win_translate_translate_linux_to_windows_e43371f8 -->|calls| src_win_translate_translate_single_segment_e808600e
     src_shell_detect_ec0b00d7 -->|imports| src_context_extra_user_bin_dirs_316d823a
     src_shell_detect_binary_exists_in_system_1b9f14b2 -->|calls| src_context_extra_user_bin_dirs_316d823a
-    %% Omitted for readability: 19 nodes, 0 edges
-    class src_context_0a6dab24 module;
+    %% Omitted for readability: 18 nodes, 0 edges
     class src_context_build_system_snapshot_4622807f function;
+    class src_context_0a6dab24 module;
     class src_context_read_distro_pretty_name_35864291 function;
     class src_context_find_git_info_af522b06 function;
     class src_context_detect_available_tools_94098d51 function;
@@ -224,8 +221,8 @@ flowchart LR
     class src_shell_detect_ec0b00d7 module;
     class src_shell_detect_binary_exists_in_system_1b9f14b2 function;
     class src_shell_detect_is_executable_file_20d03add function;
-    class src_win_translate_d6b967e5 module;
     class src_win_translate_translate_single_segment_e808600e function;
+    class src_win_translate_d6b967e5 module;
     class src_win_translate_is_windows_native_command_71fefbee entry;
     class src_win_translate_translate_linux_to_windows_e43371f8 function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
@@ -357,7 +354,7 @@ flowchart LR
   <td>14</td>
   <td><code>shell_detect.rs</code><br><small style="color:var(--muted)">src/shell_detect.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td><code>env</code><br><code>extra_user_bin_dirs()</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>fs</code><br>+5 more</td>
   <td>shell_detect.rs node in src/shell_detect.rs.</td>
 </tr>
@@ -503,83 +500,75 @@ flowchart LR
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x31, calls x24, imports x10. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x31, calls x24, imports x7. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
 <!-- ====== 3. Graph Build ====== -->
 <h2 id="build-graph">3. Graph Build</h2>
-<p>Graph Build groups implementation around releaseyml, github, workflows, build, mostly in .github/workflows/release.yml, packaging/apt/build-deb.sh. This section covers 38 nodes and 48 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>Graph Build groups implementation around releaseyml, github, workflows, hover, mostly in .github/workflows/release.yml, src/gemini.rs, src/hover_docs.rs. This section covers 88 nodes and 146 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Graph Build (38 nodes, 48 edges)
-    subgraph build_graph_github_workflows_release_yml_e1d0436e[".github/workflows/release.yml"]
-        github_workflows_release_build_windows_steps_3166ad8f("steps<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_aca1fcb8("release.yml")
-        github_workflows_release_build_arch_steps_bc9a4d71("steps<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_build_linux_steps_e07efbaf("steps<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_jobs_b816336a("jobs<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_jobs_publish_592ecd36("publish<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_name_4a66d349("name<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_on_439971df("on<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_permissions_b44a6499("permissions<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_steps_uses_12c20d3a("uses<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_steps_name_41000a4c("name<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_steps_run_d234265d("run<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_steps_with_f3f96309("with<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_steps_shell_f3b9a814("shell<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_jobs_build_linux_91f40814("build-linux<br/><small>.github/workflows/release.yml</small>")
-        github_workflows_release_jobs_build_arch_9fb39c08("build-arch<br/><small>.github/workflows/release.yml</small>")
+    %% Section: Graph Build (88 nodes, 146 edges)
+    subgraph build_graph_src_gemini_rs_8de88b36["src/gemini.rs"]
+        src_gemini_267abb9d("gemini.rs")
+        src_gemini_request_commands_60bfab58("request_commands()<br/><small>src/gemini.rs</small>")
+        src_gemini_fetch_command_hover_doc_3a9492e6("fetch_command_hover_doc()<br/><small>src/gemini.rs</small>")
+        src_gemini_extract_model_text_81919ad1("extract_model_text()<br/><small>src/gemini.rs</small>")
+        src_gemini_strip_markdown_fences_4ed1ac05("strip_markdown_fences()<br/><small>src/gemini.rs</small>")
+        src_gemini_parse_interaction_response_f049f6a9("parse_interaction_response()<br/><small>src/gemini.rs</small>")
+        src_gemini_trim_for_prompt_e53a4dec("trim_for_prompt()<br/><small>src/gemini.rs</small>")
+        src_gemini_extract_total_tokens_69a1b49c("extract_total_tokens()<br/><small>src/gemini.rs</small>")
+        src_gemini_parses_conversational_reply_without_c_f3e4b1af("reply without commands()<br/><small>src/gemini.rs</small>")
+        src_gemini_parses_interactions_steps_and_usage_4dc847a2("steps and usage()<br/><small>src/gemini.rs</small>")
+        src_gemini_surfaces_interaction_api_error_object_0597cbe4("api error object()<br/><small>src/gemini.rs</small>")
     end
-    subgraph build_graph_packaging_apt_build_deb_sh_7654827f["packaging/apt/build-deb.sh"]
-        packaging_apt_build_deb_10a49f3b("build-deb.sh")
-        packaging_apt_build_deb_sh_entry_33ab7bc5("build-deb.sh script<br/><small>packaging/apt/build-deb.sh</small>")
+    subgraph build_graph_src_hover_docs_rs_043a5841["src/hover_docs.rs"]
+        src_hover_docs_06397e67("hover_docs.rs")
+        src_hover_docs_hoverdoccache_resolve_df820dfa("resolve()<br/><small>src/hover_docs.rs</small>")
+        src_hover_docs_render_tooltip_overlay_309df0ad("render_tooltip_overlay()<br/><small>src/hover_docs.rs</small>")
+        src_hover_docs_tooltip_compact_vs_expanded_dimen_d99e1716("dimensions stay bounded()<br/><small>src/hover_docs.rs</small>")
+        src_hover_docs_hoverdoccache_7f6e6a40("HoverDocCache<br/><small>src/hover_docs.rs</small>")
+        src_hover_docs_tooltiprect_0a0079b0("TooltipRect<br/><small>src/hover_docs.rs</small>")
+        src_hover_docs_tooltiprect_contains_eff92a8f("contains()<br/><small>src/hover_docs.rs</small>")
     end
-    packaging_apt_build_deb_10a49f3b -->|contains| packaging_apt_build_deb_sh_entry_33ab7bc5
-    github_workflows_release_aca1fcb8 -->|contains| github_workflows_release_name_4a66d349
-    github_workflows_release_aca1fcb8 -->|contains| github_workflows_release_jobs_b816336a
-    github_workflows_release_aca1fcb8 -->|contains| github_workflows_release_on_439971df
-    github_workflows_release_aca1fcb8 -->|contains| github_workflows_release_permissions_b44a6499
-    github_workflows_release_build_arch_steps_bc9a4d71 -->|contains| github_workflows_release_steps_uses_12c20d3a
-    github_workflows_release_build_arch_steps_bc9a4d71 -->|contains| github_workflows_release_steps_name_41000a4c
-    github_workflows_release_build_arch_steps_bc9a4d71 -->|contains| github_workflows_release_steps_run_d234265d
-    github_workflows_release_build_arch_steps_bc9a4d71 -->|contains| github_workflows_release_steps_with_f3f96309
-    github_workflows_release_build_linux_steps_e07efbaf -->|contains| github_workflows_release_steps_uses_12c20d3a
-    github_workflows_release_build_linux_steps_e07efbaf -->|contains| github_workflows_release_steps_run_d234265d
-    github_workflows_release_build_linux_steps_e07efbaf -->|contains| github_workflows_release_steps_name_41000a4c
-    github_workflows_release_build_linux_steps_e07efbaf -->|contains| github_workflows_release_steps_with_f3f96309
-    github_workflows_release_build_windows_steps_3166ad8f -->|contains| github_workflows_release_steps_uses_12c20d3a
-    github_workflows_release_build_windows_steps_3166ad8f -->|contains| github_workflows_release_steps_run_d234265d
-    github_workflows_release_build_windows_steps_3166ad8f -->|contains| github_workflows_release_steps_name_41000a4c
-    github_workflows_release_build_windows_steps_3166ad8f -->|contains| github_workflows_release_steps_shell_f3b9a814
-    github_workflows_release_build_windows_steps_3166ad8f -->|contains| github_workflows_release_steps_with_f3f96309
-    github_workflows_release_jobs_b816336a -->|contains| github_workflows_release_jobs_build_linux_91f40814
-    github_workflows_release_jobs_b816336a -->|contains| github_workflows_release_jobs_build_arch_9fb39c08
-    github_workflows_release_jobs_b816336a -->|contains| github_workflows_release_jobs_publish_592ecd36
-    github_workflows_release_jobs_build_arch_9fb39c08 -->|contains| github_workflows_release_build_arch_steps_bc9a4d71
-    github_workflows_release_jobs_build_linux_91f40814 -->|contains| github_workflows_release_build_linux_steps_e07efbaf
-    %% Omitted for readability: 20 nodes, 0 edges
-    class github_workflows_release_build_windows_steps_3166ad8f function;
-    class github_workflows_release_aca1fcb8 function;
-    class github_workflows_release_build_arch_steps_bc9a4d71 function;
-    class github_workflows_release_build_linux_steps_e07efbaf function;
-    class github_workflows_release_jobs_b816336a function;
-    class github_workflows_release_jobs_publish_592ecd36 function;
-    class github_workflows_release_name_4a66d349 function;
-    class github_workflows_release_on_439971df function;
-    class github_workflows_release_permissions_b44a6499 function;
-    class github_workflows_release_steps_uses_12c20d3a function;
-    class github_workflows_release_steps_name_41000a4c function;
-    class github_workflows_release_steps_run_d234265d function;
-    class github_workflows_release_steps_with_f3f96309 function;
-    class github_workflows_release_steps_shell_f3b9a814 function;
-    class github_workflows_release_jobs_build_linux_91f40814 function;
-    class github_workflows_release_jobs_build_arch_9fb39c08 function;
-    class packaging_apt_build_deb_10a49f3b function;
-    class packaging_apt_build_deb_sh_entry_33ab7bc5 function;
+    src_hover_docs_hoverdoccache_7f6e6a40 -->|method| src_hover_docs_hoverdoccache_resolve_df820dfa
+    src_hover_docs_tooltiprect_0a0079b0 -->|method| src_hover_docs_tooltiprect_contains_eff92a8f
+    src_gemini_fetch_command_hover_doc_3a9492e6 -->|calls| src_gemini_extract_model_text_81919ad1
+    src_gemini_fetch_command_hover_doc_3a9492e6 -->|calls| src_gemini_strip_markdown_fences_4ed1ac05
+    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_trim_for_prompt_e53a4dec
+    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_total_tokens_69a1b49c
+    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_model_text_81919ad1
+    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_strip_markdown_fences_4ed1ac05
+    src_gemini_parses_conversational_reply_without_c_f3e4b1af -->|calls| src_gemini_parse_interaction_response_f049f6a9
+    src_gemini_parses_interactions_steps_and_usage_4dc847a2 -->|calls| src_gemini_parse_interaction_response_f049f6a9
+    src_gemini_request_commands_60bfab58 -->|calls| src_gemini_trim_for_prompt_e53a4dec
+    src_gemini_request_commands_60bfab58 -->|calls| src_gemini_parse_interaction_response_f049f6a9
+    src_gemini_surfaces_interaction_api_error_object_0597cbe4 -->|calls| src_gemini_parse_interaction_response_f049f6a9
+    src_hover_docs_hoverdoccache_resolve_df820dfa -->|calls| src_gemini_fetch_command_hover_doc_3a9492e6
+    src_hover_docs_06397e67 -->|imports| src_gemini_267abb9d
+    %% Omitted for readability: 70 nodes, 0 edges
+    class src_gemini_267abb9d module;
+    class src_gemini_request_commands_60bfab58 entry;
+    class src_gemini_fetch_command_hover_doc_3a9492e6 entry;
+    class src_gemini_extract_model_text_81919ad1 function;
+    class src_gemini_strip_markdown_fences_4ed1ac05 function;
+    class src_gemini_parse_interaction_response_f049f6a9 function;
+    class src_gemini_trim_for_prompt_e53a4dec function;
+    class src_gemini_extract_total_tokens_69a1b49c function;
+    class src_gemini_parses_conversational_reply_without_c_f3e4b1af entry;
+    class src_gemini_parses_interactions_steps_and_usage_4dc847a2 function;
+    class src_gemini_surfaces_interaction_api_error_object_0597cbe4 api;
+    class src_hover_docs_06397e67 module;
+    class src_hover_docs_hoverdoccache_resolve_df820dfa function;
+    class src_hover_docs_render_tooltip_overlay_309df0ad function;
+    class src_hover_docs_tooltip_compact_vs_expanded_dimen_d99e1716 function;
+    class src_hover_docs_hoverdoccache_7f6e6a40 klass;
+    class src_hover_docs_tooltiprect_0a0079b0 klass;
+    class src_hover_docs_tooltiprect_contains_eff92a8f function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -603,243 +592,243 @@ flowchart LR
 </tr>
 <tr>
   <td>1</td>
-  <td><code>release.yml</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>CommandPlanPayload</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>release.yml node in .github/workflows/release.yml.</td>
+  <td>CommandPlanPayload node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>2</td>
-  <td><code>container</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>FixContext</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>container node in .github/workflows/release.yml.</td>
+  <td>FixContext node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>3</td>
-  <td><code>runs-on</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>GeminiPlan</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>runs-on node in .github/workflows/release.yml.</td>
+  <td>GeminiPlan node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>4</td>
-  <td><code>steps</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>HoverDocPayload</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>steps node in .github/workflows/release.yml.</td>
+  <td>HoverDocPayload node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>5</td>
-  <td><code>runs-on</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>ActiveTooltip</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>runs-on node in .github/workflows/release.yml.</td>
+  <td>ActiveTooltip node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>6</td>
-  <td><code>steps</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>CommandDoc</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>steps node in .github/workflows/release.yml.</td>
+  <td>CommandDoc node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>7</td>
-  <td><code>runs-on</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>runs-on node in .github/workflows/release.yml.</td>
+  <td><code>HoverDocCache</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>resolve()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td>Caches analysis results or computes cache keys.</td>
 </tr>
 <tr>
   <td>8</td>
-  <td><code>steps</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>TooltipRect</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>steps node in .github/workflows/release.yml.</td>
+  <td><code>contains()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td>TooltipRect node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>9</td>
-  <td><code>jobs</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>ModelSpec</code><br><small style="color:var(--muted)">src/models.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>jobs node in .github/workflows/release.yml.</td>
+  <td>ModelSpec node in src/models.rs.</td>
 </tr>
 <tr>
   <td>10</td>
-  <td><code>build-arch</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>build-arch node in .github/workflows/release.yml.</td>
+  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
+  <td><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><code>deserialize</code><br><code>duration</code><br><code>json</code><br>+3 more</td>
+  <td>gemini.rs node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>11</td>
-  <td><code>build-linux</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>build-linux node in .github/workflows/release.yml.</td>
+  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>build_fix_input() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>12</td>
-  <td><code>build-windows</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>build_plan_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>build-windows node in .github/workflows/release.yml.</td>
+  <td>build_plan_input() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>13</td>
-  <td><code>publish</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>fetch_command_hover_doc()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>publish node in .github/workflows/release.yml.</td>
+  <td>extract_model_text() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>14</td>
-  <td><code>name</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>name node in .github/workflows/release.yml.</td>
+  <td>extract_total_tokens() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>15</td>
-  <td><code>on</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>on node in .github/workflows/release.yml.</td>
+  <td><code>fetch_command_hover_doc()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
+  <td><code>resolve()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>fetch_command_hover_doc() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>16</td>
-  <td><code>push</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>FIX_SYSTEM_INSTRUCTION</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>push node in .github/workflows/release.yml.</td>
+  <td>FIX_SYSTEM_INSTRUCTION node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>17</td>
-  <td><code>workflow_dispatch</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>workflow_dispatch node in .github/workflows/release.yml.</td>
+  <td><code>api error object()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>reply without commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+1 more</td>
+  <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+1 more</td>
+  <td>parse_interaction_response() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>18</td>
-  <td><code>permissions</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>parses_conversational_reply_without_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>permissions node in .github/workflows/release.yml.</td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>parses_conversational_reply_without_commands() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>19</td>
-  <td><code>contents</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>parses_interactions_steps_and_usage()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>contents node in .github/workflows/release.yml.</td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>parses_interactions_steps_and_usage() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>20</td>
-  <td><code>id-token</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>id-token node in .github/workflows/release.yml.</td>
+  <td><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
+  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>request_commands() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>21</td>
-  <td><code>pages</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>fetch_command_hover_doc()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>Organizes documentation pages, navigation, or content lookup.</td>
+  <td>Exports documentation data to a target format.</td>
 </tr>
 <tr>
   <td>22</td>
-  <td><code>if</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>surfaces_interaction_api_error_object()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>if node in .github/workflows/release.yml.</td>
+  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td>surfaces_interaction_api_error_object() node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>23</td>
-  <td><code>needs</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>SYSTEM_INSTRUCTION</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>needs node in .github/workflows/release.yml.</td>
+  <td>SYSTEM_INSTRUCTION node in src/gemini.rs.</td>
 </tr>
 <tr>
   <td>24</td>
-  <td><code>runs-on</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>runs-on node in .github/workflows/release.yml.</td>
+  <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
   <td>25</td>
-  <td><code>steps</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>steps node in .github/workflows/release.yml.</td>
+  <td><code>ALLOWED_MODELS</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small><br>+7 more</td>
+  <td>hover_docs.rs node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>26</td>
-  <td><code>tags</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>compute_tooltip_rect()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>tags node in .github/workflows/release.yml.</td>
+  <td><code>dimensions stay bounded()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br><code>render_tooltip_overlay()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><code>wrap_text_width()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td>compute_tooltip_rect() node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>27</td>
-  <td><code>name</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>extract_token_at_col()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>name node in .github/workflows/release.yml.</td>
+  <td><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>token under cursor()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>normalize_hover_token()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td>extract_token_at_col() node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>28</td>
-  <td><code>run</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
+  <td><code>extracts_command_token_under_cursor()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>run node in .github/workflows/release.yml.</td>
+  <td><code>extract_token_at_col()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td>extracts_command_token_under_cursor() node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>29</td>
-  <td><code>shell</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
+  <td><code>fallback_system_doc()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>resolve()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>shell node in .github/workflows/release.yml.</td>
+  <td>fallback_system_doc() node in src/hover_docs.rs.</td>
 </tr>
 <tr>
   <td>30</td>
-  <td><code>uses</code><br><small style="color:var(--muted)">.github/workflows/release.yml</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>highlight_vscode_command()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
+  <td><span class="tag tag-cmd">Entry</span></td>
+  <td><code>render_tooltip_overlay()</code><br><small style="color:var(--muted)">src/hover_docs.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>uses node in .github/workflows/release.yml.</td>
+  <td>highlight_vscode_command() node in src/hover_docs.rs.</td>
 </tr>
 </table>
 
@@ -849,84 +838,87 @@ flowchart LR
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
       <tr><td><code>.github/workflows/release.yml</code></td><td>36 nodes</td></tr>
+<tr><td><code>src/gemini.rs</code></td><td>19 nodes</td></tr>
+<tr><td><code>src/hover_docs.rs</code></td><td>18 nodes</td></tr>
+<tr><td><code>src/models.rs</code></td><td>7 nodes</td></tr>
 <tr><td><code>packaging/apt/build-deb.sh</code></td><td>2 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x48. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x87, calls x25, references x20, imports x11. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
 <!-- ====== 4. Analysis & Clustering ====== -->
 <h2 id="analysis-clustering">4. Analysis &amp; Clustering</h2>
-<p>Analysis &amp; Clustering groups implementation around memoryrs, chunks, max, chars, mostly in src/memory.rs. This section covers 33 nodes and 48 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>Analysis &amp; Clustering groups implementation around memoryrs, chunks, prompt, max, mostly in src/memory.rs. This section covers 41 nodes and 73 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Analysis &amp; Clustering (33 nodes, 48 edges)
-    subgraph analysis_clustering_src_memory_rs_a72f4ac9["src/memory.rs"]
-        src_memory_recalls_week_old_episode_and_caps_tot_fff85037("caps total context()<br/><small>src/memory.rs</small>")
-        src_memory_44948e5e("memory.rs")
-        src_memory_fts_query_sanitizes_special_character_0d868cdd("sanitizes special characters()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_recall_for_prompt_85372e08("recall_for_prompt()<br/><small>src/memory.rs</small>")
-        src_memory_chunking_keeps_each_chunk_small_and_b_16312170("small and bounded()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_open_at_ee823537("open_at()<br/><small>src/memory.rs</small>")
-        src_memory_split_into_small_chunks_7a530adc("split_into_small_chunks()<br/><small>src/memory.rs</small>")
-        src_memory_compact_line_a04b04aa("compact_line()<br/><small>src/memory.rs</small>")
-        src_memory_truncate_chars_87ddf411("truncate_chars()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_open_in_memory_922838c5("open_in_memory()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_record_episode_ee239bef("record_episode()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_recall_chunks_fe60d301("recall_chunks()<br/><small>src/memory.rs</small>")
-        src_memory_insert_chunks_for_kind_3a1f10fe("insert_chunks_for_kind()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_init_conn_2304c23a("init_conn()<br/><small>src/memory.rs</small>")
-        src_memory_build_fts_query_84f8904a("build_fts_query()<br/><small>src/memory.rs</small>")
-        src_memory_now_unix_secs_4a3ee310("now_unix_secs()<br/><small>src/memory.rs</small>")
-        src_memory_memorystore_record_episode_at_48a8b11b("record_episode_at()<br/><small>src/memory.rs</small>")
-    end
-    connection_814605c6("Connection")
-    src_memory_chunking_keeps_each_chunk_small_and_b_16312170 -->|calls| src_memory_split_into_small_chunks_7a530adc
-    src_memory_compact_line_a04b04aa -->|calls| src_memory_truncate_chars_87ddf411
-    src_memory_fts_query_sanitizes_special_character_0d868cdd -->|calls| src_memory_memorystore_open_in_memory_922838c5
+    %% Section: Analysis &amp; Clustering (41 nodes, 73 edges)
+    src_memory_memorystore_373ff042("MemoryStore<br/><small>src/memory.rs</small>")
+    src_memory_44948e5e("memory.rs")
+    src_memory_recalls_week_old_episode_and_caps_tot_fff85037("caps total context()<br/><small>src/memory.rs</small>")
+    src_memory_numbered_prompt_history_tracks_code_v_f1156e7c("recalls by id()<br/><small>src/memory.rs</small>")
+    src_memory_fts_query_sanitizes_special_character_0d868cdd("sanitizes special characters()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_recall_for_prompt_85372e08("recall_for_prompt()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_conn_e56907c4("conn()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_conn_mut_13305b81("conn_mut()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_record_episode_ee239bef("record_episode()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_record_episode_at_48a8b11b("record_episode_at()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_recall_chunks_fe60d301("recall_chunks()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_list_recent_chunks_6ed2d335("list_recent_chunks()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_record_prompt_history_3d67e142("record_prompt_history()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_list_prompt_history_81ffe9a3("list_prompt_history()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_get_prompt_history_by_num_463a312a("get_prompt_history_by_num()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_open_at_ee823537("open_at()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_recent_prompts_d65abc7e("recent_prompts()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_clear_memories_d59c2c75("clear_memories()<br/><small>src/memory.rs</small>")
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_conn_e56907c4
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_conn_mut_13305b81
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_record_episode_ee239bef
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_record_episode_at_48a8b11b
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_recall_chunks_fe60d301
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_recall_for_prompt_85372e08
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_list_recent_chunks_6ed2d335
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_record_prompt_history_3d67e142
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_list_prompt_history_81ffe9a3
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_get_prompt_history_by_num_463a312a
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_open_at_ee823537
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_recent_prompts_d65abc7e
+    src_memory_memorystore_373ff042 -->|method| src_memory_memorystore_clear_memories_d59c2c75
     src_memory_fts_query_sanitizes_special_character_0d868cdd -->|calls| src_memory_memorystore_record_episode_ee239bef
     src_memory_fts_query_sanitizes_special_character_0d868cdd -->|calls| src_memory_memorystore_recall_chunks_fe60d301
-    src_memory_insert_chunks_for_kind_3a1f10fe -->|calls| src_memory_split_into_small_chunks_7a530adc
-    src_memory_memorystore_open_at_ee823537 -->|calls| src_memory_memorystore_init_conn_2304c23a
-    src_memory_memorystore_open_in_memory_922838c5 -->|calls| src_memory_memorystore_init_conn_2304c23a
-    src_memory_memorystore_recall_chunks_fe60d301 -->|calls| src_memory_build_fts_query_84f8904a
-    src_memory_memorystore_recall_for_prompt_85372e08 -->|calls| src_memory_now_unix_secs_4a3ee310
     src_memory_memorystore_recall_for_prompt_85372e08 -->|calls| src_memory_memorystore_recall_chunks_fe60d301
-    src_memory_memorystore_record_episode_ee239bef -->|calls| src_memory_now_unix_secs_4a3ee310
     src_memory_memorystore_record_episode_ee239bef -->|calls| src_memory_memorystore_record_episode_at_48a8b11b
-    src_memory_memorystore_record_episode_at_48a8b11b -->|calls| src_memory_insert_chunks_for_kind_3a1f10fe
-    src_memory_recalls_week_old_episode_and_caps_tot_fff85037 -->|calls| src_memory_memorystore_open_in_memory_922838c5
-    src_memory_recalls_week_old_episode_and_caps_tot_fff85037 -->|calls| src_memory_now_unix_secs_4a3ee310
+    src_memory_numbered_prompt_history_tracks_code_v_f1156e7c -->|calls| src_memory_memorystore_record_prompt_history_3d67e142
+    src_memory_numbered_prompt_history_tracks_code_v_f1156e7c -->|calls| src_memory_memorystore_list_prompt_history_81ffe9a3
+    src_memory_numbered_prompt_history_tracks_code_v_f1156e7c -->|calls| src_memory_memorystore_get_prompt_history_by_num_463a312a
     src_memory_recalls_week_old_episode_and_caps_tot_fff85037 -->|calls| src_memory_memorystore_record_episode_at_48a8b11b
     src_memory_recalls_week_old_episode_and_caps_tot_fff85037 -->|calls| src_memory_memorystore_record_episode_ee239bef
     src_memory_recalls_week_old_episode_and_caps_tot_fff85037 -->|calls| src_memory_memorystore_recall_for_prompt_85372e08
-    src_memory_44948e5e -->|imports| connection_814605c6
-    src_memory_memorystore_record_episode_at_48a8b11b -->|calls| src_memory_compact_line_a04b04aa
-    %% Omitted for readability: 15 nodes, 0 edges
-    class src_memory_recalls_week_old_episode_and_caps_tot_fff85037 function;
+    %% Omitted for readability: 23 nodes, 0 edges
+    class src_memory_memorystore_373ff042 ui;
     class src_memory_44948e5e module;
+    class src_memory_recalls_week_old_episode_and_caps_tot_fff85037 function;
+    class src_memory_numbered_prompt_history_tracks_code_v_f1156e7c function;
     class src_memory_fts_query_sanitizes_special_character_0d868cdd function;
     class src_memory_memorystore_recall_for_prompt_85372e08 function;
-    class src_memory_chunking_keeps_each_chunk_small_and_b_16312170 function;
-    class src_memory_memorystore_open_at_ee823537 function;
-    class src_memory_split_into_small_chunks_7a530adc function;
-    class src_memory_compact_line_a04b04aa function;
-    class src_memory_truncate_chars_87ddf411 function;
-    class src_memory_memorystore_open_in_memory_922838c5 function;
+    class src_memory_memorystore_conn_e56907c4 function;
+    class src_memory_memorystore_conn_mut_13305b81 function;
     class src_memory_memorystore_record_episode_ee239bef function;
-    class src_memory_memorystore_recall_chunks_fe60d301 function;
-    class src_memory_insert_chunks_for_kind_3a1f10fe function;
-    class src_memory_memorystore_init_conn_2304c23a function;
-    class src_memory_build_fts_query_84f8904a function;
-    class src_memory_now_unix_secs_4a3ee310 function;
     class src_memory_memorystore_record_episode_at_48a8b11b function;
-    class connection_814605c6 klass;
+    class src_memory_memorystore_recall_chunks_fe60d301 function;
+    class src_memory_memorystore_list_recent_chunks_6ed2d335 function;
+    class src_memory_memorystore_record_prompt_history_3d67e142 function;
+    class src_memory_memorystore_list_prompt_history_81ffe9a3 function;
+    class src_memory_memorystore_get_prompt_history_by_num_463a312a function;
+    class src_memory_memorystore_open_at_ee823537 function;
+    class src_memory_memorystore_recent_prompts_d65abc7e function;
+    class src_memory_memorystore_clear_memories_d59c2c75 function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -966,6 +958,14 @@ flowchart LR
 </tr>
 <tr>
   <td>3</td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-hook">UI</span></td>
+  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><code>clear_memories()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>conn()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>conn_mut()</code><br><small style="color:var(--muted)">src/memory.rs</small><br>+13 more</td>
+  <td>MemoryStore node in src/memory.rs.</td>
+</tr>
+<tr>
+  <td>4</td>
   <td><code>Connection</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -973,7 +973,7 @@ flowchart LR
   <td>Connection node in project.</td>
 </tr>
 <tr>
-  <td>4</td>
+  <td>5</td>
   <td><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
@@ -981,7 +981,7 @@ flowchart LR
   <td>memory.rs node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>5</td>
+  <td>6</td>
   <td><code>build_fts_query()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>recall_chunks()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -989,7 +989,7 @@ flowchart LR
   <td>build_fts_query() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>6</td>
+  <td>7</td>
   <td><code>chunking_keeps_each_chunk_small_and_bounded()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -997,7 +997,7 @@ flowchart LR
   <td>chunking_keeps_each_chunk_small_and_bounded() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>8</td>
   <td><code>compact_cwd()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>recall_for_prompt()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1005,7 +1005,7 @@ flowchart LR
   <td>compact_cwd() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>9</td>
   <td><code>compact_line()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>record_episode_at()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1013,7 +1013,7 @@ flowchart LR
   <td>compact_line() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>10</td>
   <td><code>fts_query_sanitizes_special_characters()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -1021,7 +1021,7 @@ flowchart LR
   <td>fts_query_sanitizes_special_characters() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>11</td>
   <td><code>insert_chunks_for_kind()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>record_episode_at()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1029,7 +1029,7 @@ flowchart LR
   <td>insert_chunks_for_kind() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>12</td>
   <td><code>MAX_CHUNK_CHARS</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1037,7 +1037,7 @@ flowchart LR
   <td>MAX_CHUNK_CHARS node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>13</td>
   <td><code>MAX_CHUNKS_PER_KIND</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1045,7 +1045,7 @@ flowchart LR
   <td>MAX_CHUNKS_PER_KIND node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>14</td>
   <td><code>MAX_MEMORY_CONTEXT_CHARS</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1053,7 +1053,7 @@ flowchart LR
   <td>MAX_MEMORY_CONTEXT_CHARS node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>15</td>
   <td><code>MAX_RECALLED_CHUNKS</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1061,7 +1061,15 @@ flowchart LR
   <td>MAX_RECALLED_CHUNKS node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>16</td>
+  <td><code>.clear_memories()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>.clear_memories() node in src/memory.rs.</td>
+</tr>
+<tr>
+  <td>17</td>
   <td><code>.conn()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1069,7 +1077,7 @@ flowchart LR
   <td>.conn() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>18</td>
   <td><code>.conn_mut()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1077,7 +1085,15 @@ flowchart LR
   <td>.conn_mut() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>19</td>
+  <td><code>.get_prompt_history_by_num()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recalls by id()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>Builds structured prompts for model calls.</td>
+</tr>
+<tr>
+  <td>20</td>
   <td><code>.init_conn()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>open_at()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>open_in_memory()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1085,7 +1101,15 @@ flowchart LR
   <td>.init_conn() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>21</td>
+  <td><code>.list_prompt_history()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recalls by id()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>Builds structured prompts for model calls.</td>
+</tr>
+<tr>
+  <td>22</td>
   <td><code>.list_recent_chunks()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1093,7 +1117,7 @@ flowchart LR
   <td>.list_recent_chunks() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>19</td>
+  <td>23</td>
   <td><code>.open_at()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1101,15 +1125,15 @@ flowchart LR
   <td>.open_at() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>20</td>
+  <td>24</td>
   <td><code>.open_in_memory()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>sanitizes special characters()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recalls by id()</code><br><small style="color:var(--muted)">src/memory.rs</small><br>+1 more</td>
   <td><code>init_conn()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td>.open_in_memory() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>21</td>
+  <td>25</td>
   <td><code>.recall_chunks()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recall_for_prompt()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>sanitizes special characters()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1117,7 +1141,7 @@ flowchart LR
   <td>.recall_chunks() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>22</td>
+  <td>26</td>
   <td><code>.recall_for_prompt()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1125,7 +1149,15 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>23</td>
+  <td>27</td>
+  <td><code>.recent_prompts()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>Builds structured prompts for model calls.</td>
+</tr>
+<tr>
+  <td>28</td>
   <td><code>.record_episode()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>sanitizes special characters()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1133,7 +1165,7 @@ flowchart LR
   <td>.record_episode() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>24</td>
+  <td>29</td>
   <td><code>.record_episode_at()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>record_episode()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
@@ -1141,52 +1173,12 @@ flowchart LR
   <td>.record_episode_at() node in src/memory.rs.</td>
 </tr>
 <tr>
-  <td>25</td>
-  <td><code>.stats()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.stats() node in src/memory.rs.</td>
-</tr>
-<tr>
-  <td>26</td>
-  <td><code>now_unix_secs()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>caps total context()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>handle_memory_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+2 more</td>
-  <td>No direct outbound edge</td>
-  <td>now_unix_secs() node in src/memory.rs.</td>
-</tr>
-<tr>
-  <td>27</td>
-  <td><code>recalls_week_old_episode_and_caps_total_context()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>now_unix_secs()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>open_in_memory()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recall_for_prompt()</code><br><small style="color:var(--muted)">src/memory.rs</small><br>+2 more</td>
-  <td>recalls_week_old_episode_and_caps_total_context() node in src/memory.rs.</td>
-</tr>
-<tr>
-  <td>28</td>
-  <td><code>split_into_small_chunks()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>insert_chunks_for_kind()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>small and bounded()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>split_into_small_chunks() node in src/memory.rs.</td>
-</tr>
-<tr>
-  <td>29</td>
-  <td><code>truncate_chars()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>compact_line()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>truncate_chars() node in src/memory.rs.</td>
-</tr>
-<tr>
   <td>30</td>
-  <td><code>Transaction</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>Transaction node in project.</td>
+  <td><code>.record_prompt_history()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>recalls by id()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><code>now_unix_secs()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td>Builds structured prompts for model calls.</td>
 </tr>
 </table>
 
@@ -1195,24 +1187,24 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/memory.rs</code></td><td>28 nodes</td></tr>
+      <tr><td><code>src/memory.rs</code></td><td>35 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x21, contains x16, references x7, imports x4. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x26, contains x18, method x16, references x8. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
 <!-- ====== 5. CLI & Skill Installers ====== -->
 <h2 id="cli-skills">5. CLI &amp; Skill Installers</h2>
-<p>CLI &amp; Skill Installers groups implementation around mainrs, windows, packaging, terminossetupcs, mostly in src/main.rs, packaging/windows/TerminosSetup.cs, install.sh. This section covers 166 nodes and 381 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>CLI &amp; Skill Installers groups implementation around configrs, mainrs, windows, packaging, mostly in src/config.rs, src/main.rs, packaging/windows/TerminosSetup.cs. This section covers 181 nodes and 416 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: CLI &amp; Skill Installers (166 nodes, 381 edges)
+    %% Section: CLI &amp; Skill Installers (181 nodes, 416 edges)
     subgraph cli_skills_packaging_windows_TerminosSetup_cs_015d51da["packaging/windows/TerminosSetup.cs"]
         packaging_windows_terminossetup_terminossetup_pr_86920a51("Program<br/><small>packaging/windows/TerminosSetup.cs</small>")
         packaging_windows_terminossetup_d367564b("TerminosSetup.cs")
@@ -1259,7 +1251,7 @@ flowchart LR
     packaging_windows_terminossetup_terminossetup_pr_838c8631 -->|calls| packaging_windows_terminossetup_terminossetup_pr_59f2aa7d
     packaging_windows_terminossetup_terminossetup_pr_838c8631 -->|calls| packaging_windows_terminossetup_terminossetup_pr_93a1cf5f
     packaging_windows_terminossetup_terminossetup_pr_838c8631 -->|calls| packaging_windows_terminossetup_terminossetup_pr_cb164679
-    %% Omitted for readability: 148 nodes, 2 edges
+    %% Omitted for readability: 163 nodes, 2 edges
     class packaging_windows_terminossetup_terminossetup_pr_86920a51 klass;
     class packaging_windows_terminossetup_d367564b async;
     class packaging_windows_terminossetup_terminossetup_pr_59f2aa7d function;
@@ -1301,355 +1293,6 @@ flowchart LR
 </tr>
 <tr>
   <td>1</td>
-  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>effective_api_base_url()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>limits_for()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>2</td>
-  <td><code>AltScreenGuard</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>drop()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>enter_if_tty()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>AltScreenGuard node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>3</td>
-  <td><code>MemoryStore</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td><span class="tag tag-hook">UI</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><code>clear_memories()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>conn()</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>conn_mut()</code><br><small style="color:var(--muted)">src/memory.rs</small><br>+10 more</td>
-  <td>MemoryStore node in src/memory.rs.</td>
-</tr>
-<tr>
-  <td>4</td>
-  <td><code>LogoInfo</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>LogoInfo node in src/ui.rs.</td>
-</tr>
-<tr>
-  <td>5</td>
-  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td><code>amber()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small><br>+6 more</td>
-  <td>Palette node in src/ui.rs.</td>
-</tr>
-<tr>
-  <td>6</td>
-  <td><code>ExitCode</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>ExitCode node in project.</td>
-</tr>
-<tr>
-  <td>7</td>
-  <td><code>.default()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>only three models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.default() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>8</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
-  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>9</td>
-  <td><code>.effective_api_base_url()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.effective_api_base_url() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>10</td>
-  <td><code>.limits_for()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
-  <td>.limits_for() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>11</td>
-  <td><code>.normalize()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
-  <td>.normalize() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>12</td>
-  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>13</td>
-  <td><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>credentials_path() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>14</td>
-  <td><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>ensure_private_dir() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>15</td>
-  <td><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>load_api_key() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>16</td>
-  <td><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>normalize()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>17</td>
-  <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>memory_db_path() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>18</td>
-  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>save_api_key() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>19</td>
-  <td><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>apply_access_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>20</td>
-  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-class">Module</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>AccessMode</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>ALLOWED_MODELS</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small><br>+37 more</td>
-  <td>main.rs node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>21</td>
-  <td><code>.drop()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>AltScreenGuard</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.drop() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>22</td>
-  <td><code>.enter_if_tty()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>AltScreenGuard</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.enter_if_tty() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>23</td>
-  <td><code>append_session_entry()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_direct_command_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>redact_secrets()</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>strip_ansi()</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
-  <td>append_session_entry() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>24</td>
-  <td><code>apply_access_selection()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_access_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>resolve_access_choice()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>apply_access_selection() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>25</td>
-  <td><code>apply_model_selection()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_model_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>resolve_model_choice()</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td>apply_model_selection() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>26</td>
-  <td><code>confirm_if_high_risk()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_direct_command_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>assess_command()</code><br><small style="color:var(--muted)">src/safety.rs</small></td>
-  <td>confirm_if_high_risk() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>27</td>
-  <td><code>current_logo_lines()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>handle_clear_screen_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small><br><code>logo_lines()</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
-  <td>current_logo_lines() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>28</td>
-  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>execute_task() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>29</td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>append_session_entry()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>build_plan_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+12 more</td>
-  <td>execute_task_capture() node in src/main.rs.</td>
-</tr>
-<tr>
-  <td>30</td>
-  <td><code>handle_access_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>run_interactive()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>apply_access_selection()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>handle_access_cmd() node in src/main.rs.</td>
-</tr>
-</table>
-
-<div class="grid">
-  <div class="card">
-    <h4>Key Files</h4>
-    <table style="width:100%;font-size:0.85rem;">
-      <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/main.rs</code></td><td>26 nodes</td></tr>
-<tr><td><code>packaging/windows/TerminosSetup.cs</code></td><td>22 nodes</td></tr>
-<tr><td><code>install.sh</code></td><td>21 nodes</td></tr>
-<tr><td><code>src/ui.rs</code></td><td>17 nodes</td></tr>
-<tr><td><code>src/config.rs</code></td><td>14 nodes</td></tr>
-<tr><td><code>src/executor.rs</code></td><td>13 nodes</td></tr>
-<tr><td><code>uninstall.sh</code></td><td>9 nodes</td></tr>
-<tr><td><code>src/memory.rs</code></td><td>5 nodes</td></tr>
-    </table>
-  </div>
-  <div class="card">
-    <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x158, references x72, contains x47, method x35. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
-  </div>
-</div>
-<hr>
-
-<!-- ====== 6. Serving API ====== -->
-<h2 id="serve-api">6. Serving API</h2>
-<p>Serving API groups implementation around geminirs, configrs, modelsrs, api, mostly in src/gemini.rs, src/config.rs, src/models.rs. This section covers 43 nodes and 70 internal edges; the diagram shows only representative relationships to stay readable.</p>
-
-<div class="mermaid">
-%%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
-flowchart LR
-    %% Section: Serving API (43 nodes, 70 edges)
-    subgraph serve_api_src_gemini_rs_75a90555["src/gemini.rs"]
-        src_gemini_267abb9d("gemini.rs")
-        src_gemini_request_commands_60bfab58("request_commands()<br/><small>src/gemini.rs</small>")
-        src_gemini_parse_interaction_response_f049f6a9("parse_interaction_response()<br/><small>src/gemini.rs</small>")
-        src_gemini_trim_for_prompt_e53a4dec("trim_for_prompt()<br/><small>src/gemini.rs</small>")
-        src_gemini_extract_total_tokens_69a1b49c("extract_total_tokens()<br/><small>src/gemini.rs</small>")
-        src_gemini_extract_model_text_81919ad1("extract_model_text()<br/><small>src/gemini.rs</small>")
-        src_gemini_strip_markdown_fences_4ed1ac05("strip_markdown_fences()<br/><small>src/gemini.rs</small>")
-        src_gemini_parses_conversational_reply_without_c_f3e4b1af("reply without commands()<br/><small>src/gemini.rs</small>")
-        src_gemini_parses_interactions_steps_and_usage_4dc847a2("steps and usage()<br/><small>src/gemini.rs</small>")
-        src_gemini_surfaces_interaction_api_error_object_0597cbe4("api error object()<br/><small>src/gemini.rs</small>")
-    end
-    subgraph serve_api_src_config_rs_07655874["src/config.rs"]
-        src_config_f55793b8("config.rs")
-        src_config_access_mode_resolution_and_backward_c_2aa3db91("and backward compat()<br/><small>src/config.rs</small>")
-        src_config_accessmode_923e163f("AccessMode<br/><small>src/config.rs</small>")
-        src_config_data_dir_c12bf508("data_dir()<br/><small>src/config.rs</small>")
-        src_config_accessmode_display_name_87e39971("display_name()<br/><small>src/config.rs</small>")
-        src_config_home_dir_86cacc44("home_dir()<br/><small>src/config.rs</small>")
-    end
-    subgraph serve_api_src_models_rs_d25a8b08["src/models.rs"]
-        src_models_allowed_models_1db61d1f("ALLOWED_MODELS<br/><small>src/models.rs</small>")
-        src_models_default_model_id_a50aa298("DEFAULT_MODEL_ID<br/><small>src/models.rs</small>")
-    end
-    src_config_accessmode_923e163f -->|method| src_config_accessmode_display_name_87e39971
-    src_config_data_dir_c12bf508 -->|calls| src_config_home_dir_86cacc44
-    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_trim_for_prompt_e53a4dec
-    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_total_tokens_69a1b49c
-    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_extract_model_text_81919ad1
-    src_gemini_parse_interaction_response_f049f6a9 -->|calls| src_gemini_strip_markdown_fences_4ed1ac05
-    src_gemini_parses_conversational_reply_without_c_f3e4b1af -->|calls| src_gemini_parse_interaction_response_f049f6a9
-    src_gemini_parses_interactions_steps_and_usage_4dc847a2 -->|calls| src_gemini_parse_interaction_response_f049f6a9
-    src_gemini_request_commands_60bfab58 -->|calls| src_gemini_trim_for_prompt_e53a4dec
-    src_gemini_request_commands_60bfab58 -->|calls| src_gemini_parse_interaction_response_f049f6a9
-    src_gemini_surfaces_interaction_api_error_object_0597cbe4 -->|calls| src_gemini_parse_interaction_response_f049f6a9
-    src_config_f55793b8 -->|imports| src_models_allowed_models_1db61d1f
-    src_config_f55793b8 -->|imports| src_models_default_model_id_a50aa298
-    %% Omitted for readability: 25 nodes, 0 edges
-    class src_gemini_267abb9d module;
-    class src_gemini_request_commands_60bfab58 entry;
-    class src_gemini_parse_interaction_response_f049f6a9 function;
-    class src_gemini_trim_for_prompt_e53a4dec function;
-    class src_gemini_extract_total_tokens_69a1b49c function;
-    class src_gemini_extract_model_text_81919ad1 function;
-    class src_gemini_strip_markdown_fences_4ed1ac05 function;
-    class src_gemini_parses_conversational_reply_without_c_f3e4b1af entry;
-    class src_gemini_parses_interactions_steps_and_usage_4dc847a2 function;
-    class src_gemini_surfaces_interaction_api_error_object_0597cbe4 api;
-    class src_config_f55793b8 module;
-    class src_config_access_mode_resolution_and_backward_c_2aa3db91 function;
-    class src_config_accessmode_923e163f klass;
-    class src_config_data_dir_c12bf508 function;
-    class src_config_accessmode_display_name_87e39971 function;
-    class src_config_home_dir_86cacc44 function;
-    class src_models_allowed_models_1db61d1f klass;
-    class src_models_default_model_id_a50aa298 klass;
-    classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
-    classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
-    classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
-    classDef klass fill:#064e3b,stroke:#34d399,color:#d1fae5,stroke-width:1px;
-    classDef ui fill:#831843,stroke:#f472b6,color:#fce7f3,stroke-width:1px;
-    classDef module fill:#172554,stroke:#60a5fa,color:#dbeafe,stroke-width:1px;
-    classDef test fill:#3f3f46,stroke:#a1a1aa,color:#f4f4f5,stroke-width:1px;
-    classDef concept fill:#292524,stroke:#a8a29e,color:#fafaf9,stroke-dasharray:4 3;
-    classDef function fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1px;
-</div>
-
-<h3>Call Details</h3>
-<table class="call-table">
-<tr>
-  <th style="width:5%">#</th>
-  <th style="width:28%">Node</th>
-  <th style="width:10%">Type</th>
-  <th style="width:17%">Caller</th>
-  <th style="width:20%">Callees</th>
-  <th style="width:20%">Description</th>
-</tr>
-<tr>
-  <td>1</td>
   <td><code>AccessMode</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
@@ -1658,38 +1301,54 @@ flowchart LR
 </tr>
 <tr>
   <td>2</td>
-  <td><code>CommandPlanPayload</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-cmd">Entry</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>CommandPlanPayload node in src/gemini.rs.</td>
+  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>effective_api_base_url()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>limits_for()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
+  <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
   <td>3</td>
-  <td><code>FixContext</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><code>RateLimitConfig</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>FixContext node in src/gemini.rs.</td>
+  <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
   <td>4</td>
-  <td><code>GeminiPlan</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><code>AltScreenGuard</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>GeminiPlan node in src/gemini.rs.</td>
+  <td><code>drop()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>enter_if_tty()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>AltScreenGuard node in src/main.rs.</td>
 </tr>
 <tr>
   <td>5</td>
-  <td><code>ModelSpec</code><br><small style="color:var(--muted)">src/models.rs</small></td>
+  <td><code>LogoInfo</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
-  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
+  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td>No direct outbound edge</td>
-  <td>ModelSpec node in src/models.rs.</td>
+  <td>LogoInfo node in src/ui.rs.</td>
 </tr>
 <tr>
   <td>6</td>
+  <td><code>Palette</code><br><small style="color:var(--muted)">src/ui.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>amber()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>crimson()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>cyan_cmd()</code><br><small style="color:var(--muted)">src/ui.rs</small><br>+6 more</td>
+  <td>Palette node in src/ui.rs.</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><code>ExitCode</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>ExitCode node in project.</td>
+</tr>
+<tr>
+  <td>8</td>
   <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
@@ -1697,7 +1356,7 @@ flowchart LR
   <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>9</td>
   <td><code>access_mode_resolution_and_backward_compat()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -1705,7 +1364,7 @@ flowchart LR
   <td>access_mode_resolution_and_backward_compat() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>10</td>
   <td><code>Ask</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1713,7 +1372,7 @@ flowchart LR
   <td>Ask node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>11</td>
   <td><code>AutoPilot</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -1721,7 +1380,7 @@ flowchart LR
   <td>AutoPilot node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>12</td>
   <td><code>.display_name()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>AccessMode</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -1729,7 +1388,63 @@ flowchart LR
   <td>.display_name() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>13</td>
+  <td><code>.default()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>only three models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>.default() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>14</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br>+1 more</td>
+  <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>15</td>
+  <td><code>.effective_api_base_url()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>.effective_api_base_url() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>16</td>
+  <td><code>.limits_for()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
+  <td>.limits_for() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>17</td>
+  <td><code>.normalize()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>Config</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><code>find_model_by_id()</code><br><small style="color:var(--muted)">src/models.rs</small></td>
+  <td>.normalize() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>18</td>
+  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>19</td>
+  <td><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br>+1 more</td>
+  <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>credentials_path() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>20</td>
   <td><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -1737,7 +1452,7 @@ flowchart LR
   <td>data_dir() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>21</td>
   <td><code>DEFAULT_API_BASE_URL</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-endpoint">API</span></td>
   <td>External entry / no inbound edge</td>
@@ -1745,7 +1460,7 @@ flowchart LR
   <td>DEFAULT_API_BASE_URL node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>22</td>
   <td><code>default_config_has_only_three_models()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -1753,7 +1468,15 @@ flowchart LR
   <td>Reads, resolves, or persists project configuration.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>23</td>
+  <td><code>ensure_private_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>save_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>save_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>ensure_private_dir() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>24</td>
   <td><code>home_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>config_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>extra_user_bin_dirs()</code><br><small style="color:var(--muted)">src/context.rs</small></td>
@@ -1761,7 +1484,23 @@ flowchart LR
   <td>home_dir() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>25</td>
+  <td><code>load_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-endpoint">API</span></td>
+  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>hover_docs.rs</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br>+2 more</td>
+  <td><code>credentials_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>load_api_key() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>26</td>
+  <td><code>load_config()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>config_path()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>default()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>normalize()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>Reads, resolves, or persists project configuration.</td>
+</tr>
+<tr>
+  <td>27</td>
   <td><code>mask_api_key()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-endpoint">API</span></td>
   <td><code>handle_status_cmd()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
@@ -1769,7 +1508,7 @@ flowchart LR
   <td>mask_api_key() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>28</td>
   <td><code>masks_api_keys_safely()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-endpoint">API</span></td>
   <td>External entry / no inbound edge</td>
@@ -1777,116 +1516,20 @@ flowchart LR
   <td>masks_api_keys_safely() node in src/config.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>29</td>
+  <td><code>memory_db_path()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>main()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
+  <td><code>data_dir()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
+  <td>memory_db_path() node in src/config.rs.</td>
+</tr>
+<tr>
+  <td>30</td>
   <td><code>resolve_access_choice()</code><br><small style="color:var(--muted)">src/config.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>and backward compat()</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>apply_access_selection()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small></td>
   <td>No direct outbound edge</td>
   <td>resolve_access_choice() node in src/config.rs.</td>
-</tr>
-<tr>
-  <td>18</td>
-  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-class">Module</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>deserialize</code><br><code>duration</code><br><code>json</code><br>+3 more</td>
-  <td>gemini.rs node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>19</td>
-  <td><code>build_fix_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>build_fix_input() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>20</td>
-  <td><code>build_plan_input()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>build_plan_input() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>21</td>
-  <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>extract_model_text() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>22</td>
-  <td><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>extract_total_tokens() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>23</td>
-  <td><code>FIX_SYSTEM_INSTRUCTION</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>FIX_SYSTEM_INSTRUCTION node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>24</td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>api error object()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>reply without commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+1 more</td>
-  <td><code>extract_model_text()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>extract_total_tokens()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br>+1 more</td>
-  <td>parse_interaction_response() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>25</td>
-  <td><code>parses_conversational_reply_without_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-cmd">Entry</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>parses_conversational_reply_without_commands() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>26</td>
-  <td><code>parses_interactions_steps_and_usage()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>parses_interactions_steps_and_usage() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>27</td>
-  <td><code>request_commands()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-cmd">Entry</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small></td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>trim_for_prompt()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>request_commands() node in src/gemini.rs.</td>
-</tr>
-<tr>
-  <td>28</td>
-  <td><code>Value</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>Value node in project.</td>
-</tr>
-<tr>
-  <td>29</td>
-  <td><code>strip_markdown_fences()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>Exports documentation data to a target format.</td>
-</tr>
-<tr>
-  <td>30</td>
-  <td><code>surfaces_interaction_api_error_object()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td><span class="tag tag-endpoint">API</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>parse_interaction_response()</code><br><small style="color:var(--muted)">src/gemini.rs</small></td>
-  <td>surfaces_interaction_api_error_object() node in src/gemini.rs.</td>
 </tr>
 </table>
 
@@ -1895,20 +1538,25 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/gemini.rs</code></td><td>17 nodes</td></tr>
-<tr><td><code>src/config.rs</code></td><td>13 nodes</td></tr>
-<tr><td><code>src/models.rs</code></td><td>7 nodes</td></tr>
+      <tr><td><code>src/config.rs</code></td><td>28 nodes</td></tr>
+<tr><td><code>src/main.rs</code></td><td>27 nodes</td></tr>
+<tr><td><code>packaging/windows/TerminosSetup.cs</code></td><td>22 nodes</td></tr>
+<tr><td><code>install.sh</code></td><td>21 nodes</td></tr>
+<tr><td><code>src/ui.rs</code></td><td>17 nodes</td></tr>
+<tr><td><code>src/executor.rs</code></td><td>13 nodes</td></tr>
+<tr><td><code>uninstall.sh</code></td><td>9 nodes</td></tr>
+<tr><td><code>src/rate_limit.rs</code></td><td>4 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x31, calls x14, imports x12, references x10. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x168, references x68, contains x68, imports x39. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 7. Security & Global Graph ====== -->
-<h2 id="security-global">7. Security &amp; Global Graph</h2>
+<!-- ====== 6. Security & Global Graph ====== -->
+<h2 id="security-global">6. Security &amp; Global Graph</h2>
 <p>Security &amp; Global Graph groups implementation around safetyrs, add, reposh, packaging, mostly in src/safety.rs, packaging/apt/add-repo.sh, packaging/pacman/add-repo.sh. This section covers 29 nodes and 49 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -2241,14 +1889,14 @@ flowchart LR
 </div>
 <hr>
 
-<!-- ====== 8. Tests & Fixtures ====== -->
-<h2 id="tests-fixtures">8. Tests &amp; Fixtures</h2>
-<p>Tests &amp; Fixtures groups implementation around cli, integrationrs, tests, test, mostly in tests/cli_integration.rs. This section covers 28 nodes and 75 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 7. Tests & Fixtures ====== -->
+<h2 id="tests-fixtures">7. Tests &amp; Fixtures</h2>
+<p>Tests &amp; Fixtures groups implementation around cli, integrationrs, tests, test, mostly in tests/cli_integration.rs. This section covers 27 nodes and 73 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Tests &amp; Fixtures (28 nodes, 75 edges)
+    %% Section: Tests &amp; Fixtures (27 nodes, 73 edges)
     tests_cli_integration_b006f8bf("cli_integration.rs")
     tests_cli_integration_test_failure_auto_retry_an_692237c8("chunked memory recall()<br/><small>tests/cli_integration.rs</small>")
     tests_cli_integration_test_model_command_and_rat_a77c191c("limit across processes()<br/><small>tests/cli_integration.rs</small>")
@@ -2291,7 +1939,7 @@ flowchart LR
     tests_cli_integration_test_model_command_and_rat_a77c191c -->|calls| tests_cli_integration_mockgeminiserver_start_ad359fb8
     tests_cli_integration_test_model_command_and_rat_a77c191c -->|calls| tests_cli_integration_tempworkspace_cmd_3b66de02
     tests_cli_integration_test_model_command_and_rat_a77c191c -->|calls| tests_cli_integration_mockgeminiserver_requests_27bdc361
-    %% Omitted for readability: 10 nodes, 13 edges
+    %% Omitted for readability: 9 nodes, 13 edges
     class tests_cli_integration_b006f8bf test;
     class tests_cli_integration_test_failure_auto_retry_an_692237c8 test;
     class tests_cli_integration_test_model_command_and_rat_a77c191c test;
@@ -2349,14 +1997,6 @@ flowchart LR
 </tr>
 <tr>
   <td>3</td>
-  <td><code>Command</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-cmd">Entry</span></td>
-  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>Command node in project.</td>
-</tr>
-<tr>
-  <td>4</td>
   <td><code>Mutex</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2364,7 +2004,7 @@ flowchart LR
   <td>Mutex node in project.</td>
 </tr>
 <tr>
-  <td>5</td>
+  <td>4</td>
   <td><code>TcpStream</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-async">Async</span></td>
   <td>External entry / no inbound edge</td>
@@ -2372,7 +2012,7 @@ flowchart LR
   <td>TcpStream node in project.</td>
 </tr>
 <tr>
-  <td>6</td>
+  <td>5</td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2380,7 +2020,7 @@ flowchart LR
   <td>cli_integration.rs node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>6</td>
   <td><code>find_header_end()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>read_http_body()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2388,7 +2028,7 @@ flowchart LR
   <td>find_header_end() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>7</td>
   <td><code>make_interaction_resp()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>and autopilot mode()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and respects yn()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>autofix and colors()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br>+5 more</td>
@@ -2396,7 +2036,7 @@ flowchart LR
   <td>make_interaction_resp() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>8</td>
   <td><code>.drop()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>MockGeminiServer</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2404,7 +2044,7 @@ flowchart LR
   <td>.drop() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>9</td>
   <td><code>.requests()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>autofix and colors()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>chunked memory recall()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>injected and redacted()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br>+3 more</td>
@@ -2412,7 +2052,7 @@ flowchart LR
   <td>.requests() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>10</td>
   <td><code>.start()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>and autopilot mode()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and respects yn()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and slash commands()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br>+7 more</td>
@@ -2420,7 +2060,7 @@ flowchart LR
   <td>.start() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>11</td>
   <td><code>read_http_body()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>start()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2428,7 +2068,7 @@ flowchart LR
   <td>read_http_body() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>12</td>
   <td><code>Value</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2436,7 +2076,7 @@ flowchart LR
   <td>Value node in project.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>13</td>
   <td><code>.cmd()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>and autopilot mode()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and respects yn()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and slash commands()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br>+7 more</td>
@@ -2444,7 +2084,7 @@ flowchart LR
   <td>.cmd() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>14</td>
   <td><code>.drop()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>TempWorkspace</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2452,7 +2092,7 @@ flowchart LR
   <td>.drop() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>15</td>
   <td><code>.new()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td><code>and autopilot mode()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and respects yn()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>and slash commands()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br>+7 more</td>
@@ -2460,7 +2100,7 @@ flowchart LR
   <td>.new() node in tests/cli_integration.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>16</td>
   <td><code>test_access_command_and_autopilot_mode()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2468,7 +2108,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>17</td>
   <td><code>test_direct_shell_skips_gemini_and_reply_prints_in_blue()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2476,7 +2116,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>19</td>
+  <td>18</td>
   <td><code>test_failure_auto_retry_and_chunked_memory_recall()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2484,7 +2124,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>20</td>
+  <td>19</td>
   <td><code>test_high_risk_command_prompts_and_respects_yn()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2492,7 +2132,7 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>21</td>
+  <td>20</td>
   <td><code>test_interactive_mode_logo_and_slash_commands()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2500,7 +2140,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>22</td>
+  <td>21</td>
   <td><code>test_model_command_and_rate_limit_across_processes()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2508,7 +2148,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>23</td>
+  <td>22</td>
   <td><code>test_oneshot_chmod_executes_silently_without_prose()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2516,7 +2156,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>24</td>
+  <td>23</td>
   <td><code>test_special_chars_git_autofix_and_colors()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2524,7 +2164,7 @@ flowchart LR
   <td>Turns a local path or remote repository into analysis context.</td>
 </tr>
 <tr>
-  <td>25</td>
+  <td>24</td>
   <td><code>test_terminal_session_log_is_injected_and_redacted()</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
   <td><span class="tag tag-func">Test</span></td>
   <td>External entry / no inbound edge</td>
@@ -2532,7 +2172,7 @@ flowchart LR
   <td>Verifies imports, entry points, or version behavior.</td>
 </tr>
 <tr>
-  <td>26</td>
+  <td>25</td>
   <td><code>arc</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2540,7 +2180,7 @@ flowchart LR
   <td>arc node in project.</td>
 </tr>
 <tr>
-  <td>27</td>
+  <td>26</td>
   <td><code>permissionsext</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2548,7 +2188,7 @@ flowchart LR
   <td>permissionsext node in project.</td>
 </tr>
 <tr>
-  <td>28</td>
+  <td>27</td>
   <td><code>tcplistener</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small></td>
@@ -2567,80 +2207,79 @@ flowchart LR
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x42, contains x14, references x7, method x6. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x42, contains x14, references x6, method x6. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 9. tui.rs ====== -->
-<h2 id="tui-rs">9. tui.rs</h2>
-<p>tui.rs groups implementation around tuirs, input, prompt, enable, mostly in src/tui.rs, src/ui.rs. This section covers 61 nodes and 129 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 8. tui.rs ====== -->
+<h2 id="tui-rs">8. tui.rs</h2>
+<p>tui.rs groups implementation around tuirs, input, prompt, enable, mostly in src/tui.rs, src/memory.rs, src/ui.rs. This section covers 69 nodes and 150 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: tui.rs (61 nodes, 129 edges)
+    %% Section: tui.rs (69 nodes, 150 edges)
     src_tui_read_prompt_tty_15ec5ec0("read_prompt_tty()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_4f3363e3("Scrollback<br/><small>src/tui.rs</small>")
     src_tui_740b6382("tui.rs")
     src_tui_redraw_prompt_with_suggestions_7311cbec("prompt with suggestions()<br/><small>src/tui.rs</small>")
     src_tui_enter_raw_b53f3568("enter_raw()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8("and down cleanly()<br/><small>src/tui.rs</small>")
-    src_tui_scrollback_scroll_up_155f67bd("scroll_up()<br/><small>src/tui.rs</small>")
-    src_tui_scrollback_scroll_down_4d50ef43("scroll_down()<br/><small>src/tui.rs</small>")
-    src_tui_scrollback_is_scrolled_c138aa52("is_scrolled()<br/><small>src/tui.rs</small>")
-    src_tui_scrollback_render_viewport_cc912975("render_viewport()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_new_bb649290("new()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_push_line_fa9505d1("push_line()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_push_captured_1bf38822("push_captured()<br/><small>src/tui.rs</small>")
     src_tui_scrollback_clear_with_760fa5b6("clear_with()<br/><small>src/tui.rs</small>")
+    src_tui_scrollback_scroll_up_155f67bd("scroll_up()<br/><small>src/tui.rs</small>")
+    src_tui_scrollback_scroll_down_4d50ef43("scroll_down()<br/><small>src/tui.rs</small>")
+    src_tui_scrollback_is_scrolled_c138aa52("is_scrolled()<br/><small>src/tui.rs</small>")
+    src_tui_scrollback_render_viewport_cc912975("render_viewport()<br/><small>src/tui.rs</small>")
+    src_tui_scrollback_visible_screen_rows_409fdf0b("visible_screen_rows()<br/><small>src/tui.rs</small>")
     src_tui_rawguard_8f6b6daa("RawGuard<br/><small>src/tui.rs</small>")
     src_tui_rawguard_drop_11a291ba("drop()<br/><small>src/tui.rs</small>")
     src_tui_clear_suggestions_and_draw_plain_f7cf5a08("and draw plain()<br/><small>src/tui.rs</small>")
-    src_tui_terminal_size_3e0adb3d("terminal_size()<br/><small>src/tui.rs</small>")
-    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_scroll_up_155f67bd
-    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_scroll_down_4d50ef43
-    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_is_scrolled_c138aa52
-    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_render_viewport_cc912975
     src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_new_bb649290
     src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_push_line_fa9505d1
     src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_push_captured_1bf38822
     src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_clear_with_760fa5b6
+    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_scroll_up_155f67bd
+    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_scroll_down_4d50ef43
+    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_is_scrolled_c138aa52
+    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_render_viewport_cc912975
+    src_tui_scrollback_4f3363e3 -->|method| src_tui_scrollback_visible_screen_rows_409fdf0b
     src_tui_rawguard_8f6b6daa -->|method| src_tui_rawguard_drop_11a291ba
-    src_tui_clear_suggestions_and_draw_plain_f7cf5a08 -->|calls| src_tui_terminal_size_3e0adb3d
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_enter_raw_b53f3568
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_scrollback_is_scrolled_c138aa52
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_scrollback_render_viewport_cc912975
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_clear_suggestions_and_draw_plain_f7cf5a08
-    src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_terminal_size_3e0adb3d
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_scrollback_scroll_up_155f67bd
     src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_scrollback_scroll_down_4d50ef43
-    src_tui_redraw_prompt_with_suggestions_7311cbec -->|calls| src_tui_terminal_size_3e0adb3d
+    src_tui_read_prompt_tty_15ec5ec0 -->|calls| src_tui_scrollback_visible_screen_rows_409fdf0b
     src_tui_scrollback_push_captured_1bf38822 -->|calls| src_tui_scrollback_push_line_fa9505d1
-    src_tui_scrollback_render_viewport_cc912975 -->|calls| src_tui_terminal_size_3e0adb3d
     src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8 -->|calls| src_tui_scrollback_new_bb649290
     src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8 -->|calls| src_tui_scrollback_scroll_up_155f67bd
     src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8 -->|calls| src_tui_scrollback_scroll_down_4d50ef43
     src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8 -->|calls| src_tui_scrollback_push_line_fa9505d1
-    %% Omitted for readability: 43 nodes, 1 edges
+    src_tui_740b6382 -->|imports| src_tui_enter_raw_b53f3568
+    %% Omitted for readability: 51 nodes, 0 edges
     class src_tui_read_prompt_tty_15ec5ec0 function;
     class src_tui_scrollback_4f3363e3 klass;
     class src_tui_740b6382 module;
     class src_tui_redraw_prompt_with_suggestions_7311cbec function;
     class src_tui_enter_raw_b53f3568 function;
     class src_tui_scrollback_scrolls_up_and_down_cleanly_9b1123d8 function;
-    class src_tui_scrollback_scroll_up_155f67bd function;
-    class src_tui_scrollback_scroll_down_4d50ef43 function;
-    class src_tui_scrollback_is_scrolled_c138aa52 function;
-    class src_tui_scrollback_render_viewport_cc912975 function;
     class src_tui_scrollback_new_bb649290 function;
     class src_tui_scrollback_push_line_fa9505d1 function;
     class src_tui_scrollback_push_captured_1bf38822 function;
     class src_tui_scrollback_clear_with_760fa5b6 function;
+    class src_tui_scrollback_scroll_up_155f67bd function;
+    class src_tui_scrollback_scroll_down_4d50ef43 function;
+    class src_tui_scrollback_is_scrolled_c138aa52 function;
+    class src_tui_scrollback_render_viewport_cc912975 function;
+    class src_tui_scrollback_visible_screen_rows_409fdf0b function;
     class src_tui_rawguard_8f6b6daa klass;
     class src_tui_rawguard_drop_11a291ba function;
     class src_tui_clear_suggestions_and_draw_plain_f7cf5a08 function;
-    class src_tui_terminal_size_3e0adb3d function;
     classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
     classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
     classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
@@ -2664,6 +2303,14 @@ flowchart LR
 </tr>
 <tr>
   <td>1</td>
+  <td><code>HistoryEntry</code><br><small style="color:var(--muted)">src/memory.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>HistoryEntry node in src/memory.rs.</td>
+</tr>
+<tr>
+  <td>2</td>
   <td><code>PromptOutcome</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2671,7 +2318,7 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>2</td>
+  <td>3</td>
   <td><code>PromptRenderState</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2679,7 +2326,7 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>3</td>
+  <td>4</td>
   <td><code>PromptWrappedLayout</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2687,15 +2334,15 @@ flowchart LR
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>4</td>
+  <td>5</td>
   <td><code>Scrollback</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
-  <td><code>clear_with()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>is_scrolled()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>new()</code><br><small style="color:var(--muted)">src/tui.rs</small><br>+5 more</td>
+  <td><code>clear_with()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>is_scrolled()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>new()</code><br><small style="color:var(--muted)">src/tui.rs</small><br>+6 more</td>
   <td>Scrollback node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>5</td>
+  <td>6</td>
   <td><code>TermiosRaw</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2703,7 +2350,7 @@ flowchart LR
   <td>TermiosRaw node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>6</td>
+  <td>7</td>
   <td><code>RawGuard</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2711,7 +2358,7 @@ flowchart LR
   <td>RawGuard node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>7</td>
+  <td>8</td>
   <td><code>AtomicBool</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2719,7 +2366,7 @@ flowchart LR
   <td>AtomicBool node in project.</td>
 </tr>
 <tr>
-  <td>8</td>
+  <td>9</td>
   <td><code>c_int</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2727,7 +2374,7 @@ flowchart LR
   <td>c_int node in project.</td>
 </tr>
 <tr>
-  <td>9</td>
+  <td>10</td>
   <td><code>c_void</code><br><small style="color:var(--muted)"></small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2735,15 +2382,23 @@ flowchart LR
   <td>c_void node in project.</td>
 </tr>
 <tr>
-  <td>10</td>
+  <td>11</td>
   <td><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Module</span></td>
   <td>External entry / no inbound edge</td>
-  <td><code>AtomicBool</code><br><code>c_int</code><br><code>c_void</code><br>+9 more</td>
+  <td><code>ActiveTooltip</code><br><small style="color:var(--muted)">src/hover_docs.rs</small><br><code>AtomicBool</code><br><code>c_int</code><br>+16 more</td>
   <td>tui.rs node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>11</td>
+  <td>12</td>
+  <td><code>cap_ghost_suffix()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>bang history parses()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>prompt with suggestions()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>cap_ghost_suffix() node in src/tui.rs.</td>
+</tr>
+<tr>
+  <td>13</td>
   <td><code>cfmakeraw()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>enter_raw()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>run_command_pty()</code><br><small style="color:var(--muted)">src/executor.rs</small></td>
@@ -2751,7 +2406,7 @@ flowchart LR
   <td>cfmakeraw() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>12</td>
+  <td>14</td>
   <td><code>char_to_byte_idx()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2759,7 +2414,7 @@ flowchart LR
   <td>char_to_byte_idx() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>13</td>
+  <td>15</td>
   <td><code>clear_suggestions_and_draw_plain()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2767,15 +2422,15 @@ flowchart LR
   <td>clear_suggestions_and_draw_plain() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>14</td>
+  <td>16</td>
   <td><code>compute_prompt_layout()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>across wrapped lines()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>and draw plain()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>on word boundaries()</code><br><small style="color:var(--muted)">src/tui.rs</small><br>+1 more</td>
+  <td><code>across wrapped lines()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>and draw plain()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>on word boundaries()</code><br><small style="color:var(--muted)">src/tui.rs</small><br>+2 more</td>
   <td><code>visible_char_len()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td>Builds structured prompts for model calls.</td>
 </tr>
 <tr>
-  <td>15</td>
+  <td>17</td>
   <td><code>ENABLE_ECHO_INPUT</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2783,7 +2438,7 @@ flowchart LR
   <td>ENABLE_ECHO_INPUT node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>16</td>
+  <td>18</td>
   <td><code>ENABLE_LINE_INPUT</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2791,7 +2446,7 @@ flowchart LR
   <td>ENABLE_LINE_INPUT node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>17</td>
+  <td>19</td>
   <td><code>ENABLE_PROCESSED_INPUT</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-async">Async</span></td>
   <td>External entry / no inbound edge</td>
@@ -2799,7 +2454,7 @@ flowchart LR
   <td>ENABLE_PROCESSED_INPUT node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>18</td>
+  <td>20</td>
   <td><code>ENABLE_VIRTUAL_TERMINAL_INPUT</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2807,7 +2462,7 @@ flowchart LR
   <td>ENABLE_VIRTUAL_TERMINAL_INPUT node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>19</td>
+  <td>21</td>
   <td><code>enter_raw()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>tui.rs</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2815,7 +2470,7 @@ flowchart LR
   <td>enter_raw() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>20</td>
+  <td>22</td>
   <td><code>EXIT_ON_SIGINT</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
@@ -2823,7 +2478,7 @@ flowchart LR
   <td>EXIT_ON_SIGINT node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>21</td>
+  <td>23</td>
   <td><code>GetConsoleMode()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>enable_windows_vt()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>enter_raw()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2831,7 +2486,7 @@ flowchart LR
   <td>GetConsoleMode() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>22</td>
+  <td>24</td>
   <td><code>GetStdHandle()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>enable_windows_vt()</code><br><small style="color:var(--muted)">src/ui.rs</small><br><code>enter_raw()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>read_raw_byte()</code><br><small style="color:var(--muted)">src/tui.rs</small><br>+1 more</td>
@@ -2839,7 +2494,15 @@ flowchart LR
   <td>GetStdHandle() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>23</td>
+  <td>25</td>
+  <td><code>ghost_suffix_is_capped_to_20_chars_and_bang_history_parses()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>cap_ghost_suffix()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>parse_bang_history_num()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td>ghost_suffix_is_capped_to_20_chars_and_bang_history_parses() node in src/tui.rs.</td>
+</tr>
+<tr>
+  <td>26</td>
   <td><code>history_autosuggestion_picks_most_recent_match()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td>External entry / no inbound edge</td>
@@ -2847,7 +2510,15 @@ flowchart LR
   <td>history_autosuggestion_picks_most_recent_match() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>24</td>
+  <td>27</td>
+  <td><code>lookup_bang_history()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>prompt with suggestions()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>parse_bang_history_num()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td>lookup_bang_history() node in src/tui.rs.</td>
+</tr>
+<tr>
+  <td>28</td>
   <td><code>matching_history_suggestion()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>most recent match()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>prompt with suggestions()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2855,7 +2526,7 @@ flowchart LR
   <td>matching_history_suggestion() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>25</td>
+  <td>29</td>
   <td><code>matching_slash_commands()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-cmd">Entry</span></td>
   <td><code>matching filters cleanly()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>prompt with suggestions()</code><br><small style="color:var(--muted)">src/tui.rs</small><br><code>read_prompt_tty()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
@@ -2863,44 +2534,12 @@ flowchart LR
   <td>matching_slash_commands() node in src/tui.rs.</td>
 </tr>
 <tr>
-  <td>26</td>
-  <td><code>MAX_SCROLLBACK_LINES</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>MAX_SCROLLBACK_LINES node in src/tui.rs.</td>
-</tr>
-<tr>
-  <td>27</td>
-  <td><code>MAX_SUGGESTIONS_SHOWN</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>MAX_SUGGESTIONS_SHOWN node in src/tui.rs.</td>
-</tr>
-<tr>
-  <td>28</td>
-  <td><code>prompt_layout_positions_cursor_across_wrapped_lines()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>compute_prompt_layout()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td>Builds structured prompts for model calls.</td>
-</tr>
-<tr>
-  <td>29</td>
-  <td><code>prompt_layout_wraps_long_input_cleanly_on_word_boundaries()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>compute_prompt_layout()</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
-  <td>Builds structured prompts for model calls.</td>
-</tr>
-<tr>
   <td>30</td>
-  <td><code>Exit</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
+  <td><code>MAX_GHOST_SUFFIX_CHARS</code><br><small style="color:var(--muted)">src/tui.rs</small></td>
   <td><span class="tag tag-class">Class</span></td>
   <td>External entry / no inbound edge</td>
   <td>No direct outbound edge</td>
-  <td>Exit node in src/tui.rs.</td>
+  <td>MAX_GHOST_SUFFIX_CHARS node in src/tui.rs.</td>
 </tr>
 </table>
 
@@ -2909,19 +2548,20 @@ flowchart LR
     <h4>Key Files</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/tui.rs</code></td><td>55 nodes</td></tr>
+      <tr><td><code>src/tui.rs</code></td><td>62 nodes</td></tr>
+<tr><td><code>src/memory.rs</code></td><td>1 nodes</td></tr>
 <tr><td><code>src/ui.rs</code></td><td>1 nodes</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: calls x47, contains x41, references x23, method x9. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: calls x57, contains x47, references x26, method x10. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
 
-<!-- ====== 10. Parthasdey.Terminos.installer.yaml ====== -->
-<h2 id="parthasdey-terminos-installer-yaml">10. Parthasdey.Terminos.installer.yaml</h2>
+<!-- ====== 9. Parthasdey.Terminos.installer.yaml ====== -->
+<h2 id="parthasdey-terminos-installer-yaml">9. Parthasdey.Terminos.installer.yaml</h2>
 <p>Parthasdey.Terminos.installer.yaml groups implementation around parthasdeyterminosinstalleryaml, packaging, winget, commands, mostly in packaging/winget/Parthasdey.Terminos.installer.yaml. This section covers 18 nodes and 17 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -3163,245 +2803,14 @@ flowchart LR
 </div>
 <hr>
 
-<!-- ====== 11. Parthasdey.Terminos.locale.en-US.yaml ====== -->
-<h2 id="parthasdey-terminos-locale-en-us-yaml">11. Parthasdey.Terminos.locale.en-US.yaml</h2>
-<p>Parthasdey.Terminos.locale.en-US.yaml groups implementation around rate, limitrs, window, unix, mostly in src/rate_limit.rs, src/config.rs. This section covers 17 nodes and 21 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<!-- ====== 10. Parthasdey.Terminos.locale.en-US.yaml ====== -->
+<h2 id="parthasdey-terminos-locale-en-us-yaml">10. Parthasdey.Terminos.locale.en-US.yaml</h2>
+<p>Parthasdey.Terminos.locale.en-US.yaml groups implementation around parthasdeyterminoslocaleen, usyaml, packaging, winget, mostly in packaging/winget/Parthasdey.Terminos.locale.en-US.yaml. This section covers 17 nodes and 16 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Parthasdey.Terminos.locale.en-US.yaml (17 nodes, 21 edges)
-    subgraph parthasdey_terminos_locale_en_us_yaml_src_rate_l_d2d558fe["src/rate_limit.rs"]
-        src_rate_limit_3e3d043e("rate_limit.rs")
-        src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476("tpm sliding window()<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_ratelimiterror_f292af4e("RateLimitError<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_reserve_slot_eb87d518("reserve_slot()<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_ratelimiterror_fmt_a924320b("fmt()<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_now_unix_ms_48414bcb("now_unix_ms()<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_retention_ms_1d6cb0e5("RETENTION_MS<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_reservation_4a495b1d("Reservation<br/><small>src/rate_limit.rs</small>")
-        src_rate_limit_window_ms_b6853d74("WINDOW_MS<br/><small>src/rate_limit.rs</small>")
-    end
-    subgraph parthasdey_terminos_locale_en_us_yaml_External_g_f3264ace["External / generated"]
-        params_fd7b034e("params")
-        transactionbehavior_66c3d871("transactionbehavior")
-        thread_c283e375("thread")
-        duration_5d3f344b("duration")
-        systemtime_97f7a4f0("systemtime")
-        unix_epoch_422941d0("unix_epoch")
-        formatter_6233e974("Formatter")
-    end
-    src_config_ratelimitconfig_a482c9c6("RateLimitConfig<br/><small>src/config.rs</small>")
-    src_rate_limit_ratelimiterror_f292af4e -->|method| src_rate_limit_ratelimiterror_fmt_a924320b
-    src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 -->|calls| src_rate_limit_reserve_slot_eb87d518
-    src_rate_limit_reserve_slot_eb87d518 -->|calls| src_rate_limit_now_unix_ms_48414bcb
-    src_rate_limit_3e3d043e -->|imports| src_config_ratelimitconfig_a482c9c6
-    src_rate_limit_3e3d043e -->|imports| params_fd7b034e
-    src_rate_limit_3e3d043e -->|imports| transactionbehavior_66c3d871
-    src_rate_limit_3e3d043e -->|imports| thread_c283e375
-    src_rate_limit_3e3d043e -->|imports| duration_5d3f344b
-    src_rate_limit_3e3d043e -->|imports| systemtime_97f7a4f0
-    src_rate_limit_3e3d043e -->|imports| unix_epoch_422941d0
-    class src_rate_limit_3e3d043e module;
-    class src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 function;
-    class src_rate_limit_ratelimiterror_f292af4e klass;
-    class src_rate_limit_reserve_slot_eb87d518 function;
-    class src_rate_limit_ratelimiterror_fmt_a924320b function;
-    class src_rate_limit_now_unix_ms_48414bcb function;
-    class src_rate_limit_retention_ms_1d6cb0e5 klass;
-    class src_rate_limit_reservation_4a495b1d klass;
-    class src_rate_limit_window_ms_b6853d74 klass;
-    class params_fd7b034e function;
-    class transactionbehavior_66c3d871 function;
-    class thread_c283e375 function;
-    class duration_5d3f344b function;
-    class systemtime_97f7a4f0 function;
-    class unix_epoch_422941d0 function;
-    class formatter_6233e974 klass;
-    class src_config_ratelimitconfig_a482c9c6 klass;
-    classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
-    classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
-    classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
-    classDef klass fill:#064e3b,stroke:#34d399,color:#d1fae5,stroke-width:1px;
-    classDef ui fill:#831843,stroke:#f472b6,color:#fce7f3,stroke-width:1px;
-    classDef module fill:#172554,stroke:#60a5fa,color:#dbeafe,stroke-width:1px;
-    classDef test fill:#3f3f46,stroke:#a1a1aa,color:#f4f4f5,stroke-width:1px;
-    classDef concept fill:#292524,stroke:#a8a29e,color:#fafaf9,stroke-dasharray:4 3;
-    classDef function fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1px;
-</div>
-
-<h3>Call Details</h3>
-<table class="call-table">
-<tr>
-  <th style="width:5%">#</th>
-  <th style="width:28%">Node</th>
-  <th style="width:10%">Type</th>
-  <th style="width:17%">Caller</th>
-  <th style="width:20%">Callees</th>
-  <th style="width:20%">Description</th>
-</tr>
-<tr>
-  <td>1</td>
-  <td><code>RateLimitConfig</code><br><small style="color:var(--muted)">src/config.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>Reads, resolves, or persists project configuration.</td>
-</tr>
-<tr>
-  <td>2</td>
-  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>RateLimitError node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>3</td>
-  <td><code>Reservation</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>Reservation node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>4</td>
-  <td><code>Formatter</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>Formatter node in project.</td>
-</tr>
-<tr>
-  <td>5</td>
-  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-class">Module</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>Connection</code><br><code>duration</code><br><code>env</code><br>+8 more</td>
-  <td>rate_limit.rs node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>6</td>
-  <td><code>enforces_rpm_and_tpm_sliding_window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td>External entry / no inbound edge</td>
-  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>enforces_rpm_and_tpm_sliding_window() node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>7</td>
-  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>now_unix_ms() node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>8</td>
-  <td><code>.fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>.fmt() node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>9</td>
-  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tpm sliding window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>reserve_slot() node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>10</td>
-  <td><code>RETENTION_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>RETENTION_MS node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>11</td>
-  <td><code>WINDOW_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td><span class="tag tag-class">Class</span></td>
-  <td>External entry / no inbound edge</td>
-  <td>No direct outbound edge</td>
-  <td>WINDOW_MS node in src/rate_limit.rs.</td>
-</tr>
-<tr>
-  <td>12</td>
-  <td><code>duration</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>gemini.rs</code><br><small style="color:var(--muted)">src/gemini.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>duration node in project.</td>
-</tr>
-<tr>
-  <td>13</td>
-  <td><code>params</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>params node in project.</td>
-</tr>
-<tr>
-  <td>14</td>
-  <td><code>systemtime</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br>+1 more</td>
-  <td>No direct outbound edge</td>
-  <td>systemtime node in project.</td>
-</tr>
-<tr>
-  <td>15</td>
-  <td><code>thread</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>thread node in project.</td>
-</tr>
-<tr>
-  <td>16</td>
-  <td><code>transactionbehavior</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
-  <td>No direct outbound edge</td>
-  <td>transactionbehavior node in project.</td>
-</tr>
-<tr>
-  <td>17</td>
-  <td><code>unix_epoch</code><br><small style="color:var(--muted)"></small></td>
-  <td><span class="tag tag-func">Function</span></td>
-  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br>+1 more</td>
-  <td>No direct outbound edge</td>
-  <td>unix_epoch node in project.</td>
-</tr>
-</table>
-
-<div class="grid">
-  <div class="card">
-    <h4>Key Files</h4>
-    <table style="width:100%;font-size:0.85rem;">
-      <tr><th>File</th><th>Coverage</th></tr>
-      <tr><td><code>src/rate_limit.rs</code></td><td>9 nodes</td></tr>
-<tr><td><code>src/config.rs</code></td><td>1 nodes</td></tr>
-    </table>
-  </div>
-  <div class="card">
-    <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: imports x7, contains x7, references x4, calls x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
-  </div>
-</div>
-<hr>
-
-<!-- ====== 12. rate_limit.rs ====== -->
-<h2 id="rate-limit-rs">12. rate_limit.rs</h2>
-<p>rate_limit.rs groups implementation around parthasdeyterminoslocaleen, usyaml, packaging, winget, mostly in packaging/winget/Parthasdey.Terminos.locale.en-US.yaml. This section covers 17 nodes and 16 internal edges; the diagram shows only representative relationships to stay readable.</p>
-
-<div class="mermaid">
-%%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
-flowchart LR
-    %% Section: rate_limit.rs (17 nodes, 16 edges)
+    %% Section: Parthasdey.Terminos.locale.en-US.yaml (17 nodes, 16 edges)
     packaging_winget_parthasdey_terminos_locale_en_u_33416124("Parthasdey.Terminos.locale.en-US.yaml")
     packaging_winget_parthasdey_terminos_locale_en_u_b34d44fc("PackageUrl<br/><small>packaging/winget/Parthasdey.Terminos.locale.en-US.yaml</small>")
     packaging_winget_parthasdey_terminos_locale_en_u_4652f96e("License<br/><small>packaging/winget/Parthasdey.Terminos.locale.en-US.yaml</small>")
@@ -3626,8 +3035,216 @@ flowchart LR
 </div>
 <hr>
 
-<!-- ====== 13. terminos ====== -->
-<h2 id="terminos">13. terminos</h2>
+<!-- ====== 11. rate_limit.rs ====== -->
+<h2 id="rate-limit-rs">11. rate_limit.rs</h2>
+<p>rate_limit.rs groups implementation around rate, limitrs, window, unix, mostly in src/rate_limit.rs. This section covers 15 nodes and 18 internal edges; the diagram shows only representative relationships to stay readable.</p>
+
+<div class="mermaid">
+%%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
+flowchart LR
+    %% Section: rate_limit.rs (15 nodes, 18 edges)
+    subgraph rate_limit_rs_src_rate_limit_rs_19259049["src/rate_limit.rs"]
+        src_rate_limit_3e3d043e("rate_limit.rs")
+        src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476("tpm sliding window()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_ratelimiterror_f292af4e("RateLimitError<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_reserve_slot_eb87d518("reserve_slot()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_ratelimiterror_fmt_a924320b("fmt()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_now_unix_ms_48414bcb("now_unix_ms()<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_retention_ms_1d6cb0e5("RETENTION_MS<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_reservation_4a495b1d("Reservation<br/><small>src/rate_limit.rs</small>")
+        src_rate_limit_window_ms_b6853d74("WINDOW_MS<br/><small>src/rate_limit.rs</small>")
+    end
+    subgraph rate_limit_rs_External_generated_5e452509["External / generated"]
+        params_fd7b034e("params")
+        transactionbehavior_66c3d871("transactionbehavior")
+        env_920f8f58("env")
+        thread_c283e375("thread")
+        unix_epoch_422941d0("unix_epoch")
+        formatter_6233e974("Formatter")
+    end
+    src_rate_limit_ratelimiterror_f292af4e -->|method| src_rate_limit_ratelimiterror_fmt_a924320b
+    src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 -->|calls| src_rate_limit_reserve_slot_eb87d518
+    src_rate_limit_reserve_slot_eb87d518 -->|calls| src_rate_limit_now_unix_ms_48414bcb
+    src_rate_limit_3e3d043e -->|imports| params_fd7b034e
+    src_rate_limit_3e3d043e -->|imports| transactionbehavior_66c3d871
+    src_rate_limit_3e3d043e -->|imports| env_920f8f58
+    src_rate_limit_3e3d043e -->|imports| thread_c283e375
+    src_rate_limit_3e3d043e -->|imports| unix_epoch_422941d0
+    class src_rate_limit_3e3d043e module;
+    class src_rate_limit_enforces_rpm_and_tpm_sliding_wind_34a4d476 function;
+    class src_rate_limit_ratelimiterror_f292af4e klass;
+    class src_rate_limit_reserve_slot_eb87d518 function;
+    class src_rate_limit_ratelimiterror_fmt_a924320b function;
+    class src_rate_limit_now_unix_ms_48414bcb function;
+    class src_rate_limit_retention_ms_1d6cb0e5 klass;
+    class src_rate_limit_reservation_4a495b1d klass;
+    class src_rate_limit_window_ms_b6853d74 klass;
+    class params_fd7b034e function;
+    class transactionbehavior_66c3d871 function;
+    class env_920f8f58 function;
+    class thread_c283e375 function;
+    class unix_epoch_422941d0 function;
+    class formatter_6233e974 klass;
+    classDef entry fill:#422006,stroke:#fbbf24,color:#fde68a,stroke-width:1px;
+    classDef api fill:#450a0a,stroke:#f87171,color:#fee2e2,stroke-width:1px;
+    classDef async fill:#2e1065,stroke:#a78bfa,color:#ede9fe,stroke-width:1px;
+    classDef klass fill:#064e3b,stroke:#34d399,color:#d1fae5,stroke-width:1px;
+    classDef ui fill:#831843,stroke:#f472b6,color:#fce7f3,stroke-width:1px;
+    classDef module fill:#172554,stroke:#60a5fa,color:#dbeafe,stroke-width:1px;
+    classDef test fill:#3f3f46,stroke:#a1a1aa,color:#f4f4f5,stroke-width:1px;
+    classDef concept fill:#292524,stroke:#a8a29e,color:#fafaf9,stroke-dasharray:4 3;
+    classDef function fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1px;
+</div>
+
+<h3>Call Details</h3>
+<table class="call-table">
+<tr>
+  <th style="width:5%">#</th>
+  <th style="width:28%">Node</th>
+  <th style="width:10%">Type</th>
+  <th style="width:17%">Caller</th>
+  <th style="width:20%">Callees</th>
+  <th style="width:20%">Description</th>
+</tr>
+<tr>
+  <td>1</td>
+  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>RateLimitError node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td><code>Reservation</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>Reservation node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td><code>Formatter</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>Formatter node in project.</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Module</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>Connection</code><br><code>duration</code><br><code>env</code><br>+8 more</td>
+  <td>rate_limit.rs node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td><code>enforces_rpm_and_tpm_sliding_window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td>External entry / no inbound edge</td>
+  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>enforces_rpm_and_tpm_sliding_window() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>current_usage()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>now_unix_ms() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td><code>.fmt()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>RateLimitError</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>.fmt() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td><code>reserve_slot()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>execute_task_capture()</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>main.rs</code><br><small style="color:var(--muted)">src/main.rs</small><br><code>tpm sliding window()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><code>now_unix_ms()</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>reserve_slot() node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td><code>RETENTION_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>RETENTION_MS node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>10</td>
+  <td><code>WINDOW_MS</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td><span class="tag tag-class">Class</span></td>
+  <td>External entry / no inbound edge</td>
+  <td>No direct outbound edge</td>
+  <td>WINDOW_MS node in src/rate_limit.rs.</td>
+</tr>
+<tr>
+  <td>11</td>
+  <td><code>env</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>config.rs</code><br><small style="color:var(--muted)">src/config.rs</small><br><code>context.rs</code><br><small style="color:var(--muted)">src/context.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small><br>+6 more</td>
+  <td>No direct outbound edge</td>
+  <td>env node in project.</td>
+</tr>
+<tr>
+  <td>12</td>
+  <td><code>params</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>params node in project.</td>
+</tr>
+<tr>
+  <td>13</td>
+  <td><code>thread</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>executor.rs</code><br><small style="color:var(--muted)">src/executor.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>thread node in project.</td>
+</tr>
+<tr>
+  <td>14</td>
+  <td><code>transactionbehavior</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small></td>
+  <td>No direct outbound edge</td>
+  <td>transactionbehavior node in project.</td>
+</tr>
+<tr>
+  <td>15</td>
+  <td><code>unix_epoch</code><br><small style="color:var(--muted)"></small></td>
+  <td><span class="tag tag-func">Function</span></td>
+  <td><code>cli_integration.rs</code><br><small style="color:var(--muted)">tests/cli_integration.rs</small><br><code>memory.rs</code><br><small style="color:var(--muted)">src/memory.rs</small><br><code>rate_limit.rs</code><br><small style="color:var(--muted)">src/rate_limit.rs</small><br>+1 more</td>
+  <td>No direct outbound edge</td>
+  <td>unix_epoch node in project.</td>
+</tr>
+</table>
+
+<div class="grid">
+  <div class="card">
+    <h4>Key Files</h4>
+    <table style="width:100%;font-size:0.85rem;">
+      <tr><th>File</th><th>Coverage</th></tr>
+      <tr><td><code>src/rate_limit.rs</code></td><td>9 nodes</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h4>Design Notes</h4>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x7, imports x5, references x3, calls x2. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+  </div>
+</div>
+<hr>
+
+<!-- ====== 12. terminos ====== -->
+<h2 id="terminos">12. terminos</h2>
 <p>terminos groups implementation around terminos, script, load, credentials, mostly in terminos. This section covers 4 nodes and 5 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -3714,8 +3331,8 @@ flowchart LR
 </div>
 <hr>
 
-<!-- ====== 14. terminos ====== -->
-<h2 id="terminos-7d23f9">14. terminos</h2>
+<!-- ====== 13. terminos ====== -->
+<h2 id="terminos-7d23f9">13. terminos</h2>
 <p>terminos groups implementation around terminos, cargotoml, mostly in Cargo.toml. This section covers 1 nodes and 0 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
@@ -3776,18 +3393,18 @@ flowchart LR
   <div class="card">
     <h4>Graph</h4>
     <table style="width:100%;font-size:0.85rem;">
-      <tr><td>Nodes</td><td>492</td></tr>
-      <tr><td>Edges</td><td>1050</td></tr>
+      <tr><td>Nodes</td><td>526</td></tr>
+      <tr><td>Edges</td><td>1158</td></tr>
       <tr><td>Hyperedges</td><td>0</td></tr>
       <tr><td>Communities</td><td>22</td></tr>
-      <tr><td>Documented Sections</td><td>13</td></tr>
+      <tr><td>Documented Sections</td><td>12</td></tr>
     </table>
   </div>
   <div class="card">
     <h4>Edge Confidence</h4>
     <table style="width:100%;font-size:0.85rem;">
-      <tr><td>EXTRACTED</td><td>988</td></tr>
-      <tr><td>INFERRED</td><td>62</td></tr>
+      <tr><td>EXTRACTED</td><td>1089</td></tr>
+      <tr><td>INFERRED</td><td>69</td></tr>
       <tr><td>AMBIGUOUS</td><td>0</td></tr>
     </table>
   </div>
@@ -3795,7 +3412,7 @@ flowchart LR
 
 <div style="text-align:center; padding:40px 0; color: var(--muted); font-size:0.9rem;">
   <p>terminos — Architecture Documentation</p>
-  <p>Generated: 2026-11-30 10:15 UTC · graphify callflow-html</p>
+  <p>Generated: 2026-11-30 13:26 UTC · graphify callflow-html</p>
 </div>
 
 </div><!-- .container -->

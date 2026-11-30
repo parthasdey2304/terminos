@@ -6,8 +6,8 @@
     "semantic_hash": "a18e0333f0c7d175d29a7118a68a9745"
   },
   "install.sh": {
-    "mtime": 1796033503.5478072,
-    "seen": 1796033739.2255094,
+    "mtime": 1796033794.5252388,
+    "seen": 1796045165.2643635,
     "ast_hash": "365715b59db43cdc29ac617116ffd179",
     "semantic_hash": "365715b59db43cdc29ac617116ffd179"
   },
@@ -30,22 +30,22 @@
     "semantic_hash": "d5826a53750e33657a0712a7766c8ed8"
   },
   "src/gemini.rs": {
-    "mtime": 1796032921.296202,
-    "seen": 1796033739.2255304,
-    "ast_hash": "554730d069b432c042a6d83b539de58c",
-    "semantic_hash": "554730d069b432c042a6d83b539de58c"
+    "mtime": 1796044626.064398,
+    "seen": 1796045165.3090162,
+    "ast_hash": "9794bbf825f25f1c23cf44682a04bdb7",
+    "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796032945.8754122,
-    "seen": 1796033739.2255318,
-    "ast_hash": "a1403360b1c9ea7106fa7a12d6fd346f",
-    "semantic_hash": "a1403360b1c9ea7106fa7a12d6fd346f"
+    "mtime": 1796044836.0571673,
+    "seen": 1796045165.309023,
+    "ast_hash": "c7ee1f17fad24a12ddbededf16b11a9b",
+    "semantic_hash": "c7ee1f17fad24a12ddbededf16b11a9b"
   },
   "src/memory.rs": {
-    "mtime": 1796029357.0429227,
-    "seen": 1796033739.2255332,
-    "ast_hash": "1a2799e00c4c2b05af0a1ab7505ee093",
-    "semantic_hash": "1a2799e00c4c2b05af0a1ab7505ee093"
+    "mtime": 1796044880.6269636,
+    "seen": 1796045165.3090246,
+    "ast_hash": "3bd1fe640bd49297ab8be50299f67ae2",
+    "semantic_hash": "3bd1fe640bd49297ab8be50299f67ae2"
   },
   "src/models.rs": {
     "mtime": 1795981353.86099,
@@ -66,10 +66,10 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796033602.4823658,
-    "seen": 1796033739.2382643,
-    "ast_hash": "fce3f1bdf8839ce64e77b2e74d5941cc",
-    "semantic_hash": "fce3f1bdf8839ce64e77b2e74d5941cc"
+    "mtime": 1796044808.0786524,
+    "seen": 1796045165.3335016,
+    "ast_hash": "7474e631030bf0d44b1242d55c54a3cd",
+    "semantic_hash": "7474e631030bf0d44b1242d55c54a3cd"
   },
   "terminos": {
     "mtime": 1795981353.8989837,
@@ -78,14 +78,14 @@
     "semantic_hash": "b5d184b89143ae3d33a10fe659a40d32"
   },
   "tests/cli_integration.rs": {
-    "mtime": 1796032978.398966,
-    "seen": 1796033739.242027,
+    "mtime": 1796033794.7890823,
+    "seen": 1796045165.34255,
     "ast_hash": "6c6ecbda27138ae3c824a0b9d5e9f6c3",
     "semantic_hash": "6c6ecbda27138ae3c824a0b9d5e9f6c3"
   },
   "uninstall.sh": {
-    "mtime": 1796033504.3381948,
-    "seen": 1796033739.2420304,
+    "mtime": 1796033794.8020434,
+    "seen": 1796045165.3425539,
     "ast_hash": "717f7a9478b231a781a8d8e4ba4d1e77",
     "semantic_hash": "717f7a9478b231a781a8d8e4ba4d1e77"
   },
@@ -96,10 +96,10 @@
     "semantic_hash": "7d02d53434834d77c4f8731b64bcb410"
   },
   "src/tui.rs": {
-    "mtime": 1796033625.4808705,
-    "seen": 1796033739.2382624,
-    "ast_hash": "4a4996496deff5197fc3727951958c47",
-    "semantic_hash": "4a4996496deff5197fc3727951958c47"
+    "mtime": 1796044981.0061886,
+    "seen": 1796045165.3334978,
+    "ast_hash": "b15f550a7e5725342aaf78e77128e86e",
+    "semantic_hash": "b15f550a7e5725342aaf78e77128e86e"
   },
   ".github/workflows/release.yml": {
     "mtime": 1796029356.423107,
@@ -108,14 +108,14 @@
     "semantic_hash": "06ad5b2b4493179a3590213f21971082"
   },
   "packaging/apt/add-repo.sh": {
-    "mtime": 1796033519.8882322,
-    "seen": 1796033739.2255113,
+    "mtime": 1796033794.5541146,
+    "seen": 1796045165.264369,
     "ast_hash": "0313e6f198eed40ba476141d99bc5400",
     "semantic_hash": "0313e6f198eed40ba476141d99bc5400"
   },
   "packaging/apt/build-deb.sh": {
-    "mtime": 1796033520.225733,
-    "seen": 1796033739.225513,
+    "mtime": 1796033794.5771635,
+    "seen": 1796045165.264371,
     "ast_hash": "47cb9acf631caba6409bdcafb1fa7fcc",
     "semantic_hash": "47cb9acf631caba6409bdcafb1fa7fcc"
   },
@@ -126,20 +126,20 @@
     "semantic_hash": "11b7f23fb50b10b63824e515ec18e02f"
   },
   "packaging/windows/TerminosSetup.cs": {
-    "mtime": 1796033039.6614995,
-    "seen": 1796033739.225517,
+    "mtime": 1796033794.6023593,
+    "seen": 1796045165.2732627,
     "ast_hash": "b3664408269c2955adf08d362269999e",
     "semantic_hash": "b3664408269c2955adf08d362269999e"
   },
   "packaging/windows/install.ps1": {
-    "mtime": 1796033539.3823428,
-    "seen": 1796033739.2255182,
+    "mtime": 1796033794.6227782,
+    "seen": 1796045165.273266,
     "ast_hash": "f02cd69eb06029f24dc11b2299053ad4",
     "semantic_hash": "f02cd69eb06029f24dc11b2299053ad4"
   },
   "packaging/windows/uninstall.ps1": {
-    "mtime": 1796033540.7950885,
-    "seen": 1796033739.2255197,
+    "mtime": 1796033794.643492,
+    "seen": 1796045165.2732682,
     "ast_hash": "e57fec31e4f78b92dcac0bc3bb499792",
     "semantic_hash": "e57fec31e4f78b92dcac0bc3bb499792"
   },
@@ -150,8 +150,8 @@
     "semantic_hash": "53d59672b4cf3d448ddbeb2dec9226f7"
   },
   "packaging/winget/Parthasdey.Terminos.locale.en-US.yaml": {
-    "mtime": 1796033554.253137,
-    "seen": 1796033739.2255223,
+    "mtime": 1796033794.667115,
+    "seen": 1796045165.282611,
     "ast_hash": "a6c7dd61ab628f4c930f9307685a717f",
     "semantic_hash": "a6c7dd61ab628f4c930f9307685a717f"
   },
@@ -167,5 +167,11 @@
     "seen": 1796033739.2382665,
     "ast_hash": "a6a9e776927f49ef6dcea1ec4cf3b869",
     "semantic_hash": "a6a9e776927f49ef6dcea1ec4cf3b869"
+  },
+  "src/hover_docs.rs": {
+    "mtime": 1796045020.27285,
+    "seen": 1796045165.309021,
+    "ast_hash": "61baec273a6d2cd04046f161307e747a",
+    "semantic_hash": "61baec273a6d2cd04046f161307e747a"
   }
 }

@@ -1,10 +1,17 @@
+use crate::config::Config;
+use crate::hover_docs::{
+    extract_token_at_col, render_tooltip_overlay, ActiveTooltip, HoverDocCache,
+};
+use crate::memory::HistoryEntry;
 use crate::ui::Palette;
 use std::collections::VecDeque;
 use std::io::{self, Write};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const MAX_SCROLLBACK_LINES: usize = 1500;
 const MAX_SUGGESTIONS_SHOWN: usize = 6;
+pub const MAX_GHOST_SUFFIX_CHARS: usize = 20;
 pub static EXIT_ON_SIGINT: AtomicBool = AtomicBool::new(false);
 
 pub const SLASH_COMMANDS: &[(&str, &str)] = &[
@@ -21,12 +28,62 @@ pub const SLASH_COMMANDS: &[(&str, &str)] = &[
         "Show active model, access mode, rate limits & DB stats",
     ),
     ("/memory", "Inspect or search chunked long-term memory"),
+    (
+        "/history",
+        "Show numbered command & prompt history (!N to recall)",
+    ),
     ("/clear", "Clear the terminal screen"),
     ("/clear-memory", "Clear stored memory chunks"),
     ("/help", "Show available commands and usage"),
     ("/exit", "Exit terminOS and restore previous terminal"),
     ("/quit", "Exit terminOS and restore previous terminal"),
 ];
+
+pub fn parse_bang_history_num(input: &str) -> Option<usize> {
+    let rest = input.trim().strip_prefix('!')?;
+    if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse::<usize>().ok().filter(|&n| n > 0)
+}
+
+pub fn lookup_bang_history<'a>(input: &str, entries: &'a [HistoryEntry]) -> Option<&'a str> {
+    let n = parse_bang_history_num(input)?;
+    entries
+        .iter()
+        .find(|e| e.num == n)
+        .map(|e| e.prompt.as_str())
+}
+
+pub fn cap_ghost_suffix(suffix: &str, max_chars: usize) -> String {
+    let count = suffix.chars().count();
+    if count <= max_chars {
+        suffix.to_string()
+    } else {
+        let head: String = suffix.chars().take(max_chars).collect();
+        format!("{head}...")
+    }
+}
+
+pub fn strip_ansi_plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            if matches!(chars.peek(), Some('[')) {
+                chars.next();
+                for nc in chars.by_ref() {
+                    if ('@'..='~').contains(&nc) {
+                        break;
+                    }
+                }
+            }
+        } else if !c.is_control() {
+            out.push(c);
+        }
+    }
+    out
+}
 
 pub fn matching_slash_commands(input: &str) -> Vec<(&'static str, &'static str)> {
     if !input.starts_with('/') || input.contains(char::is_whitespace) {
@@ -169,6 +226,59 @@ impl Scrollback {
         let _ = stdout.write_all(out.as_bytes());
         let _ = stdout.flush();
     }
+
+    pub fn visible_screen_rows(
+        &self,
+        rows: usize,
+        cols: usize,
+        prompt_prefix: &str,
+        prompt_lines: &[String],
+    ) -> Vec<String> {
+        let prompt_h = prompt_lines.len().max(1);
+        let avail_rows = rows.saturating_sub(prompt_h).max(1);
+        let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
+
+        let mut chosen: Vec<&str> = Vec::new();
+        let mut used_rows = 0usize;
+        for line in self.lines.iter().take(end_idx).rev() {
+            let vlen = visible_char_len(line);
+            let wrapped = (vlen.max(1)).div_ceil(cols.max(1));
+            if used_rows + wrapped > avail_rows && !chosen.is_empty() {
+                break;
+            }
+            used_rows += wrapped;
+            chosen.push(line.as_str());
+            if used_rows >= avail_rows {
+                break;
+            }
+        }
+        chosen.reverse();
+
+        let mut screen = Vec::with_capacity(rows);
+        let plain_pref = strip_ansi_plain(prompt_prefix);
+        for l in chosen {
+            let plain = strip_ansi_plain(l);
+            if plain.is_empty() {
+                screen.push(String::new());
+            } else {
+                let mut idx = 0usize;
+                let chars: Vec<char> = plain.chars().collect();
+                while idx < chars.len() {
+                    let end = (idx + cols.max(1)).min(chars.len());
+                    screen.push(chars[idx..end].iter().collect());
+                    idx = end;
+                }
+            }
+        }
+        for (i, pl) in prompt_lines.iter().enumerate() {
+            if i == 0 {
+                screen.push(format!("{plain_pref} {pl}"));
+            } else {
+                screen.push(format!("  {pl}"));
+            }
+        }
+        screen
+    }
 }
 
 pub enum PromptOutcome {
@@ -217,7 +327,7 @@ mod raw_console {
                 }
             }
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l");
+            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
             let _ = out.flush();
         }
     }
@@ -242,7 +352,7 @@ mod raw_console {
         let active = unsafe { tcsetattr(STDIN_FILENO, TCSANOW, &raw) } == 0;
         if active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1000h\x1b[?1006h");
+            let _ = out.write_all(b"\x1b[?1000h\x1b[?1003h\x1b[?1006h");
             let _ = out.flush();
         }
         Some(RawGuard { orig, active })
@@ -297,7 +407,7 @@ mod raw_console {
                 }
             }
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l");
+            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
             let _ = out.flush();
         }
     }
@@ -317,7 +427,7 @@ mod raw_console {
         let active = unsafe { SetConsoleMode(handle, raw_mode) } != 0;
         if active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1000h\x1b[?1006h");
+            let _ = out.write_all(b"\x1b[?1000h\x1b[?1003h\x1b[?1006h");
             let _ = out.flush();
         }
         Some(RawGuard {
@@ -376,7 +486,10 @@ pub fn read_prompt_tty(
     p: &Palette,
     scrollback: &mut Scrollback,
     history: &[String],
+    numbered_history: &[HistoryEntry],
     prompt_prefix: &str,
+    cwd: &Path,
+    cfg: &Config,
 ) -> PromptOutcome {
     let _guard = enter_raw();
 
@@ -386,6 +499,8 @@ pub fn read_prompt_tty(
     let mut saved_draft = String::new();
     let mut suggest_idx = 0usize;
     let mut render_state = PromptRenderState::default();
+    let mut hover_cache = HoverDocCache::default();
+    let mut active_tooltip: Option<ActiveTooltip> = None;
 
     macro_rules! redraw {
         ($buf:expr, $cursor:expr, $suggest:expr) => {
@@ -396,8 +511,19 @@ pub fn read_prompt_tty(
                 $cursor,
                 $suggest,
                 history,
+                numbered_history,
                 &mut render_state,
             );
+        };
+    }
+
+    macro_rules! dismiss_tooltip {
+        () => {
+            if active_tooltip.take().is_some() {
+                scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                render_state = PromptRenderState::default();
+                redraw!(&buf, cursor, suggest_idx);
+            }
         };
     }
 
@@ -410,12 +536,15 @@ pub fn read_prompt_tty(
         let Some(b) = read_raw_byte() else {
             return PromptOutcome::Exit;
         };
+        if b != 0x1b && active_tooltip.is_some() {
+            dismiss_tooltip!();
+        }
         match b {
             // Ctrl+C -> restore old terminal screen and exit cleanly
             0x03 => return PromptOutcome::Exit,
             // Ctrl+D on empty buffer -> exit cleanly
             0x04 if buf.is_empty() => return PromptOutcome::Exit,
-            // Tab -> accept or cycle slash-command suggestion
+            // Tab -> accept or cycle slash-command suggestion, !N recall, or Fish history
             b'\t' => {
                 let matches = matching_slash_commands(&buf);
                 if !matches.is_empty() {
@@ -427,6 +556,10 @@ pub fn read_prompt_tty(
                     } else {
                         buf = chosen.to_string();
                     }
+                    cursor = buf.chars().count();
+                    redraw!(&buf, cursor, suggest_idx);
+                } else if let Some(recalled) = lookup_bang_history(&buf, numbered_history) {
+                    buf = recalled.to_string();
                     cursor = buf.chars().count();
                     redraw!(&buf, cursor, suggest_idx);
                 } else if let Some(full) = matching_history_suggestion(&buf, history) {
@@ -509,21 +642,107 @@ pub fn read_prompt_tty(
                     }
                 }
 
-                // SGR mouse events: \x1b[<64;x;yM (wheel up) or \x1b[<65;x;yM (wheel down)
+                // SGR mouse events: \x1b[<btn;col;rowM
+                // btn 64 = wheel up, 65 = wheel down, 35 = motion (hover)
                 if seq.starts_with(b"[<") {
                     if let Ok(s) = std::str::from_utf8(&seq[2..]) {
-                        let btn = s.split(';').next().and_then(|v| v.parse::<u32>().ok());
-                        let (rows, _) = terminal_size();
+                        let s_clean = s.trim_end_matches(['M', 'm']);
+                        let mut parts = s_clean.split(';');
+                        let btn = parts.next().and_then(|v| v.parse::<u32>().ok());
+                        let m_col = parts
+                            .next()
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        let m_row = parts
+                            .next()
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        let (rows, cols) = terminal_size();
                         match btn {
                             Some(64) => {
+                                active_tooltip = None;
                                 scrollback.scroll_up(3, rows.saturating_sub(1));
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                                 render_state = PromptRenderState::default();
                             }
                             Some(65) => {
+                                active_tooltip = None;
                                 scrollback.scroll_down(3);
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                                 render_state = PromptRenderState::default();
+                            }
+                            Some(35) | Some(32..=34) => {
+                                if let Some(ref mut tip) = active_tooltip {
+                                    if tip.rect.contains(m_row, m_col) {
+                                        if !tip.expanded {
+                                            tip.expanded = true;
+                                            let (new_rect, overlay) = render_tooltip_overlay(
+                                                p,
+                                                &tip.doc,
+                                                tip.anchor_row,
+                                                tip.anchor_col,
+                                                true,
+                                                rows,
+                                                cols,
+                                            );
+                                            tip.rect = new_rect;
+                                            let mut out = io::stdout().lock();
+                                            let _ = out.write_all(overlay.as_bytes());
+                                            let _ = out.flush();
+                                        }
+                                        continue;
+                                    }
+                                }
+
+                                let layout =
+                                    compute_prompt_layout(prompt_prefix, &buf, cursor, cols);
+                                let screen = scrollback.visible_screen_rows(
+                                    rows,
+                                    cols,
+                                    prompt_prefix,
+                                    &layout.lines,
+                                );
+                                let hovered_tok = m_row
+                                    .checked_sub(1)
+                                    .and_then(|r| screen.get(r))
+                                    .and_then(|line| extract_token_at_col(line, m_col));
+
+                                if let Some(tok) = hovered_tok {
+                                    let already_same = active_tooltip
+                                        .as_ref()
+                                        .map(|t| t.doc.cmd == tok && !t.expanded)
+                                        .unwrap_or(false);
+                                    if !already_same {
+                                        if active_tooltip.is_some() {
+                                            active_tooltip = None;
+                                            scrollback.render_viewport(
+                                                p,
+                                                prompt_prefix,
+                                                &buf,
+                                                cursor,
+                                            );
+                                            render_state = PromptRenderState::default();
+                                            redraw!(&buf, cursor, suggest_idx);
+                                        }
+                                        if let Some(doc) = hover_cache.resolve(&tok, cwd, cfg) {
+                                            let (rect, overlay) = render_tooltip_overlay(
+                                                p, &doc, m_row, m_col, false, rows, cols,
+                                            );
+                                            let mut out = io::stdout().lock();
+                                            let _ = out.write_all(overlay.as_bytes());
+                                            let _ = out.flush();
+                                            active_tooltip = Some(ActiveTooltip {
+                                                doc,
+                                                anchor_row: m_row,
+                                                anchor_col: m_col,
+                                                expanded: false,
+                                                rect,
+                                            });
+                                        }
+                                    }
+                                } else {
+                                    dismiss_tooltip!();
+                                }
                             }
                             _ => {}
                         }
@@ -916,6 +1135,7 @@ fn clear_suggestions_and_draw_plain(
     *render_state = PromptRenderState::default();
 }
 
+#[allow(clippy::too_many_arguments)]
 fn redraw_prompt_with_suggestions(
     p: &Palette,
     prompt_prefix: &str,
@@ -923,6 +1143,7 @@ fn redraw_prompt_with_suggestions(
     cursor_chars: usize,
     suggest_idx: usize,
     history: &[String],
+    numbered_history: &[HistoryEntry],
     render_state: &mut PromptRenderState,
 ) {
     let (_, cols) = terminal_size();
@@ -981,25 +1202,41 @@ fn redraw_prompt_with_suggestions(
         }
         extra_rows = shown;
     } else if cursor_chars == input.chars().count() {
-        if let Some(full) = matching_history_suggestion(input, history) {
-            let suffix = &full[input.len()..];
-            let max_avail = if layout.lines.len() == 1 {
-                cols.saturating_sub(visible_char_len(prompt_prefix) + 1)
+        let max_avail = if layout.lines.len() == 1 {
+            cols.saturating_sub(visible_char_len(prompt_prefix) + 1)
+        } else {
+            cols.saturating_sub(2)
+        };
+        let last_len = layout.lines.last().map(|l| l.chars().count()).unwrap_or(0);
+        // Leave at least 1 cell before terminal right edge so ghost text NEVER wraps.
+        let rem_w = max_avail.saturating_sub(last_len).saturating_sub(1);
+
+        if rem_w >= 4 {
+            let raw_ghost = if let Some(recalled) = lookup_bang_history(input, numbered_history) {
+                Some(format!(" -> {recalled}"))
             } else {
-                cols.saturating_sub(2)
+                matching_history_suggestion(input, history)
+                    .map(|full| full[input.len()..].to_string())
             };
-            let last_len = layout.lines.last().map(|l| l.chars().count()).unwrap_or(0);
-            let rem_w = max_avail.saturating_sub(last_len);
-            if rem_w >= 8 {
-                let label = format!("{suffix}  [Tab]");
-                let disp = if label.chars().count() > rem_w {
-                    let mut s: String = suffix.chars().take(rem_w.saturating_sub(8)).collect();
-                    s.push_str("... [Tab]");
-                    s
+
+            if let Some(suffix) = raw_ghost {
+                let capped = cap_ghost_suffix(&suffix, MAX_GHOST_SUFFIX_CHARS);
+                let disp = if capped.chars().count() + 6 <= rem_w {
+                    format!("{capped} [Tab]")
+                } else if capped.chars().count() <= rem_w {
+                    capped
                 } else {
-                    label
+                    let take_n = rem_w.saturating_sub(3);
+                    if take_n > 0 {
+                        let s: String = suffix.chars().take(take_n).collect();
+                        format!("{s}...")
+                    } else {
+                        String::new()
+                    }
                 };
-                out_str.push_str(&p.slate(&disp));
+                if !disp.is_empty() {
+                    out_str.push_str(&p.slate(&disp));
+                }
             }
         }
     }
@@ -1217,5 +1454,17 @@ mod tests {
         assert_eq!(lend.cursor_row, lend.lines.len() - 1);
         let expected_col = 2 + lend.lines.last().unwrap().chars().count() + 1;
         assert_eq!(lend.cursor_col, expected_col);
+    }
+
+    #[test]
+    fn ghost_suffix_is_capped_to_20_chars_and_bang_history_parses() {
+        let long = "abcdefghijklmnopqrstuvwxyz0123456789";
+        let capped = cap_ghost_suffix(long, MAX_GHOST_SUFFIX_CHARS);
+        assert_eq!(capped, "abcdefghijklmnopqrst...");
+        assert_eq!(cap_ghost_suffix("status", MAX_GHOST_SUFFIX_CHARS), "status");
+
+        assert_eq!(parse_bang_history_num("!34"), Some(34));
+        assert_eq!(parse_bang_history_num("!0"), None);
+        assert_eq!(parse_bang_history_num("!abc"), None);
     }
 }

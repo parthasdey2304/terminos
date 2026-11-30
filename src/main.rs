@@ -2,6 +2,7 @@ mod config;
 mod context;
 mod executor;
 mod gemini;
+mod hover_docs;
 mod memory;
 mod models;
 mod rate_limit;
@@ -82,6 +83,10 @@ fn main() -> ExitCode {
             handle_memory_cmd(&palette, &store, &rest);
             ExitCode::SUCCESS
         }
+        "/history" => {
+            let _ = handle_history_cmd(&palette, &store);
+            ExitCode::SUCCESS
+        }
         "/clear" => {
             handle_clear_screen_cmd(&palette, &cfg, &store, &db_path);
             ExitCode::SUCCESS
@@ -143,7 +148,7 @@ impl Drop for AltScreenGuard {
     fn drop(&mut self) {
         if self.active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1000l\x1b[?1049l\x1b[?25h");
+            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[?1049l\x1b[?25h");
             let _ = out.flush();
         }
     }
@@ -248,6 +253,7 @@ fn run_interactive(
 
     let mut scrollback = tui::Scrollback::new(initial_logo);
     let mut history: Vec<String> = store.recent_prompts(80);
+    let mut numbered_history: Vec<memory::HistoryEntry> = store.list_prompt_history(200);
     let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut session_log = context::read_terminal_session_context();
     let prompt_prefix = p.steel_bold("terminos❯");
@@ -261,7 +267,15 @@ fn run_interactive(
             break;
         }
         let raw_line = if is_tty {
-            match tui::read_prompt_tty(p, &mut scrollback, &history, &prompt_prefix) {
+            match tui::read_prompt_tty(
+                p,
+                &mut scrollback,
+                &history,
+                &numbered_history,
+                &prompt_prefix,
+                &session_cwd,
+                cfg,
+            ) {
                 tui::PromptOutcome::Line(l) => l,
                 tui::PromptOutcome::Exit => break,
             }
@@ -282,10 +296,39 @@ fn run_interactive(
             }
         };
 
-        let trimmed = raw_line.trim();
-        if trimmed.is_empty() {
+        let mut effective_line = raw_line.trim().to_string();
+        if effective_line.is_empty() {
             continue;
         }
+
+        // `!N` history recall (e.g. `!34`) -> print the Nth message in green/blue & run it
+        if let Some(num) = tui::parse_bang_history_num(&effective_line) {
+            if let Some(entry) = store.get_prompt_history_by_num(num) {
+                let colored = if entry.is_code {
+                    p.emerald(&entry.prompt)
+                } else {
+                    p.steel_bold(&entry.prompt)
+                };
+                let recalled_line = format!("  {}  {}", p.slate(&format!("[!{num}]")), colored);
+                println!("{recalled_line}");
+                scrollback.push_line(recalled_line);
+                effective_line = entry.prompt;
+            } else {
+                let msg = p.amber(&format!("[terminos] history entry !{num} not found."));
+                eprintln!("{msg}");
+                scrollback.push_line(msg);
+                continue;
+            }
+        }
+
+        let trimmed = effective_line.trim();
+        if trimmed == "history" {
+            for l in handle_history_cmd(p, store) {
+                scrollback.push_line(l);
+            }
+            continue;
+        }
+
         if history.last().map(|s| s.as_str()) != Some(trimmed) {
             history.push(trimmed.to_string());
         }
@@ -300,6 +343,11 @@ fn run_interactive(
                 "/help" => print_help(p),
                 "/status" => handle_status_cmd(p, cfg, store, db_path),
                 "/memory" => handle_memory_cmd(p, store, arg),
+                "/history" => {
+                    for l in handle_history_cmd(p, store) {
+                        scrollback.push_line(l);
+                    }
+                }
                 "/clear" => {
                     let fresh = current_logo_lines(p, cfg, store, db_path);
                     if is_tty {
@@ -342,11 +390,15 @@ fn run_interactive(
             continue;
         }
 
+        let is_code = shell_detect::is_terminal_statement(trimmed, &session_cwd);
+        store.record_prompt_history(trimmed, is_code);
+        numbered_history = store.list_prompt_history(200);
+
         if is_tty {
             ignore_sigint_during_child();
         }
 
-        if shell_detect::is_terminal_statement(trimmed, &session_cwd) {
+        if is_code {
             let (_, captured) = run_direct_command_capture(
                 p,
                 cfg,
@@ -1100,6 +1152,41 @@ fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
     }
 }
 
+fn handle_history_cmd(p: &Palette, store: &MemoryStore) -> Vec<String> {
+    let entries = store.list_prompt_history(100);
+    let mut rendered = Vec::new();
+    if entries.is_empty() {
+        let msg = p.slate("(no history recorded yet)");
+        println!("{msg}");
+        rendered.push(msg);
+        return rendered;
+    }
+
+    let hdr = format!(
+        "{}  ({}, {})",
+        p.steel_bold("terminOS History:"),
+        p.emerald("code/command"),
+        p.steel_bold("Gemini prompt")
+    );
+    println!("{hdr}");
+    rendered.push(hdr);
+
+    for e in entries {
+        let text = if e.is_code {
+            p.emerald(&e.prompt)
+        } else {
+            p.steel_bold(&e.prompt)
+        };
+        let line = format!("{}  {}", p.slate(&format!("{:>4}", e.num)), text);
+        println!("{line}");
+        rendered.push(line);
+    }
+    let tip = p.slate("  Use !N (e.g. !34) to recall and run a history entry.");
+    println!("{tip}");
+    rendered.push(tip);
+    rendered
+}
+
 fn handle_clear_screen_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &Path) {
     let mut out = io::stdout().lock();
     let _ = out.write_all(b"\x1b[H\x1b[J");
@@ -1133,6 +1220,7 @@ fn print_help(p: &Palette) {
     println!("  terminos /access [1|2]      Switch between Ask (Y/N) and Auto Pilot");
     println!("  terminos /status            Show active model, access, rate limits & DB stats");
     println!("  terminos /memory [query]    Inspect or search chunked memory");
+    println!("  terminos /history           Show numbered history (!N to recall)");
     println!("  terminos /clear             Clear the terminal screen");
     println!("  terminos /clear-memory      Clear stored memory chunks");
     println!("  terminos /help              Show this help");
