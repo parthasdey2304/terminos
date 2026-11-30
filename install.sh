@@ -314,14 +314,34 @@ ensure_rust_installed() {
   log_ok "Installed $(rustc --version)"
 }
 
+TARGET_DIR="$SCRIPT_DIR/target"
+
 build_terminos() {
+  local can_write_repo=1
+  if ! run_as_target_user test -w "$SCRIPT_DIR"; then
+    can_write_repo=0
+  elif [[ -e "$SCRIPT_DIR/target" ]] && ! run_as_target_user test -w "$SCRIPT_DIR/target"; then
+    can_write_repo=0
+  fi
+
+  local cargo_flags=()
+  if [[ "$can_write_repo" -eq 0 ]]; then
+    local cache_home="${XDG_CACHE_HOME:-$HOME/.cache}"
+    TARGET_DIR="$cache_home/terminos-target"
+    run_as_target_user mkdir -p "$TARGET_DIR"
+    if [[ -f "$SCRIPT_DIR/Cargo.lock" ]]; then
+      cargo_flags+=(--locked)
+    fi
+    log_warn "$SCRIPT_DIR is not writable — using build cache $TARGET_DIR"
+  fi
+
   log_info "Building terminos-core (release profile)..."
-  (cd "$SCRIPT_DIR" && run_as_target_user env "PATH=$PATH" cargo build --release)
-  if [[ ! -x "$SCRIPT_DIR/target/release/terminos-core" ]]; then
-    log_err "Build failed: target/release/terminos-core missing."
+  (cd "$SCRIPT_DIR" && run_as_target_user env "PATH=$PATH" "CARGO_TARGET_DIR=$TARGET_DIR" cargo build --release ${cargo_flags[@]+"${cargo_flags[@]}"})
+  if [[ ! -x "$TARGET_DIR/release/terminos-core" ]]; then
+    log_err "Build failed: $TARGET_DIR/release/terminos-core missing."
     exit 1
   fi
-  log_ok "Built target/release/terminos-core."
+  log_ok "Built $TARGET_DIR/release/terminos-core."
 }
 
 install_binaries() {
@@ -338,11 +358,11 @@ install_binaries() {
   if [[ "$need_priv" -eq 1 ]]; then
     ensure_sudo_if_needed 1
     run_priv mkdir -p "$bin_dir"
-    run_priv install -m 755 "$SCRIPT_DIR/target/release/terminos-core" "$bin_dir/terminos-core"
+    run_priv install -m 755 "$TARGET_DIR/release/terminos-core" "$bin_dir/terminos-core"
     run_priv install -m 755 "$SCRIPT_DIR/terminos" "$bin_dir/terminos"
   else
     mkdir -p "$bin_dir"
-    install -m 755 "$SCRIPT_DIR/target/release/terminos-core" "$bin_dir/terminos-core"
+    install -m 755 "$TARGET_DIR/release/terminos-core" "$bin_dir/terminos-core"
     install -m 755 "$SCRIPT_DIR/terminos" "$bin_dir/terminos"
   fi
 

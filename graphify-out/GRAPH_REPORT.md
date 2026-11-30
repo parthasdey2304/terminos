@@ -1,15 +1,15 @@
-# Graph Report - terminos  (2026-11-29)
+# Graph Report - terminos  (2026-11-30)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 265 nodes · 631 edges · 15 communities (14 shown, 1 thin omitted)
+- 266 nodes · 632 edges · 16 communities (14 shown, 2 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 42 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a69fcf09`
+- Built from commit: `f73bb665`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -28,6 +28,7 @@
 - Community 11
 - Community 12
 - Community 13
+- Community 15
 
 ## God Nodes (most connected - your core abstractions)
 1. `Palette` - 24 edges
@@ -56,7 +57,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (15 total, 1 thin omitted)
+## Communities (16 total, 2 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.10
@@ -75,7 +76,7 @@ Cohesion: 0.16
 Nodes (23): assess_command(), assess_into(), assess_tokens(), check_redirections(), extract_redirect_target(), extract_shell_c_arg(), extract_target_dir_flag(), has_pipe_to_shell() (+15 more)
 
 ### Community 4 - "Community 4"
-Cohesion: 0.25
+Cohesion: 0.26
 Nodes (20): build_terminos(), chown_target_user(), configure_credentials_and_shells(), deps_missing(), detect_distro_family(), ensure_rust_installed(), ensure_sudo_if_needed(), install_binaries() (+12 more)
 
 ### Community 5 - "Community 5"
@@ -115,23 +116,23 @@ Cohesion: 0.29
 Nodes (6): access_mode_resolution_and_backward_compat(), AccessMode, Ask, AutoPilot, resolve_access_choice(), apply_access_selection()
 
 ## Knowledge Gaps
-- **3 isolated node(s):** `Ask`, `AutoPilot`, `Safe`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 38 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **4 isolated node(s):** `Ask`, `AutoPilot`, `terminos`, `Safe`
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 39 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `MemoryStore` connect `Community 0` to `Community 8`, `Community 5`, `Community 7`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
 - **Are the 7 inferred relationships involving `execute_task()` (e.g. with `load_api_key()` and `find_model_by_id()`) actually correct?**
   _`execute_task()` has 7 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Ask`, `AutoPilot`, `Safe` to the rest of the system?**
-  _3 weakly-connected nodes found - possible missing edges._
+- **What connects `Ask`, `AutoPilot`, `terminos` to the rest of the system?**
+  _4 weakly-connected nodes found - possible missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.10158730158730159 - nodes in this community are weakly interconnected._
 - **Why does `execute_task()` connect `Community 5` to `Community 0`, `Community 2`, `Community 6`, `Community 7`, `Community 8`, `Community 9`, `Community 10`, `Community 11`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `run_interactive()` (e.g. with `find_model_by_id()` and `current_usage()`) actually correct?**
   _`run_interactive()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Community 2` be split into smaller, more focused modules?**
