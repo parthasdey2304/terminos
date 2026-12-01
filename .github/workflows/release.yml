@@ -74,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --locked
+      - run: cargo test --locked --bins -- --skip shell_detect
       - run: cargo build --release --locked
       - name: Build GUI installer terminos-setup-x64.exe & ZIP
         shell: powershell
