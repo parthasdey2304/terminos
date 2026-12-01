@@ -143,6 +143,10 @@ jobs:
 
           # Copy Arch packages & repo database
           cp artifacts/arch-artifacts/* pages/arch/x86_64/ 2>/dev/null || true
+
+          # Serve README.md on GitHub Pages root
+          cp README.md pages/README.md
+          cp LICENSE pages/LICENSE
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -153,3 +157,4 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./pages
           cname: terminos.vastaviklearning.online
+          disable_nojekyll: true
