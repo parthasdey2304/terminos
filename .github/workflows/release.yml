@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@cargo-deb
       - run: sudo apt-get update && sudo apt-get install -y dpkg-dev fakeroot
       - run: cargo test --locked
       - run: cargo build --release --locked
@@ -105,8 +106,11 @@ jobs:
         with:
           path: artifacts
       - name: Prepare APT repository index & GitHub Release files
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
-          sudo apt-get update && sudo apt-get install -y dpkg-dev apt-utils
+          sudo apt-get update && sudo apt-get install -y dpkg-dev apt-utils gnupg
           mkdir -p release-files pages/apt pages/arch/x86_64
           cp artifacts/linux-artifacts/* release-files/
           cp artifacts/windows-artifacts/* release-files/
@@ -114,7 +118,28 @@ jobs:
 
           # Build APT metadata
           cp release-files/*.deb pages/apt/
-          (cd pages/apt && dpkg-scanpackages . /dev/null | tee Packages | gzip -9c > Packages.gz && apt-ftparchive release . > Release)
+          (
+            cd pages/apt
+            dpkg-scanpackages --multiversion . /dev/null | tee Packages | gzip -9c > Packages.gz
+            apt-ftparchive release . > Release
+          )
+
+          # Sign APT repository if GPG private key secret is configured
+          if [[ -n "${APT_GPG_PRIVATE_KEY:-}" ]]; then
+            export GNUPGHOME
+            GNUPGHOME="$(mktemp -d)"
+            chmod 700 "${GNUPGHOME}"
+            printf '%s\n' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
+            KEY_FPR="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+            gpg --armor --export "${KEY_FPR}" > pages/apt/terminos.gpg.key
+            GPG_PASS_ARGS=()
+            if [[ -n "${APT_GPG_PASSPHRASE:-}" ]]; then
+              GPG_PASS_ARGS=(--pinentry-mode loopback --passphrase "${APT_GPG_PASSPHRASE}")
+            fi
+            gpg --batch --yes "${GPG_PASS_ARGS[@]}" --default-key "${KEY_FPR}" -abs -o pages/apt/Release.gpg pages/apt/Release
+            gpg --batch --yes "${GPG_PASS_ARGS[@]}" --default-key "${KEY_FPR}" --clearsign -o pages/apt/InRelease pages/apt/Release
+            rm -rf "${GNUPGHOME}"
+          fi
 
           # Copy Arch packages & repo database
           cp artifacts/arch-artifacts/* pages/arch/x86_64/ 2>/dev/null || true
