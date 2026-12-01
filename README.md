@@ -83,15 +83,25 @@ Only these 3 models are exposed by default, with persistent cross-process slidin
 
 ### 1. Debian / Ubuntu (`apt`)
 
-Configure the APT repository and install with one command:
+Add the GPG-signed APT repository and install `terminos`:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/parthasdey2304/terminos/main/packaging/apt/add-repo.sh | bash
 sudo apt install terminos -y
 ```
-Or install a local/release `.deb`:
+
+Or add the repository key and source manually:
+```bash
+curl -fsSL https://terminos.vastaviklearning.online/apt/terminos.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/terminos.gpg
+echo "deb [signed-by=/usr/share/keyrings/terminos.gpg] https://terminos.vastaviklearning.online/apt ./" | sudo tee /etc/apt/sources.list.d/terminos.list
+sudo apt update && sudo apt install terminos -y
+```
+
+During `sudo apt install terminos -y`, the package displays the **terminOS** banner, creator attribution (`parthasdey2304`), and securely prompts (with hidden input) for your Gemini API key—saving it to `~/.config/terminos/credentials` (`chmod 600`), or prompting on first run if skipped.
+
+Or build and install a local `.deb` using [`cargo-deb`](https://github.com/kornelski/cargo-deb):
 ```bash
 ./packaging/apt/build-deb.sh
-sudo apt install ./dist/terminos_*_amd64.deb -y
+sudo apt install ./dist/terminos_*.deb -y
 ```
 
 ### 2. Arch Linux / Manjaro (`pacman`)
@@ -182,6 +192,14 @@ terminos can you please make the 2 files bashfile.sh and hello.sh into executabl
 
 - Repository knowledge graph and call-flow diagrams are maintained in [`graphify-out/`](./graphify-out) (`graph.html`, `GRAPH_TREE.html`, `terminos-callflow.html`, `GRAPH_REPORT.md`).
 - Automated verification suite: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `bash -n`, and `winget validate --manifest packaging\winget`.
+
+---
+
+## Security & Rate-Limit Guarantees
+
+- **Hidden API Key Input & `chmod 600` Storage**: Both `debian/postinst` and `terminos` disable terminal echo when reading your Gemini API key, refuse symlinked credential paths, drop privileges when run under `sudo`, and store keys with `0600` permissions in `~/.config/terminos/credentials`.
+- **Automatic Secret Redaction**: API keys, tokens, and `GEMINI_API_KEY` environment strings are redacted before session context is sent to Gemini or saved to SQLite.
+- **Hard Rate-Limit Enforcement**: Persistent 60-second sliding-window RPM/TPM checks in SQLite ensure `terminos` stays strictly within your configured model limits (`15 RPM` / `250k TPM` for Gemini 3.5 Flash lite, `5 RPM` / `250k TPM` for Gemini 3.8 Flash and Gemini 4 Hydrogen).
 
 ---
 
