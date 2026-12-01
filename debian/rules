@@ -12,4 +12,6 @@ override_dh_auto_install:
 	install -Dm755 terminos debian/terminos/usr/bin/terminos
 
 override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	cargo test --locked
+endif

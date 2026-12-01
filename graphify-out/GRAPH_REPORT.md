@@ -1,7 +1,7 @@
 # Graph Report - terminos  (2026-12-01)
 
 ## Corpus Check
-- Corpus is ~34,135 words - fits in a single context window. You may not need a graph.
+- Corpus is ~34,139 words - fits in a single context window. You may not need a graph.
 
 ## Summary
 - 548 nodes · 1232 edges · 22 communities (14 shown, 8 thin omitted)
