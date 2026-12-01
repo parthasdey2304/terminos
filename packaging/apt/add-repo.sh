@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${TERMINOS_APT_URL:-https://parthasdey2304.github.io/terminos/apt}"
+REPO_URL="${TERMINOS_APT_URL:-https://terminos.vastaviklearning.online/apt}"
 LIST_FILE="/etc/apt/sources.list.d/terminos.list"
 KEYRING_FILE="/usr/share/keyrings/terminos.gpg"
 
