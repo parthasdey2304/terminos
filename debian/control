@@ -3,7 +3,7 @@ Section: utils
 Priority: optional
 Maintainer: Parth Vastavik <parthasdeyofficial@gmail.com>
 Build-Depends: debhelper-compat (= 13), cargo, rustc
-Standards-Version: 4.6.2
+Standards-Version: 4.7.4
 Homepage: https://github.com/parthasdey2304/terminos
 Vcs-Browser: https://github.com/parthasdey2304/terminos
 Vcs-Git: https://github.com/parthasdey2304/terminos.git
