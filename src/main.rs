@@ -245,6 +245,9 @@ fn run_interactive(
     db_path: &Path,
 ) -> ExitCode {
     let is_tty = io::stdin().is_terminal() && io::stdout().is_terminal();
+    if is_tty && load_api_key().is_none() {
+        let _ = ensure_api_key_interactive(p);
+    }
     let _alt_guard = AltScreenGuard::enter_if_tty(is_tty);
 
     let initial_logo = current_logo_lines(p, cfg, store, db_path);
@@ -253,9 +256,6 @@ fn run_interactive(
     }
 
     let mut scrollback = tui::Scrollback::new(initial_logo);
-    if is_tty && load_api_key().is_none() {
-        let _ = ensure_api_key_interactive(p);
-    }
     let mut history: Vec<String> = store.recent_prompts(80);
     let mut numbered_history: Vec<memory::HistoryEntry> = store.list_prompt_history(200);
     let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -531,14 +531,13 @@ fn ensure_api_key_interactive(p: &Palette) -> Option<String> {
     eprint!(
         "{} ",
         p.cyan_cmd(
-            "? Gemini API key not found. Paste your Gemini API key (or press Enter to skip):"
+            "? Gemini API key not found. Paste your Gemini API key (input hidden, Enter to skip):"
         )
     );
     let _ = io::stderr().flush();
-    let mut input = String::new();
-    if io::stdin().read_line(&mut input).is_err() {
+    let Ok(input) = tui::read_secret_line() else {
         return None;
-    }
+    };
     let key = input.trim();
     if key.is_empty() {
         return None;
