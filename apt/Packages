@@ -1,0 +1,21 @@
+Package: terminos
+Version: 0.1.0-1
+Architecture: amd64
+Maintainer: Partha Pratim Dey <parthasdey2304@users.noreply.github.com>
+Installed-Size: 3037
+Depends: bash, libc6
+Filename: ./terminos_0.1.0-1_amd64.deb
+Size: 1384876
+MD5sum: d90471ec531abe21fcddfd915a0c3e56
+SHA1: fdba6c586c18fab39fadebc568bf188eb1871e59
+SHA256: 4b992214b7d6ec43ad0a87ca73b7dec1de0a01d17050dd32642dcc8eb0861246
+Section: utils
+Priority: optional
+Homepage: https://github.com/parthasdey2304/terminos
+Description: Secure, low-RAM cross-platform Linux and Windows terminal agent powered by
+ Gemini
+ terminOS turns natural-language instructions into shell commands, detects
+ existing system binaries before calling Gemini, keeps session output context
+ inside an alt-screen TUI with mouse scrollback, slash/history Tab completion,
+ SQLite FTS5 memory, and <50 MB peak RAM usage.
+
