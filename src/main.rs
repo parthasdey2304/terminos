@@ -15,7 +15,7 @@ mod win_translate;
 
 use config::{
     config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
-    resolve_access_choice, save_config, AccessMode, Config,
+    resolve_access_choice, save_api_key, save_config, AccessMode, Config,
 };
 use context::redact_secrets;
 use memory::{format_relative_age, now_unix_secs, strip_ansi, MemoryStore};
@@ -253,6 +253,9 @@ fn run_interactive(
     }
 
     let mut scrollback = tui::Scrollback::new(initial_logo);
+    if is_tty && load_api_key().is_none() {
+        let _ = ensure_api_key_interactive(p);
+    }
     let mut history: Vec<String> = store.recent_prompts(80);
     let mut numbered_history: Vec<memory::HistoryEntry> = store.list_prompt_history(200);
     let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -518,6 +521,49 @@ fn execute_task(
     execute_task_capture(p, cfg, store, prompt, cwd, session_log).0
 }
 
+fn ensure_api_key_interactive(p: &Palette) -> Option<String> {
+    if let Some(existing) = load_api_key() {
+        return Some(existing);
+    }
+    if !io::stdin().is_terminal() {
+        return None;
+    }
+    eprint!(
+        "{} ",
+        p.cyan_cmd(
+            "? Gemini API key not found. Paste your Gemini API key (or press Enter to skip):"
+        )
+    );
+    let _ = io::stderr().flush();
+    let mut input = String::new();
+    if io::stdin().read_line(&mut input).is_err() {
+        return None;
+    }
+    let key = input.trim();
+    if key.is_empty() {
+        return None;
+    }
+    match save_api_key(key) {
+        Ok(()) => {
+            eprintln!(
+                "{}",
+                p.emerald(&format!(
+                    "✓ Saved Gemini API key securely to {} (chmod 600).",
+                    credentials_path().display()
+                ))
+            );
+            Some(key.to_string())
+        }
+        Err(e) => {
+            eprintln!(
+                "{}",
+                p.crimson(&format!("[terminos] failed to save API key: {e}"))
+            );
+            None
+        }
+    }
+}
+
 fn execute_task_capture(
     p: &Palette,
     cfg: &Config,
@@ -526,7 +572,7 @@ fn execute_task_capture(
     cwd: &mut PathBuf,
     session_log: &mut String,
 ) -> (i32, String) {
-    let Some(api_key) = load_api_key() else {
+    let Some(api_key) = ensure_api_key_interactive(p) else {
         let msg = "[terminos] Gemini API key not found. Run install.sh or set GEMINI_API_KEY.";
         eprintln!("{}", p.crimson(msg));
         return (1, format!("{}\n", p.crimson(msg)));

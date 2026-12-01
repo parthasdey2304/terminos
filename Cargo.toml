@@ -36,6 +36,7 @@ SQLite FTS5 memory, and <50 MB peak RAM usage."""
 depends = "bash, libc6"
 section = "utils"
 priority = "optional"
+maintainer-scripts = "debian"
 assets = [
     ["target/release/terminos-core", "usr/bin/", "755"],
     ["terminos", "usr/bin/", "755"],
