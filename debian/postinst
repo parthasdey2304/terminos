@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#DEBHELPER#
+
+case "${1:-configure}" in
+  configure|reconfigure)
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+
+STEEL='\033[1;38;5;33m'
+CYAN='\033[1;38;5;39m'
+SLATE='\033[38;5;244m'
+EMERALD='\033[1;38;5;42m'
+AMBER='\033[1;38;5;214m'
+RESET='\033[0m'
+
+if [[ -n "${NO_COLOR:-}" ]]; then
+  STEEL='' CYAN='' SLATE='' EMERALD='' AMBER='' RESET=''
+fi
+
+printf '%b' "$STEEL"
+cat <<'EOF'
+ ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗
+ ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝
+    ██║   █████╗  ██████╔╝██╔████╔██║██║██╔██╗ ██║██║   ██║███████╗
+    ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║██║╚██╗██║██║   ██║╚════██║
+    ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║
+    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
+EOF
+printf '%b %bterminOS Installer — Secure Low-RAM Linux Terminal Agent%b\n' "$RESET" "$SLATE" "$RESET"
+printf ' %bCreator : parthasdey2304 | %bhttps://github.com/parthasdey2304%b\n\n' "$SLATE" "$STEEL" "$RESET"
+
+TARGET_USER=""
+TARGET_HOME="$HOME"
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  TARGET_USER="$SUDO_USER"
+  if command -v getent >/dev/null 2>&1; then
+    _pw_home="$(getent passwd "$TARGET_USER" | cut -d: -f6 || true)"
+    if [[ -n "$_pw_home" ]]; then
+      TARGET_HOME="$_pw_home"
+    fi
+  fi
+fi
+
+CRED_DIR="$TARGET_HOME/.config/terminos"
+CRED_FILE="$CRED_DIR/credentials"
+
+has_api_key() {
+  [[ -n "${TERMINOS_GEMINI_API_KEY:-}" || -n "${GEMINI_API_KEY:-}" ]] && return 0
+  if [[ -r "$CRED_FILE" ]]; then
+    if grep -Eq '^(export[[:space:]]+)?(TERMINOS_)?GEMINI_API_KEY=.+' "$CRED_FILE"; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+if ! has_api_key; then
+  if [[ "${DEBIAN_FRONTEND:-}" != "noninteractive" ]] && [[ -r /dev/tty && -w /dev/tty ]]; then
+    printf '%b▸%b Enter your Gemini API key (input hidden, or press Enter to skip): ' "$CYAN" "$RESET" > /dev/tty
+    IFS= read -r -s api_key < /dev/tty || api_key=""
+    printf '\n' > /dev/tty
+    api_key="${api_key//$'\r'/}"
+    api_key="${api_key//$'\n'/}"
+    if [[ -n "$api_key" ]]; then
+      mkdir -p "$CRED_DIR"
+      chmod 700 "$CRED_DIR"
+      printf 'TERMINOS_GEMINI_API_KEY=%s\n' "$api_key" > "$CRED_FILE"
+      chmod 600 "$CRED_FILE"
+      if [[ -n "$TARGET_USER" ]]; then
+        chown -R "$TARGET_USER:$TARGET_USER" "$CRED_DIR" || true
+      fi
+      printf '%b✓%b Saved Gemini API key securely to %s (chmod 600).\n' "$EMERALD" "$RESET" "$CRED_FILE"
+    else
+      printf '%b!%b Skipped API key setup — terminos will prompt you on first run.\n' "$AMBER" "$RESET"
+    fi
+  else
+    printf '%b!%b Non-interactive install: run `terminos` to enter your Gemini API key.\n' "$AMBER" "$RESET"
+  fi
+fi
+
+exit 0

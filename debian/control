@@ -1,0 +1,19 @@
+Source: terminos
+Section: utils
+Priority: optional
+Maintainer: Parth Vastavik <parthasdeyofficial@gmail.com>
+Build-Depends: debhelper-compat (= 13), cargo, rustc
+Standards-Version: 4.6.2
+Homepage: https://github.com/parthasdey2304/terminos
+Vcs-Browser: https://github.com/parthasdey2304/terminos
+Vcs-Git: https://github.com/parthasdey2304/terminos.git
+Rules-Requires-Root: no
+
+Package: terminos
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, bash
+Description: Secure, low-RAM cross-platform terminal agent powered by Gemini
+ terminOS turns natural-language instructions into shell commands, detects
+ existing system binaries before calling Gemini, keeps session output context
+ inside an alt-screen TUI with mouse scrollback, slash/history Tab completion,
+ SQLite FTS5 memory, and <50 MB peak RAM usage.
