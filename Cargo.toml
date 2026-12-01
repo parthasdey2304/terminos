@@ -2,8 +2,10 @@
 name = "terminos"
 version = "0.1.0"
 edition = "2021"
+authors = ["Partha Pratim Dey <parthasdey2304@users.noreply.github.com>"]
 description = "Secure, low-RAM cross-platform Linux and Windows terminal agent powered by Gemini"
 license = "Apache-2.0"
+repository = "https://github.com/parthasdey2304/terminos"
 
 [[bin]]
 name = "terminos-core"
@@ -21,3 +23,22 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[package.metadata.deb]
+maintainer = "Partha Pratim Dey <parthasdey2304@users.noreply.github.com>"
+copyright = "2026, Partha Pratim Dey <parthasdey2304@users.noreply.github.com>"
+license-file = ["LICENSE", "0"]
+extended-description = """\
+terminOS turns natural-language instructions into shell commands, detects \
+existing system binaries before calling Gemini, keeps session output context \
+inside an alt-screen TUI with mouse scrollback, slash/history Tab completion, \
+SQLite FTS5 memory, and <50 MB peak RAM usage."""
+depends = "bash, libc6"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/terminos-core", "usr/bin/", "755"],
+    ["terminos", "usr/bin/", "755"],
+    ["LICENSE", "usr/share/doc/terminos/copyright", "644"],
+    ["README.md", "usr/share/doc/terminos/README.md", "644"],
+]

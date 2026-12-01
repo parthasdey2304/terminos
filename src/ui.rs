@@ -103,7 +103,7 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         "1;38;5;38",
         "1;38;5;32",
     ];
-    let mut out = Vec::with_capacity(10);
+    let mut out = Vec::with_capacity(11);
     for (line, code) in lines.iter().zip(codes.iter()) {
         out.push(p.wrap(code, line));
     }
@@ -113,6 +113,12 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         "terminOS // Secure Low-RAM Linux Terminal Agent"
     };
     out.push(format!(" {} {}", p.slate("▸"), p.silver(subtitle)));
+    out.push(format!(
+        " {} {} {}",
+        p.slate("▸"),
+        p.slate("Creator : parthasdey2304 |"),
+        p.steel_bold("https://github.com/parthasdey2304")
+    ));
     out.push(format!(
         " {} model: {}  {}  access: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
         p.slate("▸"),
