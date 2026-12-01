@@ -1,11 +1,11 @@
 # Graph Report - terminos  (2026-12-01)
 
 ## Corpus Check
-- Corpus is ~33,648 words - fits in a single context window. You may not need a graph.
+- Corpus is ~34,135 words - fits in a single context window. You may not need a graph.
 
 ## Summary
-- 546 nodes · 1222 edges · 22 communities (14 shown, 8 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 78 edges (avg confidence: 0.85)
+- 548 nodes · 1232 edges · 22 communities (14 shown, 8 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 79 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -59,19 +59,19 @@
 
 ### Community 0 - "Community 0"
 Cohesion: 0.07
-Nodes (62): access_mode_resolution_and_backward_compat(), AccessMode, Ask, AutoPilot, Config, config_dir(), config_path(), credentials_path() (+54 more)
+Nodes (64): access_mode_resolution_and_backward_compat(), AccessMode, Ask, AutoPilot, Config, config_dir(), config_path(), credentials_path() (+56 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.06
-Nodes (63): active_token_range(), case_insensitive_completion_matches_learning_to_capital_learning(), complete_path_token(), format_fish_grid_lines(), grid_layout_formats_multiple_files_compactly(), longest_common_prefix(), MAX_DIR_ENTRIES, MAX_GRID_ROWS (+55 more)
+Nodes (65): HistoryEntry, active_token_range(), case_insensitive_completion_matches_learning_to_capital_learning(), complete_path_token(), format_fish_grid_lines(), grid_layout_formats_multiple_files_compactly(), longest_common_prefix(), MAX_DIR_ENTRIES (+57 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.07
-Nodes (27): RateLimitConfig, build_fts_query(), chunking_keeps_each_chunk_small_and_bounded(), compact_cwd(), compact_line(), fts_query_sanitizes_special_characters(), HistoryEntry, insert_chunks_for_kind() (+19 more)
-
-### Community 3 - "Community 3"
 Cohesion: 0.08
 Nodes (38): build_fix_input(), build_plan_input(), CommandPlanPayload, extract_model_text(), extract_total_tokens(), fetch_command_hover_doc(), FIX_SYSTEM_INSTRUCTION, FixContext (+30 more)
+
+### Community 3 - "Community 3"
+Cohesion: 0.07
+Nodes (36): build_system_snapshot(), detect_available_tools(), extra_user_bin_dirs(), find_git_info(), MAX_ENTRIES, MAX_SESSION_CONTEXT_CHARS, MAX_SNAPSHOT_CHARS, read_distro_pretty_name() (+28 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.07
@@ -82,8 +82,8 @@ Cohesion: 0.07
 Nodes (38): container, runs-on, steps, runs-on, steps, runs-on, steps, APT_GPG_PASSPHRASE (+30 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.10
-Nodes (29): build_system_snapshot(), detect_available_tools(), extra_user_bin_dirs(), find_git_info(), MAX_ENTRIES, MAX_SESSION_CONTEXT_CHARS, MAX_SNAPSHOT_CHARS, read_distro_pretty_name() (+21 more)
+Cohesion: 0.08
+Nodes (17): build_fts_query(), chunking_keeps_each_chunk_small_and_bounded(), compact_cwd(), compact_line(), fts_query_sanitizes_special_characters(), insert_chunks_for_kind(), MAX_CHUNK_CHARS, MAX_CHUNKS_PER_KIND (+9 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.20
@@ -121,17 +121,17 @@ Nodes (8): log_err(), log_info(), log_ok(), log_warn(), remove_marker_block(), r
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Palette` connect `Community 0` to `Community 1`, `Community 3`?**
+- **Why does `Palette` connect `Community 0` to `Community 1`, `Community 2`?**
   _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `read_prompt_tty()` (e.g. with `extract_token_at_col()` and `render_tooltip_overlay()`) actually correct?**
   _`read_prompt_tty()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `terminos`, `Ask`, `AutoPilot` to the rest of the system?**
   _5 weakly-connected nodes found - possible missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.0673616680032077 - nodes in this community are weakly interconnected._
-- **Why does `MemoryStore` connect `Community 2` to `Community 0`?**
+  _Cohesion score 0.06641697877652934 - nodes in this community are weakly interconnected._
+- **Why does `MemoryStore` connect `Community 0` to `Community 3`, `Community 6`?**
   _High betweenness centrality (0.041) - this node is a cross-community bridge._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.05569620253164557 - nodes in this community are weakly interconnected._
-- **Why does `Config` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`?**
+  _Cohesion score 0.05630834086118639 - nodes in this community are weakly interconnected._
+- **Why does `Config` connect `Community 0` to `Community 1`, `Community 2`?**
   _High betweenness centrality (0.030) - this node is a cross-community bridge._

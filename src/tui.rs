@@ -371,6 +371,46 @@ mod raw_console {
             Some(byte[0])
         }
     }
+
+    pub fn read_secret_line() -> io::Result<String> {
+        const ECHO: u32 = 0x0008;
+        struct EchoGuard {
+            orig: TermiosRaw,
+            active: bool,
+        }
+        impl Drop for EchoGuard {
+            fn drop(&mut self) {
+                if self.active {
+                    unsafe {
+                        tcsetattr(STDIN_FILENO, TCSANOW, &self.orig);
+                    }
+                }
+            }
+        }
+        let mut orig = TermiosRaw {
+            c_iflag: 0,
+            c_oflag: 0,
+            c_cflag: 0,
+            c_lflag: 0,
+            c_line: 0,
+            c_cc: [0; 32],
+            c_ispeed: 0,
+            c_ospeed: 0,
+        };
+        let guard = if unsafe { tcgetattr(STDIN_FILENO, &mut orig) } == 0 {
+            let mut noecho = orig;
+            noecho.c_lflag &= !ECHO;
+            let active = unsafe { tcsetattr(STDIN_FILENO, TCSANOW, &noecho) } == 0;
+            Some(EchoGuard { orig, active })
+        } else {
+            None
+        };
+        let mut line = String::new();
+        let res = io::stdin().read_line(&mut line);
+        drop(guard);
+        eprintln!();
+        res.map(|_| line)
+    }
 }
 
 #[cfg(windows)]
@@ -463,6 +503,47 @@ mod raw_console {
             Some(byte[0])
         }
     }
+
+    pub fn read_secret_line() -> io::Result<String> {
+        struct EchoGuard {
+            handle: *mut c_void,
+            orig_mode: u32,
+            active: bool,
+        }
+        impl Drop for EchoGuard {
+            fn drop(&mut self) {
+                if self.active && !self.handle.is_null() {
+                    unsafe {
+                        SetConsoleMode(self.handle, self.orig_mode);
+                    }
+                }
+            }
+        }
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        let mut orig_mode = 0u32;
+        let guard = if !handle.is_null()
+            && handle != (-1isize as *mut c_void)
+            && unsafe { GetConsoleMode(handle, &mut orig_mode) } != 0
+        {
+            let active = unsafe { SetConsoleMode(handle, orig_mode & !ENABLE_ECHO_INPUT) } != 0;
+            Some(EchoGuard {
+                handle,
+                orig_mode,
+                active,
+            })
+        } else {
+            None
+        };
+        let mut line = String::new();
+        let res = io::stdin().read_line(&mut line);
+        drop(guard);
+        eprintln!();
+        res.map(|_| line)
+    }
+}
+
+pub fn read_secret_line() -> io::Result<String> {
+    raw_console::read_secret_line()
 }
 
 #[cfg(not(any(unix, windows)))]
