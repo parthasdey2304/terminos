@@ -10,8 +10,8 @@ sudo apt install terminos -y
 Or manually (when GPG signing is enabled on GitHub Pages):
 
 ```bash
-curl -fsSL https://parthasdey2304.github.io/terminos/apt/terminos.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/terminos.gpg
-echo "deb [signed-by=/usr/share/keyrings/terminos.gpg] https://parthasdey2304.github.io/terminos/apt ./" | sudo tee /etc/apt/sources.list.d/terminos.list
+curl -fsSL https://terminos.vastaviklearning.online/apt/terminos.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/terminos.gpg
+echo "deb [signed-by=/usr/share/keyrings/terminos.gpg] https://terminos.vastaviklearning.online/apt ./" | sudo tee /etc/apt/sources.list.d/terminos.list
 sudo apt update && sudo apt install terminos -y
 ```
 
