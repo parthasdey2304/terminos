@@ -8,6 +8,7 @@ url="https://github.com/parthasdey2304/terminos"
 license=('Apache-2.0')
 depends=('bash' 'glibc')
 makedepends=('cargo')
+options=('!lto')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/parthasdey2304/terminos/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
