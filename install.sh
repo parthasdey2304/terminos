@@ -92,7 +92,8 @@ print_banner() {
     ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║
     ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
 EOF
-  printf '%b %bterminOS Installer — Secure Low-RAM Linux Terminal Agent%b\n\n' "$RESET" "$SLATE" "$RESET"
+  printf '%b %bterminOS Installer — Secure Low-RAM Linux Terminal Agent%b\n' "$RESET" "$SLATE" "$RESET"
+  printf ' %bCreator : parthasdey2304 | %bhttps://github.com/parthasdey2304%b\n\n' "$SLATE" "$STEEL" "$RESET"
 }
 
 TARGET_USER=""
