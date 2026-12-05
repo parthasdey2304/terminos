@@ -8,7 +8,8 @@ use crate::path_complete::{
     PathMatch,
 };
 use crate::theme::{
-    render_stock_composer_meta_row, render_stock_footer_line, stock_composer_bg_seq,
+    compute_stock_box_geometry, render_stock_composer_meta_row, render_stock_footer_line,
+    stock_composer_bg_seq,
 };
 use crate::ui::{render_centered_hero, LogoInfo, Palette};
 use std::collections::VecDeque;
@@ -653,6 +654,13 @@ mod raw_console {
     }
 
     pub fn read_raw_byte_timeout(timeout_ms: i32) -> Option<u8> {
+        match poll_raw_byte_timeout(timeout_ms) {
+            super::PollByte::Byte(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    pub fn poll_raw_byte_timeout(timeout_ms: i32) -> super::PollByte {
         #[repr(C)]
         struct PollFd {
             fd: c_int,
@@ -668,10 +676,18 @@ mod raw_console {
             revents: 0,
         };
         let rc = unsafe { poll(&mut pfd, 1, timeout_ms) };
-        if rc > 0 && (pfd.revents & 0x0001) != 0 {
-            read_raw_byte()
+        if rc <= 0 {
+            return super::PollByte::Timeout;
+        }
+        if (pfd.revents & 0x0001) != 0 {
+            match read_raw_byte() {
+                Some(b) => super::PollByte::Byte(b),
+                None => super::PollByte::Eof,
+            }
+        } else if (pfd.revents & 0x0018) != 0 {
+            super::PollByte::Eof
         } else {
-            None
+            super::PollByte::Timeout
         }
     }
 }
@@ -785,23 +801,36 @@ mod raw_console {
     }
 
     pub fn read_raw_byte_timeout(timeout_ms: i32) -> Option<u8> {
+        match poll_raw_byte_timeout(timeout_ms) {
+            super::PollByte::Byte(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    pub fn poll_raw_byte_timeout(timeout_ms: i32) -> super::PollByte {
         let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
         if handle.is_null() || handle == (-1isize as *mut c_void) {
-            return None;
+            return super::PollByte::Eof;
         }
         let mut count = 0u32;
         unsafe {
             if GetNumberOfConsoleInputEvents(handle, &mut count) != 0 && count > 0 {
-                return read_raw_byte();
+                return match read_raw_byte() {
+                    Some(b) => super::PollByte::Byte(b),
+                    None => super::PollByte::Eof,
+                };
             }
             if timeout_ms > 0 {
                 Sleep(timeout_ms as u32);
                 if GetNumberOfConsoleInputEvents(handle, &mut count) != 0 && count > 0 {
-                    return read_raw_byte();
+                    return match read_raw_byte() {
+                        Some(b) => super::PollByte::Byte(b),
+                        None => super::PollByte::Eof,
+                    };
                 }
             }
         }
-        None
+        super::PollByte::Timeout
     }
 }
 
@@ -923,9 +952,22 @@ mod raw_console {
     pub fn read_raw_byte_timeout(_timeout_ms: i32) -> Option<u8> {
         None
     }
+    pub fn poll_raw_byte_timeout(_timeout_ms: i32) -> super::PollByte {
+        match read_raw_byte() {
+            Some(b) => super::PollByte::Byte(b),
+            None => super::PollByte::Eof,
+        }
+    }
 }
 
-use raw_console::{enter_raw, read_raw_byte, read_raw_byte_timeout};
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PollByte {
+    Byte(u8),
+    Timeout,
+    Eof,
+}
+
+use raw_console::{enter_raw, poll_raw_byte_timeout, read_raw_byte, read_raw_byte_timeout};
 
 #[allow(clippy::too_many_arguments)]
 pub fn read_prompt_tty(
@@ -1878,7 +1920,8 @@ fn render_upward_overlay(
     p: &Palette,
     out: &mut String,
     composer_top: usize,
-    cols: usize,
+    left_col: usize,
+    area_w: usize,
     title: &str,
     items: &[(&str, &str)],
     sel_idx: usize,
@@ -1889,20 +1932,20 @@ fn render_upward_overlay(
     }
     let sel = sel_idx % items.len();
     let start = if sel >= shown { sel + 1 - shown } else { 0 };
-    let box_w = cols.saturating_sub(2).clamp(28, 78);
+    let box_w = area_w.clamp(28, 78);
     let inner_w = box_w.saturating_sub(2);
     let bg = if p.enabled { "\x1b[48;5;235m" } else { "" };
     let rst = if p.enabled { "\x1b[0m" } else { "" };
 
     let hint = "TAB / ENTER";
-    let hdr_gap = inner_w.saturating_sub(title.chars().count() + hint.len() + 2);
+    let hdr_gap = inner_w.saturating_sub(title.chars().count() + hint.len() + 4);
     let header_line = format!(
         "{bg}┌─ \x1b[1;38;5;44m{title}\x1b[0m{bg}{} \x1b[38;5;244m{hint}\x1b[0m{bg} ┐{rst}",
         "─".repeat(hdr_gap)
     );
     let header_plain = format!("┌─ {title}{} {hint} ┐", "─".repeat(hdr_gap));
     let header_render = if p.enabled { header_line } else { header_plain };
-    out.push_str(&format!("\x1b[{top_row};1H{header_render}"));
+    out.push_str(&format!("\x1b[{top_row};{left_col}H{header_render}"));
 
     for (offset, (cmd, desc)) in items.iter().skip(start).take(shown).enumerate() {
         let row = top_row + 1 + offset;
@@ -1918,8 +1961,9 @@ fn render_upward_overlay(
             ""
         };
         let content_raw = format!("{:<16} - {desc}", cmd);
-        let clipped: String = if content_raw.chars().count() + 2 > inner_w {
-            let take = inner_w.saturating_sub(5);
+        let max_content = inner_w.saturating_sub(3);
+        let clipped: String = if content_raw.chars().count() > max_content {
+            let take = max_content.saturating_sub(3);
             let s: String = content_raw.chars().take(take).collect();
             format!("{s}...")
         } else {
@@ -1940,13 +1984,13 @@ fn render_upward_overlay(
                 "\x1b[38;5;245m"
             };
             out.push_str(&format!(
-                "\x1b[{row};1H{row_bg}│{marker}{row_bg} \x1b[38;5;44m{cmd_part}{text_style}{rest}{row_bg}{}│{rst}",
+                "\x1b[{row};{left_col}H{row_bg}│{marker}{row_bg} \x1b[38;5;44m{cmd_part}{text_style}{rest}{row_bg}{}│{rst}",
                 " ".repeat(pad)
             ));
         } else {
             let marker = if is_sel { ">" } else { " " };
             out.push_str(&format!(
-                "\x1b[{row};1H│{marker} {clipped}{}│",
+                "\x1b[{row};{left_col}H│{marker} {clipped}{}│",
                 " ".repeat(pad)
             ));
         }
@@ -1954,7 +1998,7 @@ fn render_upward_overlay(
 
     let bottom_row = top_row + 1 + shown;
     out.push_str(&format!(
-        "\x1b[{bottom_row};1H{bg}└{}┘{rst}",
+        "\x1b[{bottom_row};{left_col}H{bg}└{}┘{rst}",
         "─".repeat(inner_w)
     ));
 }
@@ -1975,7 +2019,11 @@ fn redraw_stock_dock_screen(
     refresh_region: bool,
 ) {
     let (rows, cols) = terminal_size();
-    let max_input_w = cols.saturating_sub(4).max(12);
+    let geo = compute_stock_box_geometry(cols);
+    let box_w = geo.box_w;
+    let left_col = geo.left_col;
+
+    let max_input_w = box_w.saturating_sub(3).max(12);
     let comp_layout = compute_composer_lines(buf, cursor_chars, max_input_w);
     let (pad_top, input_h, scroll_bottom, composer_top) =
         compute_dock_geometry(rows, comp_layout.lines.len());
@@ -2005,9 +2053,9 @@ fn redraw_stock_dock_screen(
     };
 
     if pad_top > 0 {
-        let spaces = " ".repeat(cols.saturating_sub(1));
+        let spaces = " ".repeat(box_w.saturating_sub(1));
         out.push_str(&format!(
-            "\x1b[{composer_top};1H\x1b[2K{bg}{bar}{spaces}{rst}"
+            "\x1b[{composer_top};1H\x1b[2K\x1b[{composer_top};{left_col}H{bg}{bar}{spaces}{rst}"
         ));
     }
 
@@ -2026,21 +2074,23 @@ fn redraw_stock_dock_screen(
             .unwrap_or("");
         if buf.is_empty() && slot == 0 {
             let ph = "Ask anything... \"Fix broken tests\" or type /";
-            let clipped_ph: String = ph.chars().take(cols.saturating_sub(4)).collect();
-            let pad = cols.saturating_sub(2 + clipped_ph.chars().count());
+            let clipped_ph: String = ph.chars().take(box_w.saturating_sub(3)).collect();
+            let pad = box_w.saturating_sub(2 + clipped_ph.chars().count());
             if p.enabled {
                 out.push_str(&format!(
-                    "\x1b[{r};1H\x1b[2K{bg}{bar} \x1b[38;5;242m{clipped_ph}\x1b[0m{bg}{}{rst}",
+                    "\x1b[{r};1H\x1b[2K\x1b[{r};{left_col}H{bg}{bar} \x1b[38;5;242m{clipped_ph}\x1b[0m{bg}{}{rst}",
                     " ".repeat(pad)
                 ));
             } else {
-                out.push_str(&format!("\x1b[{r};1H\x1b[2K{bar} {clipped_ph}"));
+                out.push_str(&format!(
+                    "\x1b[{r};1H\x1b[2K\x1b[{r};{left_col}H{bar} {clipped_ph}"
+                ));
             }
         } else {
-            let clipped: String = line_txt.chars().take(cols.saturating_sub(3)).collect();
-            let pad = cols.saturating_sub(2 + clipped.chars().count());
+            let clipped: String = line_txt.chars().take(box_w.saturating_sub(2)).collect();
+            let pad = box_w.saturating_sub(2 + clipped.chars().count());
             out.push_str(&format!(
-                "\x1b[{r};1H\x1b[2K{bg}{bar} {clipped}{}{rst}",
+                "\x1b[{r};1H\x1b[2K\x1b[{r};{left_col}H{bg}{bar} {clipped}{}{rst}",
                 " ".repeat(pad)
             ));
         }
@@ -2048,11 +2098,15 @@ fn redraw_stock_dock_screen(
 
     let meta_row = rows.saturating_sub(1).max(input_first_row + input_h);
     let meta_rendered =
-        render_stock_composer_meta_row(p, cfg, cols, ctx.rpm_used, ctx.rpm_limit, leader_pending);
-    out.push_str(&format!("\x1b[{meta_row};1H\x1b[2K{meta_rendered}"));
+        render_stock_composer_meta_row(p, cfg, box_w, ctx.rpm_used, ctx.rpm_limit, leader_pending);
+    out.push_str(&format!(
+        "\x1b[{meta_row};1H\x1b[2K\x1b[{meta_row};{left_col}H{meta_rendered}"
+    ));
 
-    let footer_rendered = render_stock_footer_line(p, cwd, cfg, cols);
-    out.push_str(&format!("\x1b[{rows};1H\x1b[2K{footer_rendered}"));
+    let footer_rendered = render_stock_footer_line(p, cwd, cfg, box_w);
+    out.push_str(&format!(
+        "\x1b[{rows};1H\x1b[2K\x1b[{rows};{left_col}H{footer_rendered}"
+    ));
 
     if palette_open {
         let items = matching_palette_commands(palette_query);
@@ -2061,7 +2115,16 @@ fn redraw_stock_dock_screen(
         } else {
             format!("COMMAND PALETTE: {palette_query}")
         };
-        render_upward_overlay(p, &mut out, composer_top, cols, &title, &items, suggest_idx);
+        render_upward_overlay(
+            p,
+            &mut out,
+            composer_top,
+            left_col,
+            box_w,
+            &title,
+            &items,
+            suggest_idx,
+        );
     } else {
         let matches = matching_slash_commands(buf);
         if !matches.is_empty() {
@@ -2069,7 +2132,8 @@ fn redraw_stock_dock_screen(
                 p,
                 &mut out,
                 composer_top,
-                cols,
+                left_col,
+                box_w,
                 "SLASH COMMANDS",
                 &matches,
                 suggest_idx,
@@ -2079,7 +2143,8 @@ fn redraw_stock_dock_screen(
 
     let vis_row = comp_layout.cursor_row.saturating_sub(win_start);
     let term_cursor_row = input_first_row + vis_row;
-    let term_cursor_col = (3 + comp_layout.cursor_col).min(cols);
+    let term_cursor_col =
+        (left_col + 2 + comp_layout.cursor_col).min(left_col + box_w.saturating_sub(1));
     out.push_str(&format!("\x1b[{term_cursor_row};{term_cursor_col}H"));
 
     if refresh_region
@@ -2113,6 +2178,7 @@ fn read_prompt_tty_docked(
     let mut palette_query = String::new();
     let mut leader_pending = false;
     let mut had_overlay = false;
+    let mut last_size = terminal_size();
 
     macro_rules! redraw_dock {
         ($refresh:expr) => {
@@ -2155,8 +2221,27 @@ fn read_prompt_tty_docked(
         if EXIT_ON_SIGINT.load(Ordering::SeqCst) {
             return PromptOutcome::Exit;
         }
-        let Some(b) = read_raw_byte() else {
-            return PromptOutcome::Exit;
+        let b = match poll_raw_byte_timeout(120) {
+            PollByte::Byte(byte) => {
+                let cur_size = terminal_size();
+                if cur_size != last_size {
+                    last_size = cur_size;
+                    redraw_dock!(true);
+                }
+                byte
+            }
+            PollByte::Timeout => {
+                let cur_size = terminal_size();
+                if cur_size != last_size {
+                    last_size = cur_size;
+                    let mut out = io::stdout().lock();
+                    let _ = out.write_all(b"\x1b[2J\x1b[H");
+                    let _ = out.flush();
+                    redraw_dock!(true);
+                }
+                continue;
+            }
+            PollByte::Eof => return PromptOutcome::Exit,
         };
 
         if leader_pending {
