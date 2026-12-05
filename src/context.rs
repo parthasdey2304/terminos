@@ -8,17 +8,36 @@ const MAX_SESSION_CONTEXT_CHARS: usize = 950;
 
 pub fn redact_secrets(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    let mut prev_was_bearer = false;
     for word in text.split_inclusive(char::is_whitespace) {
         let trimmed = word.trim();
         let lower = trimmed.to_ascii_lowercase();
-        if trimmed.starts_with("AIza") && trimmed.len() >= 16 {
-            let ws = &word[trimmed.len()..];
+        let ws = &word[trimmed.len()..];
+        let is_prefixed_secret = (trimmed.starts_with("AIza") && trimmed.len() >= 16)
+            || (trimmed.starts_with("sk-ant-") && trimmed.len() >= 16)
+            || (trimmed.starts_with("sk-") && trimmed.len() >= 16)
+            || (trimmed.starts_with("ghp_") && trimmed.len() >= 16)
+            || (trimmed.starts_with("github_pat_") && trimmed.len() >= 20)
+            || (trimmed.starts_with("xoxb-") && trimmed.len() >= 16);
+
+        if prev_was_bearer && trimmed.len() >= 12 {
+            out.push_str("[REDACTED_TOKEN]");
+            out.push_str(ws);
+            prev_was_bearer = false;
+            continue;
+        }
+        prev_was_bearer = lower == "bearer";
+
+        if is_prefixed_secret {
             out.push_str("[REDACTED_KEY]");
             out.push_str(ws);
         } else if (lower.contains("api_key=")
             || lower.contains("token=")
+            || lower.contains("secret=")
             || lower.contains("password=")
-            || trimmed.contains("AIza"))
+            || trimmed.contains("AIza")
+            || trimmed.contains("sk-ant-")
+            || trimmed.contains("sk-"))
             && trimmed.contains('=')
         {
             let eq = word.find('=').unwrap_or(0);
@@ -26,9 +45,12 @@ pub fn redact_secrets(text: &str) -> String {
             out.push_str(&word[..=eq]);
             out.push_str("[REDACTED]");
             out.push_str(&word[ws_start..]);
-        } else if let Some(idx) = trimmed.find("AIza") {
+        } else if let Some(idx) = trimmed
+            .find("AIza")
+            .or_else(|| trimmed.find("sk-ant-"))
+            .or_else(|| trimmed.find("ghp_"))
+        {
             if trimmed.len() - idx >= 16 {
-                let ws = &word[trimmed.len()..];
                 out.push_str(&trimmed[..idx]);
                 out.push_str("[REDACTED_KEY]");
                 out.push_str(ws);
@@ -71,7 +93,7 @@ pub fn read_terminal_session_context() -> String {
 fn read_distro_pretty_name() -> String {
     #[cfg(windows)]
     {
-        return format!("Windows (native/{})", env::consts::ARCH);
+        format!("Windows (native/{})", env::consts::ARCH)
     }
     #[cfg(not(windows))]
     {

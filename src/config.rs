@@ -1,10 +1,13 @@
-use crate::models::{find_model_by_id, ALLOWED_MODELS, DEFAULT_MODEL_ID};
+use crate::models::{
+    find_resolved_model, CustomModelEntry, ProviderKind, ResolvedModel, ALLOWED_MODELS,
+    DEFAULT_MODEL_ID,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const DEFAULT_API_BASE_URL: &str = "https://generativelanguage.googleapis.com";
 
@@ -21,6 +24,70 @@ impl AccessMode {
         match self {
             AccessMode::Ask => "Ask (Y/N)",
             AccessMode::AutoPilot => "Auto Pilot",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum UiMode {
+    #[default]
+    OpenCode,
+    Minimal,
+    Split,
+    Custom,
+}
+
+impl UiMode {
+    pub fn id(self) -> &'static str {
+        match self {
+            UiMode::OpenCode => "opencode",
+            UiMode::Minimal => "minimal",
+            UiMode::Split => "split",
+            UiMode::Custom => "custom",
+        }
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            UiMode::OpenCode => "OpenCode",
+            UiMode::Minimal => "Minimal",
+            UiMode::Split => "Split Pane",
+            UiMode::Custom => "Custom JSON",
+        }
+    }
+
+    pub fn from_str_loose(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "1" | "opencode" | "open-code" | "default" => Some(UiMode::OpenCode),
+            "2" | "minimal" | "plain" | "classic" => Some(UiMode::Minimal),
+            "3" | "split" | "split-pane" | "sidebar" => Some(UiMode::Split),
+            "4" | "custom" | "theme" => Some(UiMode::Custom),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentMode {
+    Plan,
+    #[default]
+    Build,
+}
+
+impl AgentMode {
+    pub fn display_name(self) -> &'static str {
+        match self {
+            AgentMode::Plan => "PLAN",
+            AgentMode::Build => "BUILD",
+        }
+    }
+
+    pub fn toggle(self) -> Self {
+        match self {
+            AgentMode::Plan => AgentMode::Build,
+            AgentMode::Build => AgentMode::Plan,
         }
     }
 }
@@ -43,12 +110,32 @@ pub struct RateLimitConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
+    #[serde(default = "default_provider_id")]
+    pub active_provider: String,
     pub active_model: String,
     pub model_limits: BTreeMap<String, RateLimitConfig>,
     #[serde(default)]
     pub api_base_url: Option<String>,
     #[serde(default)]
+    pub provider_base_urls: BTreeMap<String, String>,
+    #[serde(default)]
+    pub custom_models: Vec<CustomModelEntry>,
+    #[serde(default)]
     pub access_mode: AccessMode,
+    #[serde(default)]
+    pub ui_mode: UiMode,
+    #[serde(default)]
+    pub custom_ui_theme: Option<String>,
+    #[serde(default)]
+    pub agent_mode: AgentMode,
+    #[serde(default)]
+    pub high_contrast: bool,
+    #[serde(default)]
+    pub external_hooks_enabled: bool,
+}
+
+fn default_provider_id() -> String {
+    "gemini".to_string()
 }
 
 impl Default for Config {
@@ -64,18 +151,30 @@ impl Default for Config {
             );
         }
         Self {
+            active_provider: default_provider_id(),
             active_model: DEFAULT_MODEL_ID.to_string(),
             model_limits,
             api_base_url: None,
+            provider_base_urls: BTreeMap::new(),
+            custom_models: Vec::new(),
             access_mode: AccessMode::Ask,
+            ui_mode: UiMode::OpenCode,
+            custom_ui_theme: None,
+            agent_mode: AgentMode::Build,
+            high_contrast: false,
+            external_hooks_enabled: false,
         }
     }
 }
 
 impl Config {
     pub fn normalize(&mut self) {
-        if find_model_by_id(&self.active_model).is_none() {
+        if let Some(resolved) = find_resolved_model(&self.active_model, &self.custom_models) {
+            self.active_model = resolved.id;
+            self.active_provider = resolved.provider_id;
+        } else {
             self.active_model = DEFAULT_MODEL_ID.to_string();
+            self.active_provider = default_provider_id();
         }
         for m in ALLOWED_MODELS {
             self.model_limits
@@ -85,20 +184,33 @@ impl Config {
                     tpm: m.default_tpm,
                 });
         }
+        for cm in &self.custom_models {
+            self.model_limits
+                .entry(cm.id.clone())
+                .or_insert(RateLimitConfig {
+                    rpm: cm.rpm.max(1),
+                    tpm: cm.tpm.max(1_000),
+                });
+        }
+    }
+
+    pub fn active_resolved_model(&self) -> ResolvedModel {
+        find_resolved_model(&self.active_model, &self.custom_models)
+            .unwrap_or_else(|| ResolvedModel::from(&ALLOWED_MODELS[0]))
     }
 
     pub fn limits_for(&self, model_id: &str) -> RateLimitConfig {
         if let Some(cfg) = self.model_limits.get(model_id) {
             return cfg.clone();
         }
-        if let Some(spec) = find_model_by_id(model_id) {
+        if let Some(spec) = find_resolved_model(model_id, &self.custom_models) {
             return RateLimitConfig {
                 rpm: spec.default_rpm,
                 tpm: spec.default_tpm,
             };
         }
         RateLimitConfig {
-            rpm: 5,
+            rpm: 15,
             tpm: 250_000,
         }
     }
@@ -117,6 +229,30 @@ impl Config {
             }
         }
         DEFAULT_API_BASE_URL.to_string()
+    }
+
+    pub fn effective_provider_base_url(&self, model: &ResolvedModel) -> String {
+        if let Ok(v) = env::var("TERMINOS_API_BASE_URL") {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                return trimmed.trim_end_matches('/').to_string();
+            }
+        }
+        if let Some(url) = self.provider_base_urls.get(&model.provider_id) {
+            let trimmed = url.trim();
+            if !trimmed.is_empty() {
+                return trimmed.trim_end_matches('/').to_string();
+            }
+        }
+        if model.provider == ProviderKind::Gemini {
+            if let Some(ref url) = self.api_base_url {
+                let trimmed = url.trim();
+                if !trimmed.is_empty() {
+                    return trimmed.trim_end_matches('/').to_string();
+                }
+            }
+        }
+        model.base_url.trim_end_matches('/').to_string()
     }
 }
 
@@ -176,7 +312,16 @@ pub fn memory_db_path() -> PathBuf {
     data_dir().join("memory.db")
 }
 
-pub fn ensure_private_dir(path: &PathBuf) -> io::Result<()> {
+pub fn ensure_private_dir(path: &Path) -> io::Result<()> {
+    if path.exists() {
+        let meta = fs::symlink_metadata(path)?;
+        if meta.file_type().is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "refusing symlinked terminOS config directory",
+            ));
+        }
+    }
     fs::create_dir_all(path)?;
     #[cfg(unix)]
     {
@@ -186,8 +331,23 @@ pub fn ensure_private_dir(path: &PathBuf) -> io::Result<()> {
     Ok(())
 }
 
+fn ensure_not_symlink(path: &Path) -> io::Result<()> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("refusing symlinked path {}", path.display()),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn load_config() -> Config {
     let path = config_path();
+    if ensure_not_symlink(&path).is_err() {
+        return Config::default();
+    }
     let mut cfg = match fs::read_to_string(&path) {
         Ok(raw) => serde_json::from_str::<Config>(&raw).unwrap_or_default(),
         Err(_) => Config::default(),
@@ -200,6 +360,7 @@ pub fn save_config(cfg: &Config) -> io::Result<()> {
     let dir = config_dir();
     ensure_private_dir(&dir)?;
     let path = config_path();
+    ensure_not_symlink(&path)?;
     let json = serde_json::to_string_pretty(cfg)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     fs::write(&path, format!("{json}\n"))?;
@@ -211,8 +372,58 @@ pub fn save_config(cfg: &Config) -> io::Result<()> {
     Ok(())
 }
 
-pub fn load_api_key() -> Option<String> {
-    for var in ["TERMINOS_GEMINI_API_KEY", "GEMINI_API_KEY"] {
+pub fn provider_env_vars(provider_id: &str) -> Vec<String> {
+    let norm = provider_id
+        .trim()
+        .to_ascii_uppercase()
+        .replace(['-', '.'], "_");
+    let mut vars = vec![format!("TERMINOS_{norm}_API_KEY")];
+    match norm.as_str() {
+        "GEMINI" => vars.push("GEMINI_API_KEY".to_string()),
+        "ANTHROPIC" => vars.push("ANTHROPIC_API_KEY".to_string()),
+        "OPENAI" => vars.push("OPENAI_API_KEY".to_string()),
+        "OPENROUTER" => vars.push("OPENROUTER_API_KEY".to_string()),
+        _ => vars.push(format!("{norm}_API_KEY")),
+    }
+    vars
+}
+
+fn canonical_cred_key(provider_id: &str) -> String {
+    let norm = provider_id
+        .trim()
+        .to_ascii_uppercase()
+        .replace(['-', '.'], "_");
+    format!("TERMINOS_{norm}_API_KEY")
+}
+
+fn parse_credentials_map(raw: &str) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for line in raw.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cleaned = line.strip_prefix("export ").unwrap_or(line).trim();
+        if let Some((k, v)) = cleaned.split_once('=') {
+            let key_name = k.trim().to_ascii_uppercase();
+            let val = v.trim().trim_matches('"').trim_matches('\'').trim();
+            if !val.is_empty() {
+                map.insert(key_name, val.to_string());
+            }
+        } else {
+            let val = cleaned.trim_matches('"').trim_matches('\'').trim();
+            if !val.is_empty() {
+                map.entry("TERMINOS_GEMINI_API_KEY".to_string())
+                    .or_insert_with(|| val.to_string());
+            }
+        }
+    }
+    map
+}
+
+pub fn load_provider_api_key(provider_id: &str) -> Option<String> {
+    let vars = provider_env_vars(provider_id);
+    for var in &vars {
         if let Ok(val) = env::var(var) {
             let trimmed = val.trim();
             if !trimmed.is_empty() {
@@ -221,46 +432,78 @@ pub fn load_api_key() -> Option<String> {
         }
     }
     let cred_path = credentials_path();
+    if ensure_not_symlink(&cred_path).is_err() {
+        return None;
+    }
     if let Ok(raw) = fs::read_to_string(cred_path) {
-        for line in raw.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            if let Some(rest) = line
-                .strip_prefix("TERMINOS_GEMINI_API_KEY=")
-                .or_else(|| line.strip_prefix("GEMINI_API_KEY="))
-                .or_else(|| line.strip_prefix("export TERMINOS_GEMINI_API_KEY="))
-                .or_else(|| line.strip_prefix("export GEMINI_API_KEY="))
-            {
-                let key = rest.trim().trim_matches('"').trim_matches('\'').trim();
-                if !key.is_empty() {
-                    return Some(key.to_string());
-                }
-            } else if !line.contains('=') {
-                let key = line.trim_matches('"').trim_matches('\'').trim();
-                if !key.is_empty() {
-                    return Some(key.to_string());
-                }
+        let map = parse_credentials_map(&raw);
+        for var in &vars {
+            if let Some(v) = map.get(var) {
+                return Some(v.clone());
             }
         }
     }
     None
 }
 
-#[allow(dead_code)]
-pub fn save_api_key(key: &str) -> io::Result<()> {
+pub fn save_provider_api_key(provider_id: &str, key: &str) -> io::Result<()> {
     let dir = config_dir();
     ensure_private_dir(&dir)?;
     let path = credentials_path();
+    ensure_not_symlink(&path)?;
+    let mut map = if let Ok(raw) = fs::read_to_string(&path) {
+        parse_credentials_map(&raw)
+    } else {
+        BTreeMap::new()
+    };
     let clean = key.trim();
-    fs::write(&path, format!("TERMINOS_GEMINI_API_KEY={clean}\n"))?;
+    let var_name = canonical_cred_key(provider_id);
+    if clean.is_empty() {
+        map.remove(&var_name);
+    } else {
+        map.insert(var_name, clean.to_string());
+    }
+    let mut out = String::new();
+    for (k, v) in &map {
+        out.push_str(&format!("{k}={v}\n"));
+    }
+    fs::write(&path, out)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
     }
     Ok(())
+}
+
+pub fn configured_provider_keys() -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for provider in ["gemini", "anthropic", "openai", "openrouter", "ollama"] {
+        if let Some(k) = load_provider_api_key(provider) {
+            out.insert(provider.to_string(), mask_api_key(&k));
+        }
+    }
+    if let Ok(raw) = fs::read_to_string(credentials_path()) {
+        for (k, v) in parse_credentials_map(&raw) {
+            let pid = k
+                .strip_prefix("TERMINOS_")
+                .unwrap_or(&k)
+                .strip_suffix("_API_KEY")
+                .unwrap_or(&k)
+                .to_ascii_lowercase();
+            out.entry(pid).or_insert_with(|| mask_api_key(&v));
+        }
+    }
+    out
+}
+
+pub fn load_api_key() -> Option<String> {
+    load_provider_api_key("gemini")
+}
+
+#[allow(dead_code)]
+pub fn save_api_key(key: &str) -> io::Result<()> {
+    save_provider_api_key("gemini", key)
 }
 
 pub fn mask_api_key(key: &str) -> String {
@@ -289,18 +532,33 @@ mod tests {
     }
 
     #[test]
-    fn default_config_has_only_three_models() {
+    fn default_config_includes_all_curated_models_and_opencode_ui() {
         let cfg = Config::default();
+        assert_eq!(cfg.active_provider, "gemini");
         assert_eq!(cfg.active_model, "gemini-3.5-flash-lite");
         assert_eq!(cfg.access_mode, AccessMode::Ask);
-        assert_eq!(cfg.model_limits.len(), 3);
+        assert_eq!(cfg.ui_mode, UiMode::OpenCode);
+        assert_eq!(cfg.agent_mode, AgentMode::Build);
+        assert_eq!(cfg.model_limits.len(), ALLOWED_MODELS.len());
         assert_eq!(cfg.limits_for("gemini-3.5-flash-lite").rpm, 15);
         assert_eq!(cfg.limits_for("gemini-3.8-flash").rpm, 5);
         assert_eq!(cfg.limits_for("gemini-4-hydrogen").rpm, 5);
     }
 
     #[test]
-    fn access_mode_resolution_and_backward_compat() {
+    fn parses_multi_provider_credentials_and_preserves_legacy() {
+        let raw = "GEMINI_API_KEY=AIzaGemini123456\nexport TERMINOS_ANTHROPIC_API_KEY=\"sk-ant-abc123\"\nTERMINOS_OPENAI_API_KEY='sk-openai-xyz'\n";
+        let map = parse_credentials_map(raw);
+        assert_eq!(map.get("GEMINI_API_KEY").unwrap(), "AIzaGemini123456");
+        assert_eq!(
+            map.get("TERMINOS_ANTHROPIC_API_KEY").unwrap(),
+            "sk-ant-abc123"
+        );
+        assert_eq!(map.get("TERMINOS_OPENAI_API_KEY").unwrap(), "sk-openai-xyz");
+    }
+
+    #[test]
+    fn access_and_ui_mode_resolution_and_backward_compat() {
         assert_eq!(resolve_access_choice("1"), Some(AccessMode::Ask));
         assert_eq!(resolve_access_choice("ask"), Some(AccessMode::Ask));
         assert_eq!(resolve_access_choice("2"), Some(AccessMode::AutoPilot));
@@ -310,8 +568,16 @@ mod tests {
         );
         assert_eq!(resolve_access_choice("invalid"), None);
 
+        assert_eq!(UiMode::from_str_loose("opencode"), Some(UiMode::OpenCode));
+        assert_eq!(UiMode::from_str_loose("minimal"), Some(UiMode::Minimal));
+        assert_eq!(UiMode::from_str_loose("split"), Some(UiMode::Split));
+        assert_eq!(UiMode::from_str_loose("custom"), Some(UiMode::Custom));
+
         let legacy = r#"{"active_model":"gemini-3.8-flash","model_limits":{}}"#;
-        let parsed: Config = serde_json::from_str(legacy).unwrap();
+        let mut parsed: Config = serde_json::from_str(legacy).unwrap();
+        parsed.normalize();
         assert_eq!(parsed.access_mode, AccessMode::Ask);
+        assert_eq!(parsed.ui_mode, UiMode::OpenCode);
+        assert_eq!(parsed.active_provider, "gemini");
     }
 }

@@ -59,7 +59,13 @@ On **Windows**, terminOS runs **natively without WSL**: type familiar Linux comm
 - **Numbered `history` & `!N` Recall**: Run `history` (or `/history`) to list numbered entries — **green** for direct code/commands (`python main.py`, `bun create vite myapp`) and **blue** for Gemini prompts — and type `!34` + `Enter` to print and run entry #34.
 - **VS Code-Style Mouse Hover Tooltips**: Pointing your mouse at any command keyword opens a compact ~40-col tooltip rectangle above it showing 1–2 lines of usage; moving the mouse onto the tooltip expands it with a syntax-colored example and sample output (using built-in docs or Gemini fallback).
 - **Safe Screen vs. Memory Clearing (`/clear` vs `/clear-memory`)**: `/clear` clears only the visible terminal workspace while preserving your long-term SQLite memory; `/clear-memory` explicitly erases stored memory chunks.
-- **Ultra-Low Memory Footprint (<50 MB RAM)**: Compiled with `opt-level = "z"`, full LTO, and stripped symbols (~2.9 MB binary, ~4–5 MB peak RSS).
+- **Ultra-Low Memory Footprint (<50 MB RAM)**: Compiled with `opt-level = "z"`, full LTO, and stripped symbols (~2.97 MB binary, `< 15 MB` peak RSS even with 400+ ECC skills indexed via SQLite progressive disclosure).
+- **Configurable 4-Mode OpenCode / Antigravity UI (`/ui`)**: Choose `opencode` (default bordered cards + bottom composer + status footer while preserving terminOS's top logo & top-to-bottom stream), `minimal`, `split` (live sidebar for Todos, ECC, MCPs, Modified Files), or `custom` declarative JSON themes (`/ui template <name>`).
+- **Antigravity-Style Live Working Phase & AI Todo Checklist**: Displays active model phases (`[Getting info]`, `[Planning]`, `[Working]`, `[Security check]`, `[Commit to GitHub]`) and live todo badges (`{listed}`, `{working}`, `{done}`, `{security check}`, `{commit to GitHub}`, `{failed}`).
+- **Multi-Provider Models & Per-Provider API Keys (`/model`, `/connect`)**: Supports Google Gemini, Anthropic Claude, OpenAI, OpenRouter, Ollama, and custom OpenAI-compatible endpoints with per-provider `0600` credentials and `/model add`.
+- **Hybrid Agent Loop (`PLAN` vs `BUILD`)**: Direct shell commands execute instantaneously with zero API calls; natural language and `/workflows` run a multi-turn tool-calling agent (`read_file`, `write_file`, `edit_file`, `glob`, `grep`, `run_command`, `todo_write`, `load_skill`, `run_subagent`, `mcp_call`).
+- **Pure-Rust ECC Auto-Discovery, Hooks & Lazy MCP Client**: Automatically indexes skills, rules, agents, and workflows from `.agents/`, `.claude/`, `.gemini/`, `~/.gemini/config/plugins/ecc/`, and `~/.config/terminos/` into SQLite; enforces native Rust `PreToolUse`/`PostToolUse` guardrails (`/hooks`); and connects to stdio/HTTP MCP servers lazily (`/mcp`).
+- **Built-in TDD, Security Audit, A11y & Eval Harness**: Run `/plan`, `/orch-add-feature`, `/tdd`, `/build-fix`, `/code-review`, `/security-scan` (zero-skip audit), `/a11y-audit` (WCAG 2.2 AA), `/eval` (`pass@1`, `pass@k`, `pass^k`), and `/pr`.
 - **Two Permission Modes (`/access`)**:
   1. **Ask (`Y/N`)** *(default)* — Auto-executes normal workspace commands; prompts `[y/N]` for destructive, privileged, or outside-CWD commands (`rm -rf`, `sudo`, `dd`, `mkfs`, `Remove-Item -Recurse -Force`, `diskpart`, `reg delete`, etc.).
   2. **Auto Pilot** — Executes all generated commands directly without `[y/N]` prompts.
@@ -167,14 +173,18 @@ terminos can you please make the 2 files bashfile.sh and hello.sh into executabl
 
 | Command | Action |
 | :--- | :--- |
-| `/model` | Switch between Gemini 3.5 Flash lite, Gemini 3.8 Flash, and Gemini 4 Hydrogen |
+| `/plan` / `/build` | Switch between read-only `PLAN` (Gate 1 approval) and `BUILD` mode (`Ctrl+P` toggles) |
+| `/ui` | Switch UI layout (`opencode`, `minimal`, `split`, `custom <name>`, `template <name>`, `contrast`) |
+| `/model` / `/connect` | Switch/add models across Gemini, Anthropic, OpenAI, OpenRouter, Ollama & save `0600` keys |
 | `/access` | Toggle `Ask (Y/N)` vs `Auto Pilot` |
-| `/status` | Show active model, access mode, RPM/TPM limits, and DB stats |
-| `/memory [query]` | Inspect or search chunked SQLite FTS5 memory |
-| `/clear` | Clear visible screen workspace (keeps memory intact) |
-| `/clear-memory` | Erase persisted long-term memory chunks |
-| `/help` | Show slash commands & shortcuts (`Tab`, mouse wheel, `Ctrl+C`) |
-| `/exit` / `Ctrl+C` | Exit workspace cleanly and restore original terminal screen |
+| `/plugin` / `/skill` / `/rule` / `/agent` / `/workflow` | Search, load, add, or toggle ECC plugins, skills, rules, subagents & workflows |
+| `/hooks` / `/mcp` | Inspect/toggle lifecycle hooks and manage stdio/HTTP MCP servers |
+| `/tdd` / `/build-fix` / `/code-review` / `/orch-add-feature` | Run ECC TDD, build verification, code review & feature pipelines |
+| `/security-scan` / `/a11y-audit` / `/eval` / `/pr` | Zero-skip security audit, WCAG 2.2 AA check, `pass@k`/`pass^k` evals & PR flow |
+| `/status` / `/compact` | Show active provider, model, ECC/MCP stats, or compact context |
+| `/memory [query]` / `/history` | Inspect/search FTS5 memory or numbered history (`!N` recall) |
+| `/clear` / `/clear-memory` | Clear visible screen workspace (keeps memory) or erase persisted memory |
+| `/help` / `/exit` / `Ctrl+C` | Show help or exit workspace cleanly and restore original terminal screen |
 
 ---
 

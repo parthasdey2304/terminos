@@ -1,25 +1,37 @@
+mod agent;
+mod commands;
 mod config;
 mod context;
+mod ecc;
+mod evals;
 mod executor;
 mod gemini;
+mod hooks;
 mod hover_docs;
+mod mcp;
 mod memory;
 mod models;
 mod path_complete;
+mod provider;
 mod rate_limit;
 mod safety;
+mod security_audit;
 mod shell_detect;
+mod subagent;
+mod theme;
+mod tools;
 mod tui;
 mod ui;
 mod win_translate;
 
+use agent::AgentSession;
 use config::{
-    config_path, credentials_path, load_api_key, load_config, mask_api_key, memory_db_path,
-    resolve_access_choice, save_api_key, save_config, AccessMode, Config,
+    credentials_path, load_api_key, load_config, memory_db_path, resolve_access_choice,
+    save_api_key, save_config, AccessMode, AgentMode, Config,
 };
 use context::redact_secrets;
 use memory::{format_relative_age, now_unix_secs, strip_ansi, MemoryStore};
-use models::{find_model_by_id, resolve_model_choice, ALLOWED_MODELS, DEFAULT_MODEL_ID};
+use models::{find_model_by_id, ALLOWED_MODELS};
 use rate_limit::{
     current_usage, estimate_tokens, finalize_tokens, reserve_slot, rollback_reservation,
 };
@@ -65,19 +77,70 @@ fn main() -> ExitCode {
         (args[0].clone(), args[1..].join(" "))
     };
 
+    let cwd_init = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let _ = ecc::sync_ecc_index(&mut store, &cwd_init);
+
     match first.as_str() {
         "--help" | "-h" | "/help" => {
-            print_help(&palette);
+            commands::print_help_multi(&palette);
             ExitCode::SUCCESS
         }
         "--version" | "-V" => {
             println!("terminos {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        "/model" => handle_model_cmd(&palette, &mut cfg, &rest, true),
+        "/model" => commands::handle_model_cmd_multi(&palette, &mut cfg, &rest, true),
+        "/connect" => {
+            let _ = commands::handle_connect_cmd(&palette, &rest);
+            ExitCode::SUCCESS
+        }
+        "/ui" => {
+            let _ = commands::handle_ui_cmd(&palette, &mut cfg, &rest);
+            ExitCode::SUCCESS
+        }
+        "/plan" => {
+            cfg.agent_mode = AgentMode::Plan;
+            let _ = save_config(&cfg);
+            println!("{}", palette.amber("✓ Agent mode: PLAN (read-only)"));
+            if !rest.is_empty() {
+                let mut cwd = cwd_init;
+                let mut session = AgentSession::new();
+                let session_log = context::read_terminal_session_context();
+                let _ = commands::run_harness_agent(
+                    &palette,
+                    &mut cfg,
+                    &mut store,
+                    &mut session,
+                    &mut cwd,
+                    &session_log,
+                    &rest,
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        "/build" => {
+            cfg.agent_mode = AgentMode::Build;
+            let _ = save_config(&cfg);
+            println!("{}", palette.emerald("✓ Agent mode: BUILD"));
+            if !rest.is_empty() {
+                let mut cwd = cwd_init;
+                let mut session = AgentSession::new();
+                let session_log = context::read_terminal_session_context();
+                let _ = commands::run_harness_agent(
+                    &palette,
+                    &mut cfg,
+                    &mut store,
+                    &mut session,
+                    &mut cwd,
+                    &session_log,
+                    &rest,
+                );
+            }
+            ExitCode::SUCCESS
+        }
         "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
         "/status" => {
-            handle_status_cmd(&palette, &cfg, &store, &db_path);
+            commands::handle_status_multi(&palette, &cfg, &store, &db_path, &cwd_init);
             ExitCode::SUCCESS
         }
         "/memory" => {
@@ -88,8 +151,41 @@ fn main() -> ExitCode {
             let _ = handle_history_cmd(&palette, &store);
             ExitCode::SUCCESS
         }
+        "/plugin" => {
+            let _ = commands::handle_plugin_cmd(&palette, &mut store, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "/skill" | "/rule" | "/agent" | "/workflow" => {
+            let kind = first.trim_start_matches('/');
+            let _ = commands::handle_ecc_item_cmd(&palette, &mut store, kind, &rest);
+            ExitCode::SUCCESS
+        }
+        "/hooks" => {
+            let _ = commands::handle_hooks_cmd(&palette, &mut cfg, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "/mcp" => {
+            let _ = commands::handle_mcp_cmd(&palette, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "/security-scan" => {
+            let _ = commands::handle_security_scan_cmd(&palette, &cwd_init);
+            ExitCode::SUCCESS
+        }
+        "/a11y-audit" => {
+            let _ = commands::handle_a11y_audit_cmd(&palette, &cwd_init);
+            ExitCode::SUCCESS
+        }
+        "/eval" => {
+            let _ = commands::handle_eval_cmd(&palette, &cfg, &mut store, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "/build-fix" => {
+            let _ = commands::run_build_fix_quick(&palette, &cwd_init);
+            ExitCode::SUCCESS
+        }
         "/clear" => {
-            handle_clear_screen_cmd(&palette, &cfg, &store, &db_path);
+            handle_clear_screen_cmd(&palette, &cfg, &store, &db_path, &cwd_init);
             ExitCode::SUCCESS
         }
         "/clear-memory" => {
@@ -98,8 +194,34 @@ fn main() -> ExitCode {
         }
         _ => {
             let prompt = args.join(" ");
-            let mut cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+            let mut cwd = cwd_init;
             let mut session_log = context::read_terminal_session_context();
+            if cfg.active_provider != "gemini" || first.starts_with('/') {
+                let mut session = AgentSession::new();
+                let effective_prompt = if first.starts_with('/') {
+                    let wf = first.trim_start_matches('/');
+                    let body = ecc::load_ecc_item_body(&store, "workflow", wf)
+                        .or_else(|_| ecc::load_ecc_item_body(&store, "skill", wf))
+                        .unwrap_or_default();
+                    if body.is_empty() {
+                        prompt
+                    } else {
+                        format!("[ECC WORKFLOW: /{wf}]\n{body}\n\nUSER INPUT: {rest}")
+                    }
+                } else {
+                    prompt
+                };
+                let _ = commands::run_harness_agent(
+                    &palette,
+                    &mut cfg,
+                    &mut store,
+                    &mut session,
+                    &mut cwd,
+                    &session_log,
+                    &effective_prompt,
+                );
+                return ExitCode::SUCCESS;
+            }
             let code = if shell_detect::is_terminal_statement(&prompt, &cwd) {
                 run_direct_command(
                     &palette,
@@ -218,22 +340,38 @@ fn current_logo_lines(
     cfg: &Config,
     store: &MemoryStore,
     db_path: &Path,
+    cwd: &Path,
 ) -> Vec<String> {
-    let active = find_model_by_id(&cfg.active_model).unwrap_or(&ALLOWED_MODELS[0]);
-    let limits = cfg.limits_for(active.id);
-    let (rpm_used, tpm_used) = current_usage(store.conn(), active.id);
+    let active = cfg.active_resolved_model();
+    let limits = cfg.limits_for(&active.id);
+    let rate_key = if active.provider_id == "gemini" {
+        active.id.clone()
+    } else {
+        format!("{}:{}", active.provider_id, active.id)
+    };
+    let (rpm_used, tpm_used) = current_usage(store.conn(), &rate_key);
     let stats = store.stats(Some(db_path)).ok();
     let chunks = stats.map(|s| s.chunk_count).unwrap_or(0);
+    let ecc_counts = store.ecc_counts();
+    let mcp_count = mcp::load_all_mcp_servers(cwd)
+        .into_iter()
+        .filter(|m| !m.config.disabled)
+        .count();
     logo_lines(
         p,
         &LogoInfo {
-            active_model: active.display_name,
+            active_provider: &active.provider_id,
+            active_model: &active.display_name,
+            agent_mode: cfg.agent_mode.display_name(),
+            ui_mode: cfg.ui_mode.id(),
             access_mode: cfg.access_mode.display_name(),
             rpm_used,
             rpm_limit: limits.rpm,
             tpm_used,
             tpm_limit: limits.tpm,
             chunk_count: chunks,
+            ecc_skills: ecc_counts.skills,
+            mcp_count,
         },
     )
 }
@@ -245,12 +383,15 @@ fn run_interactive(
     db_path: &Path,
 ) -> ExitCode {
     let is_tty = io::stdin().is_terminal() && io::stdout().is_terminal();
-    if is_tty && load_api_key().is_none() {
+    if is_tty && cfg.active_provider == "gemini" && load_api_key().is_none() {
         let _ = ensure_api_key_interactive(p);
     }
     let _alt_guard = AltScreenGuard::enter_if_tty(is_tty);
 
-    let initial_logo = current_logo_lines(p, cfg, store, db_path);
+    let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let _ = ecc::sync_ecc_index(store, &session_cwd);
+
+    let initial_logo = current_logo_lines(p, cfg, store, db_path, &session_cwd);
     for line in &initial_logo {
         println!("{line}");
     }
@@ -258,8 +399,8 @@ fn run_interactive(
     let mut scrollback = tui::Scrollback::new(initial_logo);
     let mut history: Vec<String> = store.recent_prompts(80);
     let mut numbered_history: Vec<memory::HistoryEntry> = store.list_prompt_history(200);
-    let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mut session_log = context::read_terminal_session_context();
+    let mut agent_session = AgentSession::new();
     let prompt_prefix = p.steel_bold("terminos❯");
 
     if is_tty {
@@ -270,6 +411,11 @@ fn run_interactive(
         if tui::EXIT_ON_SIGINT.load(std::sync::atomic::Ordering::SeqCst) {
             break;
         }
+        let footer_line = if is_tty {
+            commands::build_footer_status(cfg, store, &session_cwd)
+        } else {
+            String::new()
+        };
         let raw_line = if is_tty {
             match tui::read_prompt_tty(
                 p,
@@ -277,10 +423,22 @@ fn run_interactive(
                 &history,
                 &numbered_history,
                 &prompt_prefix,
+                &footer_line,
                 &session_cwd,
                 cfg,
             ) {
                 tui::PromptOutcome::Line(l) => l,
+                tui::PromptOutcome::ToggleMode => {
+                    cfg.agent_mode = cfg.agent_mode.toggle();
+                    let _ = save_config(cfg);
+                    let notice = p.cyan_cmd(&format!(
+                        "✓ Switched mode to {} (Ctrl+P)",
+                        cfg.agent_mode.display_name()
+                    ));
+                    println!("{notice}");
+                    scrollback.push_line(notice);
+                    continue;
+                }
                 tui::PromptOutcome::Exit => break,
             }
         } else {
@@ -344,8 +502,8 @@ fn run_interactive(
             let arg = parts.next().unwrap_or("").trim();
             match cmd {
                 "/exit" | "/quit" => break,
-                "/help" => print_help(p),
-                "/status" => handle_status_cmd(p, cfg, store, db_path),
+                "/help" => commands::print_help_multi(p),
+                "/status" => commands::handle_status_multi(p, cfg, store, db_path, &session_cwd),
                 "/memory" => handle_memory_cmd(p, store, arg),
                 "/history" => {
                     for l in handle_history_cmd(p, store) {
@@ -353,7 +511,7 @@ fn run_interactive(
                     }
                 }
                 "/clear" => {
-                    let fresh = current_logo_lines(p, cfg, store, db_path);
+                    let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
                     if is_tty {
                         let mut out = io::stdout().lock();
                         let _ = out.write_all(b"\x1b[H\x1b[J");
@@ -366,24 +524,232 @@ fn run_interactive(
                 }
                 "/clear-memory" => handle_clear_cmd(p, store),
                 "/model" => {
-                    let _ = handle_model_cmd(p, cfg, arg, true);
+                    let _ = commands::handle_model_cmd_multi(p, cfg, arg, true);
+                }
+                "/connect" => {
+                    for l in commands::handle_connect_cmd(p, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/ui" => {
+                    for l in commands::handle_ui_cmd(p, cfg, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/plan" => {
+                    cfg.agent_mode = AgentMode::Plan;
+                    let _ = save_config(cfg);
+                    let notice = p.amber("✓ Agent mode: PLAN (read-only + Gate 1 approval)");
+                    println!("{notice}");
+                    scrollback.push_line(notice);
+                    if !arg.is_empty() {
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            arg,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    }
+                }
+                "/build" => {
+                    cfg.agent_mode = AgentMode::Build;
+                    let _ = save_config(cfg);
+                    let notice = p.emerald("✓ Agent mode: BUILD (read/write/exec)");
+                    println!("{notice}");
+                    scrollback.push_line(notice);
+                    if !arg.is_empty() {
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            arg,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    }
                 }
                 "/access" => {
                     let _ = handle_access_cmd(p, cfg, arg, true);
                 }
-                _ => {
-                    let msg = p.amber(&format!(
-                        "[terminos] unknown slash command '{cmd}'. Type /help for options."
-                    ));
-                    eprintln!("{msg}");
+                "/plugin" => {
+                    for l in commands::handle_plugin_cmd(p, store, &session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/skill" | "/rule" | "/agent" | "/workflow" => {
+                    let kind = cmd.trim_start_matches('/');
+                    if kind == "agent" && arg.starts_with("run ") {
+                        let rest = arg.trim_start_matches("run ").trim();
+                        let mut sp = rest.splitn(2, char::is_whitespace);
+                        let role = sp.next().unwrap_or("research");
+                        let task = sp.next().unwrap_or("Inspect current directory");
+                        let model = cfg.active_resolved_model();
+                        match subagent::run_subagent_task(
+                            role,
+                            task,
+                            false,
+                            cfg,
+                            &model,
+                            store,
+                            &mut session_cwd,
+                        ) {
+                            Ok(rep) => {
+                                for line in rep.lines() {
+                                    let styled = p.steel_bold(line);
+                                    println!("{styled}");
+                                    scrollback.push_line(styled);
+                                }
+                            }
+                            Err(e) => {
+                                let msg = p.crimson(&format!("[subagent] {e}"));
+                                eprintln!("{msg}");
+                                scrollback.push_line(msg);
+                            }
+                        }
+                    } else if kind == "workflow" && arg.starts_with("run ") {
+                        let rest = arg.trim_start_matches("run ").trim();
+                        let mut sp = rest.splitn(2, char::is_whitespace);
+                        let wf = sp.next().unwrap_or("");
+                        let wf_args = sp.next().unwrap_or("");
+                        let body =
+                            ecc::load_ecc_item_body(store, "workflow", wf).unwrap_or_default();
+                        let wf_prompt = if body.is_empty() {
+                            format!("Run workflow /{wf}: {wf_args}")
+                        } else {
+                            format!("[ECC WORKFLOW: /{wf}]\n{body}\n\nUSER INPUT: {wf_args}")
+                        };
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            &wf_prompt,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    } else {
+                        for l in commands::handle_ecc_item_cmd(p, store, kind, arg) {
+                            scrollback.push_line(l);
+                        }
+                    }
+                }
+                "/hooks" => {
+                    for l in commands::handle_hooks_cmd(p, cfg, &session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/mcp" => {
+                    for l in commands::handle_mcp_cmd(p, &session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/security-scan" => {
+                    for l in commands::handle_security_scan_cmd(p, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/a11y-audit" => {
+                    for l in commands::handle_a11y_audit_cmd(p, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/eval" => {
+                    for l in commands::handle_eval_cmd(p, cfg, store, &session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/build-fix" => {
+                    for l in commands::run_build_fix_quick(p, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                    if !arg.is_empty() {
+                        let prompt = format!("Run build-fix for: {arg}");
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            &prompt,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    }
+                }
+                "/tdd" | "/code-review" | "/orch-add-feature" | "/pr" => {
+                    let wf_name = cmd.trim_start_matches('/');
+                    let body = ecc::load_ecc_item_body(store, "workflow", wf_name)
+                        .or_else(|_| ecc::load_ecc_item_body(store, "skill", wf_name))
+                        .unwrap_or_default();
+                    let prompt = if body.is_empty() {
+                        format!("Execute ECC /{wf_name} workflow for: {arg}")
+                    } else {
+                        format!("[ECC WORKFLOW: /{wf_name}]\n{body}\n\nTASK: {arg}")
+                    };
+                    for l in commands::run_harness_agent(
+                        p,
+                        cfg,
+                        store,
+                        &mut agent_session,
+                        &mut session_cwd,
+                        &session_log,
+                        &prompt,
+                    ) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/compact" => {
+                    let compacted = agent_session.compact_if_needed();
+                    let msg = if compacted {
+                        p.emerald("✓ Compacted conversation history.")
+                    } else {
+                        p.slate("Conversation history is already compact.")
+                    };
+                    println!("{msg}");
                     scrollback.push_line(msg);
+                }
+                _ => {
+                    let wf = cmd.trim_start_matches('/');
+                    if let Ok(body) = ecc::load_ecc_item_body(store, "workflow", wf)
+                        .or_else(|_| ecc::load_ecc_item_body(store, "skill", wf))
+                    {
+                        let prompt = format!("[ECC WORKFLOW: /{wf}]\n{body}\n\nUSER INPUT: {arg}");
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            &prompt,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    } else {
+                        let msg = p.amber(&format!(
+                            "[terminos] unknown slash command '{cmd}'. Type /help for options."
+                        ));
+                        eprintln!("{msg}");
+                        scrollback.push_line(msg);
+                    }
                 }
             }
             continue;
         }
 
         if is_tty && trimmed == "clear" {
-            let fresh = current_logo_lines(p, cfg, store, db_path);
+            let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
             let mut out = io::stdout().lock();
             let _ = out.write_all(b"\x1b[H\x1b[J");
             let _ = out.flush();
@@ -413,6 +779,18 @@ fn run_interactive(
                 false,
             );
             scrollback.push_captured(&captured);
+        } else if is_tty || cfg.active_provider != "gemini" {
+            for l in commands::run_harness_agent(
+                p,
+                cfg,
+                store,
+                &mut agent_session,
+                &mut session_cwd,
+                &session_log,
+                trimmed,
+            ) {
+                scrollback.push_line(l);
+            }
         } else {
             let (_, captured) =
                 execute_task_capture(p, cfg, store, trimmed, &mut session_cwd, &mut session_log);
@@ -957,100 +1335,6 @@ fn confirm_if_high_risk(p: &Palette, cfg: &Config, cmd: &str, cwd: &Path) -> boo
     }
 }
 
-fn handle_model_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: bool) -> ExitCode {
-    if !arg.trim().is_empty() {
-        return apply_model_selection(p, cfg, arg);
-    }
-
-    println!("{}", p.steel_bold("Available terminOS Models:"));
-    for (i, m) in ALLOWED_MODELS.iter().enumerate() {
-        let lim = cfg.limits_for(m.id);
-        let is_active = cfg.active_model.eq_ignore_ascii_case(m.id);
-        let marker = if is_active {
-            p.emerald("* active")
-        } else {
-            p.slate(" ")
-        };
-        let default_tag = if m.id == DEFAULT_MODEL_ID {
-            p.slate(" [default]")
-        } else {
-            String::new()
-        };
-        println!(
-            "  {} {}) {} ({}) — {} RPM / {} TPM {}",
-            marker,
-            i + 1,
-            p.cyan_cmd(m.display_name),
-            p.slate(m.id),
-            lim.rpm,
-            lim.tpm,
-            default_tag
-        );
-    }
-
-    if !allow_prompt {
-        return ExitCode::SUCCESS;
-    }
-
-    let stdin_is_tty = io::stdin().is_terminal();
-    print!(
-        "{}",
-        p.silver("Select model [1-3] (Enter to keep current): ")
-    );
-    let _ = io::stdout().flush();
-
-    let mut input = String::new();
-    match io::stdin().lock().read_line(&mut input) {
-        Ok(0) => {
-            if !stdin_is_tty {
-                // Non-interactive pipe with empty EOF: keep listing clean
-                println!();
-            }
-            ExitCode::SUCCESS
-        }
-        Ok(_) => {
-            let trimmed = input.trim();
-            if trimmed.is_empty() {
-                ExitCode::SUCCESS
-            } else {
-                apply_model_selection(p, cfg, trimmed)
-            }
-        }
-        Err(_) => ExitCode::SUCCESS,
-    }
-}
-
-fn apply_model_selection(p: &Palette, cfg: &mut Config, choice: &str) -> ExitCode {
-    if let Some(spec) = resolve_model_choice(choice) {
-        cfg.active_model = spec.id.to_string();
-        if let Err(e) = save_config(cfg) {
-            eprintln!(
-                "{}",
-                p.crimson(&format!("[terminos] failed to save config: {e}"))
-            );
-            return ExitCode::from(1);
-        }
-        let lim = cfg.limits_for(spec.id);
-        println!(
-            "{} {} ({}) — {} RPM / {} TPM",
-            p.emerald("✓ Active model:"),
-            p.cyan_cmd(spec.display_name),
-            spec.id,
-            lim.rpm,
-            lim.tpm
-        );
-        ExitCode::SUCCESS
-    } else {
-        eprintln!(
-            "{}",
-            p.crimson(
-                "[terminos] invalid model. Choose 1 (Gemini 3.5 Flash lite), 2 (Gemini 3.8 Flash), or 3 (Gemini 4 Hydrogen)."
-            )
-        );
-        ExitCode::from(1)
-    }
-}
-
 fn handle_access_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: bool) -> ExitCode {
     if !arg.trim().is_empty() {
         return apply_access_selection(p, cfg, arg);
@@ -1135,41 +1419,6 @@ fn apply_access_selection(p: &Palette, cfg: &mut Config, choice: &str) -> ExitCo
     }
 }
 
-fn handle_status_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &Path) {
-    let active = find_model_by_id(&cfg.active_model).unwrap_or(&ALLOWED_MODELS[0]);
-    let lim = cfg.limits_for(active.id);
-    let (rpm_used, tpm_used) = current_usage(store.conn(), active.id);
-    let masked_key = load_api_key()
-        .map(|k| mask_api_key(&k))
-        .unwrap_or_else(|| "(not set)".to_string());
-    let stats = store.stats(Some(db_path)).ok();
-
-    println!("{}", p.steel_bold("terminOS Status"));
-    println!(
-        "  model      : {} ({})",
-        p.cyan_cmd(active.display_name),
-        active.id
-    );
-    println!("  access     : {}", p.amber(cfg.access_mode.display_name()));
-    println!("  thinking   : {}", active.thinking_level);
-    println!(
-        "  rate limit : {}/{} RPM · {}/{} TPM (60s window)",
-        rpm_used, lim.rpm, tpm_used, lim.tpm
-    );
-    println!("  api key    : {}", masked_key);
-    println!("  config     : {}", config_path().display());
-    println!("  credentials: {}", credentials_path().display());
-    if let Some(s) = stats {
-        println!(
-            "  memory     : {} episodes, {} tiny chunks ({} bytes) at {}",
-            s.episode_count,
-            s.chunk_count,
-            s.db_bytes,
-            db_path.display()
-        );
-    }
-}
-
 fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
     let cwd = env::current_dir()
         .map(|d| d.to_string_lossy().into_owned())
@@ -1233,11 +1482,17 @@ fn handle_history_cmd(p: &Palette, store: &MemoryStore) -> Vec<String> {
     rendered
 }
 
-fn handle_clear_screen_cmd(p: &Palette, cfg: &Config, store: &MemoryStore, db_path: &Path) {
+fn handle_clear_screen_cmd(
+    p: &Palette,
+    cfg: &Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    cwd: &Path,
+) {
     let mut out = io::stdout().lock();
     let _ = out.write_all(b"\x1b[H\x1b[J");
     let _ = out.flush();
-    for l in current_logo_lines(p, cfg, store, db_path) {
+    for l in current_logo_lines(p, cfg, store, db_path, cwd) {
         println!("{l}");
     }
 }
@@ -1250,24 +1505,4 @@ fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) {
             p.crimson(&format!("[terminos] failed to clear memory: {e}"))
         ),
     }
-}
-
-fn print_help(p: &Palette) {
-    let title = if cfg!(windows) {
-        "terminOS — Secure Low-RAM Windows Terminal Agent"
-    } else {
-        "terminOS — Secure Low-RAM Linux Terminal Agent"
-    };
-    println!("{}", p.steel_bold(title));
-    println!("Usage:");
-    println!("  terminos                    Launch interactive mode with logo");
-    println!("  terminos <task>             Generate & run shell command(s) directly");
-    println!("  terminos /model [1|2|3]     List or switch between the 3 Gemini models");
-    println!("  terminos /access [1|2]      Switch between Ask (Y/N) and Auto Pilot");
-    println!("  terminos /status            Show active model, access, rate limits & DB stats");
-    println!("  terminos /memory [query]    Inspect or search chunked memory");
-    println!("  terminos /history           Show numbered history (!N to recall)");
-    println!("  terminos /clear             Clear the terminal screen");
-    println!("  terminos /clear-memory      Clear stored memory chunks");
-    println!("  terminos /help              Show this help");
 }
