@@ -43,6 +43,7 @@ pub trait AgentObserver {
 }
 
 pub struct AgentSession {
+    pub id: String,
     pub messages: Vec<ChatMessage>,
     pub progress: AgentProgress,
     pub max_turns: usize,
@@ -58,6 +59,7 @@ impl Default for AgentSession {
 impl AgentSession {
     pub fn new() -> Self {
         Self {
+            id: crate::session::new_session_id(),
             messages: Vec::new(),
             progress: AgentProgress::default(),
             max_turns: DEFAULT_MAX_TURNS,
@@ -67,6 +69,7 @@ impl AgentSession {
 
     #[allow(dead_code)]
     pub fn clear(&mut self) {
+        self.id = crate::session::new_session_id();
         self.messages.clear();
         self.progress = AgentProgress::default();
     }
@@ -236,6 +239,16 @@ where
 
     session.messages.push(ChatMessage::user(prompt));
     session.compact_if_needed();
+    let _ = crate::session::append_message(
+        store.conn(),
+        &session.id,
+        cwd,
+        cfg,
+        "user",
+        prompt,
+        estimate_tokens(prompt) as u64,
+    );
+    let snapshot_turn_seq = crate::snapshot::next_turn_seq(store.conn(), &session.id);
 
     let mut tools = builtin_tool_specs(cfg.agent_mode);
     tools.extend(extra_tools.iter().cloned());
@@ -300,6 +313,15 @@ where
             session
                 .messages
                 .push(ChatMessage::assistant(&final_reply, Vec::new()));
+            let _ = crate::session::append_message(
+                store.conn(),
+                &session.id,
+                cwd,
+                cfg,
+                "assistant",
+                &final_reply,
+                turn_res.total_tokens.unwrap_or(0) as u64,
+            );
             session.progress.set_phase("Done", "Response ready");
             observer.on_event(
                 AgentEvent::AssistantReply { text: &final_reply },
@@ -346,6 +368,15 @@ where
                 &session.progress,
             );
 
+            let pending_snap = if matches!(call.name.as_str(), "write_file" | "edit_file") {
+                call.arguments
+                    .get("path")
+                    .and_then(|v| v.as_str())
+                    .and_then(|raw_p| crate::snapshot::prepare_before_edit(cwd, raw_p))
+            } else {
+                None
+            };
+
             let outcome = if let Some(custom) =
                 custom_tool_exec(&call.name, &call.arguments, cwd, &mut session.progress)
             {
@@ -353,6 +384,17 @@ where
             } else {
                 execute_builtin_tool(&call.name, &call.arguments, cwd, cfg, &mut session.progress)
             };
+
+            if let Some(snap) = pending_snap {
+                if !outcome.is_error {
+                    crate::snapshot::commit_after_edit(
+                        store.conn(),
+                        &session.id,
+                        snapshot_turn_seq,
+                        snap,
+                    );
+                }
+            }
 
             if call.name == "todo_write" && !outcome.is_error {
                 observer.on_event(

@@ -16,7 +16,9 @@ mod provider;
 mod rate_limit;
 mod safety;
 mod security_audit;
+mod session;
 mod shell_detect;
+mod snapshot;
 mod subagent;
 mod theme;
 mod tools;
@@ -27,11 +29,12 @@ mod win_translate;
 use agent::AgentSession;
 use config::{
     credentials_path, load_api_key, load_config, memory_db_path, resolve_access_choice,
-    save_api_key, save_config, AccessMode, AgentMode, Config,
+    save_api_key, save_config, AccessMode, AgentMode, Config, UiMode,
 };
 use context::redact_secrets;
 use memory::{format_relative_age, now_unix_secs, strip_ansi, MemoryStore};
 use models::{find_model_by_id, ALLOWED_MODELS};
+use provider::ChatMessage;
 use rate_limit::{
     current_usage, estimate_tokens, finalize_tokens, reserve_slot, rollback_reservation,
 };
@@ -46,7 +49,7 @@ const MAX_SESSION_BUF_CHARS: usize = 950;
 
 fn main() -> ExitCode {
     ui::enable_windows_vt();
-    let args: Vec<String> = env::args().skip(1).collect();
+    let raw_args: Vec<String> = env::args().skip(1).collect();
     let palette = Palette::new();
     let mut cfg = load_config();
     let db_path = memory_db_path();
@@ -61,35 +64,130 @@ fn main() -> ExitCode {
         }
     };
 
-    if args.is_empty() {
-        return run_interactive(&palette, &mut cfg, &mut store, &db_path);
+    let cwd_init = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let _ = ecc::sync_ecc_index(&mut store, &cwd_init);
+
+    let mut continue_last = false;
+    let mut resume_session_id: Option<String> = None;
+    let mut positional: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < raw_args.len() {
+        match raw_args[i].as_str() {
+            "--continue" | "-c" => {
+                continue_last = true;
+            }
+            "--auto" => {
+                cfg.access_mode = AccessMode::AutoPilot;
+            }
+            "--session" | "-s" => {
+                if let Some(val) = raw_args.get(i + 1) {
+                    resume_session_id = Some(val.clone());
+                    i += 1;
+                }
+            }
+            "--ui" => {
+                if let Some(val) = raw_args.get(i + 1) {
+                    if let Some(mode) = UiMode::from_str_loose(val) {
+                        cfg.ui_mode = mode;
+                        let _ = save_config(&cfg);
+                    }
+                    i += 1;
+                }
+            }
+            "--model" | "-m" => {
+                if let Some(val) = raw_args.get(i + 1) {
+                    let _ = commands::handle_model_cmd_multi(&palette, &mut cfg, val, false);
+                    i += 1;
+                }
+            }
+            "--completions" => {
+                let shell = raw_args.get(i + 1).map(|s| s.as_str()).unwrap_or("bash");
+                print_shell_completions(shell);
+                return ExitCode::SUCCESS;
+            }
+            _ => positional.push(raw_args[i].clone()),
+        }
+        i += 1;
+    }
+
+    if positional.is_empty() {
+        let initial_sid = if let Some(sid) = resume_session_id {
+            Some(sid)
+        } else if continue_last {
+            session::latest_session_for_cwd(store.conn(), &cwd_init).map(|s| s.id)
+        } else {
+            None
+        };
+        return run_interactive(&palette, &mut cfg, &mut store, &db_path, initial_sid);
     }
 
     // Handle single-argument slash commands passed quoted by a shell wrapper (e.g. `terminos "/access 2"`)
-    let (first, rest) = if args.len() == 1 && args[0].trim_start().starts_with('/') {
-        let trimmed = args[0].trim();
+    let (first, rest) = if positional.len() == 1 && positional[0].trim_start().starts_with('/') {
+        let trimmed = positional[0].trim();
         let mut parts = trimmed.splitn(2, char::is_whitespace);
         (
             parts.next().unwrap_or("").to_string(),
             parts.next().unwrap_or("").trim().to_string(),
         )
     } else {
-        (args[0].clone(), args[1..].join(" "))
+        (positional[0].clone(), positional[1..].join(" "))
     };
 
-    let cwd_init = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let _ = ecc::sync_ecc_index(&mut store, &cwd_init);
-
     match first.as_str() {
-        "--help" | "-h" | "/help" => {
+        "--help" | "-h" | "/help" | "help" => {
             commands::print_help_multi(&palette);
             ExitCode::SUCCESS
         }
-        "--version" | "-V" => {
+        "--version" | "-V" | "-v" => {
             println!("terminos {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        "/model" => commands::handle_model_cmd_multi(&palette, &mut cfg, &rest, true),
+        "models" | "/model" => commands::handle_model_cmd_multi(&palette, &mut cfg, &rest, true),
+        "stats" | "/stats" => {
+            let s = AgentSession::new();
+            let _ = commands::handle_stats_cmd(&palette, &cfg, &store, &db_path, &s);
+            ExitCode::SUCCESS
+        }
+        "session" | "/session" => {
+            let mut s = AgentSession::new();
+            let _ = commands::handle_session_cmd(&palette, &store, &mut s, &cfg, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "mcp" | "/mcp" => {
+            let _ = commands::handle_mcp_cmd(&palette, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "plugin" | "/plugin" => {
+            let _ = commands::handle_plugin_cmd(&palette, &mut store, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
+        "/themes" => {
+            let _ = commands::handle_themes_cmd(&palette, &mut cfg, &rest);
+            ExitCode::SUCCESS
+        }
+        "/diff" => {
+            let _ = commands::handle_diff_cmd(&palette, &store, "cli", &cwd_init);
+            ExitCode::SUCCESS
+        }
+        "/init" => {
+            let _ = commands::handle_init_cmd(&palette, &cwd_init);
+            ExitCode::SUCCESS
+        }
+        "run" => {
+            let mut cwd = cwd_init;
+            let mut s = AgentSession::new();
+            let session_log = context::read_terminal_session_context();
+            let _ = commands::run_harness_agent(
+                &palette,
+                &mut cfg,
+                &mut store,
+                &mut s,
+                &mut cwd,
+                &session_log,
+                &rest,
+            );
+            ExitCode::SUCCESS
+        }
         "/connect" => {
             let _ = commands::handle_connect_cmd(&palette, &rest);
             ExitCode::SUCCESS
@@ -170,10 +268,6 @@ fn main() -> ExitCode {
             let _ = handle_history_cmd(&palette, &store);
             ExitCode::SUCCESS
         }
-        "/plugin" => {
-            let _ = commands::handle_plugin_cmd(&palette, &mut store, &cwd_init, &rest);
-            ExitCode::SUCCESS
-        }
         "/skill" | "/rule" | "/agent" | "/workflow" => {
             let kind = first.trim_start_matches('/');
             let _ = commands::handle_ecc_item_cmd(&palette, &mut store, kind, &rest);
@@ -181,10 +275,6 @@ fn main() -> ExitCode {
         }
         "/hooks" => {
             let _ = commands::handle_hooks_cmd(&palette, &mut cfg, &cwd_init, &rest);
-            ExitCode::SUCCESS
-        }
-        "/mcp" => {
-            let _ = commands::handle_mcp_cmd(&palette, &cwd_init, &rest);
             ExitCode::SUCCESS
         }
         "/security-scan" => {
@@ -212,7 +302,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            let prompt = args.join(" ");
+            let prompt = positional.join(" ");
             let mut cwd = cwd_init;
             let mut session_log = context::read_terminal_session_context();
             if cfg.active_provider != "gemini" || first.starts_with('/') {
@@ -365,13 +455,12 @@ fn append_session_entry(session_log: &mut String, cmd: &str, out: &str, err: &st
     }
 }
 
-fn current_logo_lines(
-    p: &Palette,
+fn current_usage_and_counts(
     cfg: &Config,
     store: &MemoryStore,
     db_path: &Path,
     cwd: &Path,
-) -> Vec<String> {
+) -> (u32, u32, u32, u32, usize, usize, usize) {
     let active = cfg.active_resolved_model();
     let limits = cfg.limits_for(&active.id);
     let rate_key = if active.provider_id == "gemini" {
@@ -387,6 +476,27 @@ fn current_logo_lines(
         .into_iter()
         .filter(|m| !m.config.disabled)
         .count();
+    (
+        rpm_used,
+        limits.rpm,
+        tpm_used,
+        limits.tpm,
+        chunks,
+        ecc_counts.skills,
+        mcp_count,
+    )
+}
+
+fn current_logo_lines(
+    p: &Palette,
+    cfg: &Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    cwd: &Path,
+) -> Vec<String> {
+    let active = cfg.active_resolved_model();
+    let (rpm_used, rpm_limit, tpm_used, tpm_limit, chunk_count, ecc_skills, mcp_count) =
+        current_usage_and_counts(cfg, store, db_path, cwd);
     logo_lines(
         p,
         &LogoInfo {
@@ -396,14 +506,63 @@ fn current_logo_lines(
             ui_mode: cfg.ui_mode.id(),
             access_mode: cfg.access_mode.display_name(),
             rpm_used,
-            rpm_limit: limits.rpm,
+            rpm_limit,
             tpm_used,
-            tpm_limit: limits.tpm,
-            chunk_count: chunks,
-            ecc_skills: ecc_counts.skills,
+            tpm_limit,
+            chunk_count,
+            ecc_skills,
             mcp_count,
         },
     )
+}
+
+fn build_stock_dock_context<'a>(
+    active_provider: &'a str,
+    active_model: &'a str,
+    cfg: &'a Config,
+    counts: (u32, u32, u32, u32, usize, usize, usize),
+    has_conversation: bool,
+) -> tui::StockDockContext<'a> {
+    let (rpm_used, rpm_limit, tpm_used, tpm_limit, chunk_count, ecc_skills, mcp_count) = counts;
+    tui::StockDockContext {
+        hero_info: LogoInfo {
+            active_provider,
+            active_model,
+            agent_mode: cfg.agent_mode.display_name(),
+            ui_mode: cfg.ui_mode.display_name(),
+            access_mode: cfg.access_mode.display_name(),
+            rpm_used,
+            rpm_limit,
+            tpm_used,
+            tpm_limit,
+            chunk_count,
+            ecc_skills,
+            mcp_count,
+        },
+        has_conversation,
+        rpm_used,
+        rpm_limit,
+    }
+}
+
+fn print_shell_completions(shell: &str) {
+    match shell.trim().to_ascii_lowercase().as_str() {
+        "fish" => {
+            println!("complete -c terminos -l continue -s c -d 'Continue last session'");
+            println!("complete -c terminos -l session -s s -d 'Resume session ID'");
+            println!("complete -c terminos -l ui -d 'Select UI layout'");
+            println!("complete -c terminos -l model -s m -d 'Select model'");
+            println!("complete -c terminos -a 'session stats models mcp plugin run'");
+        }
+        "powershell" | "pwsh" => {
+            println!("# PowerShell completion for terminos");
+            println!("Register-ArgumentCompleter -CommandName terminos -ScriptBlock {{ 'session','stats','models','mcp','plugin','run','--continue','--session','--ui','--model' }}");
+        }
+        _ => {
+            println!("_terminos_completions() {{ COMPREPLY=($(compgen -W 'session stats models mcp plugin run --continue --session --ui --model --auto --help --version' -- \"${{COMP_WORDS[COMP_CWORD]}}\")); }}");
+            println!("complete -F _terminos_completions terminos");
+        }
+    }
 }
 
 fn run_interactive(
@@ -411,6 +570,7 @@ fn run_interactive(
     cfg: &mut Config,
     store: &mut MemoryStore,
     db_path: &Path,
+    initial_session_id: Option<String>,
 ) -> ExitCode {
     let is_tty = io::stdin().is_terminal() && io::stdout().is_terminal();
     if is_tty && cfg.active_provider == "gemini" && load_api_key().is_none() {
@@ -421,16 +581,53 @@ fn run_interactive(
     let mut session_cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let _ = ecc::sync_ecc_index(store, &session_cwd);
 
-    let initial_logo = current_logo_lines(p, cfg, store, db_path, &session_cwd);
-    for line in &initial_logo {
-        println!("{line}");
+    let mut agent_session = AgentSession::new();
+    let mut restored_lines: Vec<String> = Vec::new();
+    if let Some(sid_query) = initial_session_id {
+        if let Some(found) = session::find_session(store.conn(), &sid_query) {
+            let msgs = session::load_messages(store.conn(), &found.id, 40);
+            agent_session.id = found.id.clone();
+            for m in msgs {
+                let role_lbl = if m.role == "user" {
+                    p.cyan_cmd("›")
+                } else {
+                    p.steel_bold("•")
+                };
+                let preview: String = m.content.lines().next().unwrap_or("").to_string();
+                restored_lines.push(format!("{role_lbl} {preview}"));
+                if m.role == "assistant" {
+                    agent_session
+                        .messages
+                        .push(ChatMessage::assistant(m.content, Vec::new()));
+                } else {
+                    agent_session.messages.push(ChatMessage::user(m.content));
+                }
+            }
+            restored_lines.push(p.emerald(&format!(
+                "✓ Resumed session '{}' ({})",
+                found.id, found.title
+            )));
+        }
     }
 
-    let mut scrollback = tui::Scrollback::new(initial_logo);
+    let mut has_conversation = !restored_lines.is_empty();
+    let mut scrollback = if is_tty && cfg.ui_mode == UiMode::Terminos {
+        tui::Scrollback::new(restored_lines)
+    } else {
+        let initial_logo = current_logo_lines(p, cfg, store, db_path, &session_cwd);
+        for line in &initial_logo {
+            println!("{line}");
+        }
+        let mut sb = tui::Scrollback::new(initial_logo);
+        for l in restored_lines {
+            println!("{l}");
+            sb.push_line(l);
+        }
+        sb
+    };
     let mut history: Vec<String> = store.recent_prompts(80);
     let mut numbered_history: Vec<memory::HistoryEntry> = store.list_prompt_history(200);
     let mut session_log = context::read_terminal_session_context();
-    let mut agent_session = AgentSession::new();
     let prompt_prefix = p.steel_bold("terminos❯");
 
     if is_tty {
@@ -446,6 +643,15 @@ fn run_interactive(
         } else {
             String::new()
         };
+        let active_resolved = cfg.active_resolved_model();
+        let counts = current_usage_and_counts(cfg, store, db_path, &session_cwd);
+        let stock_ctx = build_stock_dock_context(
+            &active_resolved.provider_id,
+            &active_resolved.display_name,
+            cfg,
+            counts,
+            has_conversation,
+        );
         let raw_line = if is_tty {
             match tui::read_prompt_tty(
                 p,
@@ -456,18 +662,73 @@ fn run_interactive(
                 &footer_line,
                 &session_cwd,
                 cfg,
+                if cfg.ui_mode == UiMode::Terminos {
+                    Some(&stock_ctx)
+                } else {
+                    None
+                },
             ) {
-                tui::PromptOutcome::Line(l) => l,
+                tui::PromptOutcome::Line(l) => {
+                    if !l.trim().is_empty() {
+                        has_conversation = true;
+                    }
+                    l
+                }
                 tui::PromptOutcome::ToggleMode => {
                     cfg.agent_mode = cfg.agent_mode.toggle();
                     let _ = save_config(cfg);
-                    let notice = p.cyan_cmd(&format!(
-                        "✓ Switched mode to {} (Ctrl+P)",
-                        cfg.agent_mode.display_name()
-                    ));
-                    println!("{notice}");
-                    scrollback.push_line(notice);
+                    if cfg.ui_mode != UiMode::Terminos {
+                        let notice = p.cyan_cmd(&format!(
+                            "✓ Switched mode to {} (Shift+Tab)",
+                            cfg.agent_mode.display_name()
+                        ));
+                        println!("{notice}");
+                        scrollback.push_line(notice);
+                    }
                     continue;
+                }
+                tui::PromptOutcome::CycleRecentModel { reverse } => {
+                    for l in commands::cycle_recent_model(p, cfg, reverse) {
+                        if cfg.ui_mode != UiMode::Terminos {
+                            println!("{l}");
+                        }
+                        scrollback.push_line(l);
+                    }
+                    continue;
+                }
+                tui::PromptOutcome::LeaderCmd(cmd) => {
+                    has_conversation = true;
+                    cmd
+                }
+                tui::PromptOutcome::OpenEditor(draft) => {
+                    has_conversation = true;
+                    if let Some(edited) = commands::handle_editor_cmd(p, &draft) {
+                        edited
+                    } else {
+                        continue;
+                    }
+                }
+                tui::PromptOutcome::StashToggle(draft) => {
+                    has_conversation = true;
+                    if draft.trim().is_empty() {
+                        match session::stash_pop(store.conn(), &session_cwd) {
+                            Some(popped) => popped,
+                            None => {
+                                let msg = p.slate("[stash] no stashed prompts in this workspace.");
+                                println!("{msg}");
+                                scrollback.push_line(msg);
+                                continue;
+                            }
+                        }
+                    } else {
+                        let _ = session::stash_push(store.conn(), &session_cwd, &draft);
+                        let msg = p.emerald(
+                            "✓ Stashed prompt draft (`Ctrl+S` or `/stash pop` to restore).",
+                        );
+                        println!("{msg}");
+                        scrollback.push_line(msg);
+                        continue;
+                    }
                 }
                 tui::PromptOutcome::Exit => break,
             }
@@ -541,18 +802,159 @@ fn run_interactive(
                     }
                 }
                 "/clear" => {
-                    let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
-                    if is_tty {
-                        let (rows, _) = tui::terminal_size();
-                        let scroll_bottom = rows.saturating_sub(1).max(2);
-                        let mut out = io::stdout().lock();
-                        let _ = write!(out, "\x1b[1;{scroll_bottom}r\x1b[H\x1b[J");
-                        let _ = out.flush();
+                    if cfg.ui_mode == UiMode::Terminos {
+                        scrollback.clear_with(Vec::new());
+                        has_conversation = false;
+                    } else {
+                        let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
+                        if is_tty {
+                            let (rows, _) = tui::terminal_size();
+                            let scroll_bottom = rows.saturating_sub(1).max(2);
+                            let mut out = io::stdout().lock();
+                            let _ = write!(out, "\x1b[1;{scroll_bottom}r\x1b[H\x1b[J");
+                            let _ = out.flush();
+                        }
+                        for l in &fresh {
+                            println!("{l}");
+                        }
+                        scrollback.clear_with(fresh);
                     }
-                    for l in &fresh {
-                        println!("{l}");
+                }
+                "/new" => {
+                    agent_session = AgentSession::new();
+                    if cfg.ui_mode == UiMode::Terminos {
+                        scrollback.clear_with(Vec::new());
+                        has_conversation = false;
+                    } else {
+                        let msg = p.emerald(&format!("✓ Started new session {}", agent_session.id));
+                        println!("{msg}");
+                        scrollback.push_line(msg);
                     }
-                    scrollback.clear_with(fresh);
+                }
+                "/session" | "/sessions" => {
+                    for l in commands::handle_session_cmd(
+                        p,
+                        store,
+                        &mut agent_session,
+                        cfg,
+                        &session_cwd,
+                        arg,
+                    ) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/undo" => match snapshot::undo_last_turn(store.conn(), &agent_session.id) {
+                    Ok(actions) => {
+                        for act in actions {
+                            let msg = p.emerald(&format!("✓ Undid: {act}"));
+                            println!("{msg}");
+                            scrollback.push_line(msg);
+                        }
+                    }
+                    Err(e) => {
+                        let msg = p.amber(&format!("[undo] {e}"));
+                        println!("{msg}");
+                        scrollback.push_line(msg);
+                    }
+                },
+                "/redo" => match snapshot::redo_next_turn(store.conn(), &agent_session.id) {
+                    Ok(actions) => {
+                        for act in actions {
+                            let msg = p.emerald(&format!("✓ Redid: {act}"));
+                            println!("{msg}");
+                            scrollback.push_line(msg);
+                        }
+                    }
+                    Err(e) => {
+                        let msg = p.amber(&format!("[redo] {e}"));
+                        println!("{msg}");
+                        scrollback.push_line(msg);
+                    }
+                },
+                "/diff" => {
+                    for l in commands::handle_diff_cmd(p, store, &agent_session.id, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/stats" => {
+                    for l in commands::handle_stats_cmd(p, cfg, store, db_path, &agent_session) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/themes" => {
+                    for l in commands::handle_themes_cmd(p, cfg, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/copy" => {
+                    for l in commands::handle_copy_cmd(p, &agent_session) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/timeline" => {
+                    for l in commands::handle_timeline_cmd(p, store, &agent_session.id) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/init" => {
+                    for l in commands::handle_init_cmd(p, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/btw" => {
+                    for l in commands::handle_btw_cmd(p, cfg, store, &mut session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/editor" => {
+                    if let Some(edited) = commands::handle_editor_cmd(p, arg) {
+                        for l in commands::run_harness_agent(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            &edited,
+                        ) {
+                            scrollback.push_line(l);
+                        }
+                    }
+                }
+                "/stash" => {
+                    let sub = arg.trim();
+                    if sub == "list" {
+                        let items = session::stash_list(store.conn(), &session_cwd);
+                        if items.is_empty() {
+                            let msg = p.slate("  (no stashed prompts)");
+                            println!("{msg}");
+                            scrollback.push_line(msg);
+                        } else {
+                            for (id, c) in items {
+                                let line = format!("  #{id}: {}", c.lines().next().unwrap_or(""));
+                                println!("{line}");
+                                scrollback.push_line(line);
+                            }
+                        }
+                    } else if sub == "pop" || sub.is_empty() {
+                        match session::stash_pop(store.conn(), &session_cwd) {
+                            Some(popped) => {
+                                let msg = p.cyan_cmd(&format!("✓ Popped stash: {popped}"));
+                                println!("{msg}");
+                                scrollback.push_line(msg);
+                            }
+                            None => {
+                                let msg = p.slate("[stash] nothing to pop.");
+                                println!("{msg}");
+                                scrollback.push_line(msg);
+                            }
+                        }
+                    } else {
+                        let _ = session::stash_push(store.conn(), &session_cwd, sub);
+                        let msg = p.emerald("✓ Stashed prompt draft.");
+                        println!("{msg}");
+                        scrollback.push_line(msg);
+                    }
                 }
                 "/clear-memory" => handle_clear_cmd(p, store),
                 "/model" => {

@@ -1,6 +1,6 @@
 [package]
 name = "terminos"
-version = "0.2.3"
+version = "0.3.0"
 edition = "2021"
 authors = ["Partha Pratim Dey <parthasdey2304@users.noreply.github.com>"]
 description = "Secure, low-RAM cross-platform Linux and Windows terminal agent powered by Gemini"

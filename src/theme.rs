@@ -1,10 +1,10 @@
-use crate::config::{config_dir, ensure_private_dir, AgentMode, Config, UiMode};
+use crate::config::{config_dir, ensure_private_dir, AgentMode, Config, ThemeSurface, UiMode};
 use crate::tools::{AgentProgress, TodoItem, TodoStatus};
 use crate::ui::Palette;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ThemeColors {
@@ -127,13 +127,33 @@ fn def_prompt_symbol() -> String {
 
 impl Default for UiThemeSpec {
     fn default() -> Self {
-        Self::preset(UiMode::OpenCode)
+        Self::preset(UiMode::Terminos)
     }
 }
 
 impl UiThemeSpec {
     pub fn preset(mode: UiMode) -> Self {
         match mode {
+            UiMode::Terminos => Self {
+                name: "terminos".to_string(),
+                description: "Stock: Terminos — centered TERMINOS hero, transparent canvas, bottom-docked OpenCode composer bar & footer".to_string(),
+                layout: "terminos".to_string(),
+                borders: "bar".to_string(),
+                show_header_bar: true,
+                show_footer_bar: true,
+                show_todo_widget: true,
+                show_working_indicator: true,
+                sidebar_width_pct: 28,
+                sidebar_sections: def_sidebar_sections(),
+                prompt_symbol: "┃".to_string(),
+                colors: ThemeColors {
+                    accent_ansi: "1;38;5;44".to_string(),
+                    assistant_ansi: "38;5;255".to_string(),
+                    tool_ansi: "38;5;81".to_string(),
+                    muted_ansi: "38;5;244".to_string(),
+                    ..ThemeColors::default()
+                },
+            },
             UiMode::OpenCode => Self {
                 name: "opencode".to_string(),
                 description: "OpenCode-style bordered cards, bottom composer & status footer (keeps top logo & normal stream)".to_string(),
@@ -176,8 +196,55 @@ impl UiThemeSpec {
                 prompt_symbol: "terminos❯".to_string(),
                 colors: ThemeColors::default(),
             },
-            UiMode::Custom => Self::preset(UiMode::OpenCode),
+            UiMode::Custom => Self::preset(UiMode::Terminos),
         }
+    }
+}
+
+pub const BUILTIN_THEME_PRESETS: &[(&str, &str)] = &[
+    (
+        "stock",
+        "Native transparent canvas + subtle composer slate pill & cyan/violet accent bar",
+    ),
+    (
+        "stock-transparent",
+        "100% transparent background everywhere (hairline divider + left accent bar only)",
+    ),
+    (
+        "opencode-slate",
+        "Deep charcoal composer surface with violet/cyan accents (zero pitch-black fill)",
+    ),
+    ("nord", "Cool arctic cyan & frost slate foreground palette"),
+    (
+        "emerald-steel",
+        "Terminal green/emerald accents with gunmetal muted labels",
+    ),
+];
+
+pub fn apply_theme_preset(theme: &mut UiThemeSpec, preset_name: &str) {
+    match preset_name.trim().to_ascii_lowercase().as_str() {
+        "stock-transparent" | "transparent" => {
+            theme.colors.accent_ansi = "1;38;5;44".to_string();
+            theme.colors.tool_ansi = "38;5;81".to_string();
+            theme.colors.muted_ansi = "38;5;244".to_string();
+        }
+        "opencode-slate" | "slate" => {
+            theme.colors.accent_ansi = "1;38;5;135".to_string();
+            theme.colors.tool_ansi = "38;5;81".to_string();
+            theme.colors.muted_ansi = "38;5;245".to_string();
+        }
+        "nord" => {
+            theme.colors.accent_ansi = "1;38;5;110".to_string();
+            theme.colors.tool_ansi = "38;5;109".to_string();
+            theme.colors.success_ansi = "1;38;5;108".to_string();
+            theme.colors.muted_ansi = "38;5;243".to_string();
+        }
+        "emerald-steel" | "emerald" => {
+            theme.colors.accent_ansi = "1;38;5;42".to_string();
+            theme.colors.tool_ansi = "38;5;48".to_string();
+            theme.colors.muted_ansi = "38;5;242".to_string();
+        }
+        _ => {}
     }
 }
 
@@ -189,13 +256,14 @@ pub fn resolve_active_theme(cfg: &Config) -> UiThemeSpec {
     let mut theme = match cfg.ui_mode {
         UiMode::Custom => {
             if let Some(ref name) = cfg.custom_ui_theme {
-                load_custom_theme(name).unwrap_or_else(|| UiThemeSpec::preset(UiMode::OpenCode))
+                load_custom_theme(name).unwrap_or_else(|| UiThemeSpec::preset(UiMode::Terminos))
             } else {
-                UiThemeSpec::preset(UiMode::OpenCode)
+                UiThemeSpec::preset(UiMode::Terminos)
             }
         }
         other => UiThemeSpec::preset(other),
     };
+    apply_theme_preset(&mut theme, &cfg.theme_preset);
     if cfg.high_contrast {
         theme.colors.muted_ansi = "38;5;250".to_string();
         theme.colors.accent_ansi = "1;97".to_string();
@@ -241,7 +309,7 @@ pub fn scaffold_custom_theme(name: &str) -> io::Result<PathBuf> {
     let dir = themes_dir();
     ensure_private_dir(&dir)?;
     let path = dir.join(format!("{safe_name}.json"));
-    let mut spec = UiThemeSpec::preset(UiMode::OpenCode);
+    let mut spec = UiThemeSpec::preset(UiMode::Terminos);
     spec.name = safe_name;
     spec.description = "Custom terminOS UI theme — edit layout, borders, panels, sidebar_sections, and ANSI colors".to_string();
     let json = serde_json::to_string_pretty(&spec)
@@ -479,6 +547,18 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
     if !theme.show_footer_bar {
         return String::new();
     }
+    if theme.layout == "terminos" {
+        return format!(
+            "{} | {}:{} | {} | rpm:{}/{} | {} | shift+tab modes  ctrl+p commands  ctrl+x leader  /model switch",
+            ctx.agent_mode.short_badge(),
+            ctx.provider_id,
+            ctx.model_name,
+            ctx.ui_mode.display_name(),
+            ctx.rpm_used,
+            ctx.rpm_limit,
+            format_rss_badge(),
+        );
+    }
     if p.enabled && theme.layout == "opencode" {
         let mode_pill = match ctx.agent_mode {
             AgentMode::Plan => "\x1b[1;30;43m PLAN \x1b[0;48;5;235m",
@@ -516,6 +596,278 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
         ctx.rpm_limit,
         p.slate("[/settings /plan /build /system-design /ui /model /connect /mcp]")
     )
+}
+
+#[cfg(target_os = "linux")]
+pub fn current_rss_kb() -> Option<u64> {
+    let raw = fs::read_to_string("/proc/self/status").ok()?;
+    for line in raw.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            let kb = rest.split_whitespace().next()?.parse::<u64>().ok()?;
+            return Some(kb);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+pub fn current_rss_kb() -> Option<u64> {
+    use std::os::raw::c_void;
+    #[repr(C)]
+    #[derive(Default)]
+    struct ProcessMemoryCounters {
+        cb: u32,
+        page_fault_count: u32,
+        peak_working_set_size: usize,
+        working_set_size: usize,
+        quota_peak_paged_pool_usage: usize,
+        quota_paged_pool_usage: usize,
+        quota_peak_non_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+    }
+    extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn K32GetProcessMemoryInfo(
+            process: *mut c_void,
+            ppsmem_counters: *mut ProcessMemoryCounters,
+            cb: u32,
+        ) -> i32;
+    }
+    let mut pmc = ProcessMemoryCounters {
+        cb: std::mem::size_of::<ProcessMemoryCounters>() as u32,
+        ..Default::default()
+    };
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut pmc, pmc.cb) };
+    if ok != 0 {
+        Some((pmc.working_set_size / 1024) as u64)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+pub fn current_rss_kb() -> Option<u64> {
+    None
+}
+
+pub fn format_rss_badge() -> String {
+    match current_rss_kb() {
+        Some(kb) => format!("{:.1} MB RAM", kb as f64 / 1024.0),
+        None => "low RAM".to_string(),
+    }
+}
+
+pub fn git_branch_short(cwd: &Path) -> Option<String> {
+    let mut cur = Some(cwd);
+    while let Some(dir) = cur {
+        let head = dir.join(".git").join("HEAD");
+        if let Ok(raw) = fs::read_to_string(&head) {
+            let trimmed = raw.trim();
+            if let Some(ref_path) = trimmed.strip_prefix("ref: ") {
+                let branch = ref_path
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(ref_path)
+                    .to_string();
+                if !branch.is_empty() {
+                    return Some(branch);
+                }
+            } else if trimmed.len() >= 7 {
+                return Some(trimmed[..7].to_string());
+            }
+        }
+        cur = dir.parent();
+    }
+    None
+}
+
+pub fn stock_composer_bg_seq(surface: ThemeSurface, preset: &str) -> &'static str {
+    if matches!(surface, ThemeSurface::TransparentBorderless)
+        || preset.eq_ignore_ascii_case("stock-transparent")
+        || preset.eq_ignore_ascii_case("transparent")
+    {
+        ""
+    } else {
+        // Soft slate composer tint ONLY inside the bottom composer box (never pitch black #000000).
+        "\x1b[48;5;235m"
+    }
+}
+
+pub fn render_stock_mode_bar_plain(
+    cfg: &Config,
+    rpm_used: u32,
+    rpm_limit: u32,
+) -> (String, String) {
+    let resolved = cfg.active_resolved_model();
+    let mode_group = match cfg.agent_mode {
+        AgentMode::Plan => "[*Plan | Build | System Design]",
+        AgentMode::Build => "[Plan | *Build | System Design]",
+        AgentMode::SystemDesign => "[Plan | Build | *System Design]",
+    };
+    let left = format!(
+        "{mode_group}  ·  {} : {} (/model)",
+        resolved.provider_id, resolved.display_name
+    );
+    let right = format!("{rpm_used}/{rpm_limit} RPM · {}", format_rss_badge());
+    (left, right)
+}
+
+pub fn render_stock_composer_meta_row(
+    p: &Palette,
+    cfg: &Config,
+    cols: usize,
+    rpm_used: u32,
+    rpm_limit: u32,
+    leader_pending: bool,
+) -> String {
+    let resolved = cfg.active_resolved_model();
+    let bg = if p.enabled {
+        stock_composer_bg_seq(cfg.theme_surface, &cfg.theme_preset)
+    } else {
+        ""
+    };
+    let bar_ansi = cfg.agent_mode.accent_ansi();
+    let (plain_left, plain_right) = render_stock_mode_bar_plain(cfg, rpm_used, rpm_limit);
+    let plain_total = plain_left.chars().count() + plain_right.chars().count() + 6;
+
+    if !p.enabled {
+        let mut line = format!("┃ {plain_left}");
+        if cols > plain_total {
+            let pad = cols.saturating_sub(line.chars().count() + plain_right.chars().count() + 1);
+            line.push_str(&" ".repeat(pad));
+            line.push_str(&plain_right);
+        }
+        if leader_pending {
+            line.push_str("  [^X leader]");
+        }
+        return line;
+    }
+
+    let chip = |active: bool, label: &str, active_color: &str| -> String {
+        if active {
+            format!("\x1b[{active_color}m{label}\x1b[0m{bg}")
+        } else {
+            format!("\x1b[38;5;245m{label}\x1b[0m{bg}")
+        }
+    };
+    let chips = format!(
+        "\x1b[38;5;242m[\x1b[0m{bg}{} \x1b[38;5;240m|\x1b[0m{bg} {} \x1b[38;5;240m|\x1b[0m{bg} {}\x1b[38;5;242m]\x1b[0m{bg}",
+        chip(cfg.agent_mode == AgentMode::Plan, "Plan", "1;38;5;135"),
+        chip(cfg.agent_mode == AgentMode::Build, "Build", "1;38;5;44"),
+        chip(
+            cfg.agent_mode == AgentMode::SystemDesign,
+            "System Design",
+            "1;38;5;214"
+        ),
+    );
+    let model_part = format!(
+        "\x1b[38;5;244m · \x1b[38;5;39m{}\x1b[38;5;244m : \x1b[38;5;254m{}\x1b[38;5;244m (/model)\x1b[0m{bg}",
+        resolved.provider_id, resolved.display_name
+    );
+    let leader_tag = if leader_pending {
+        format!("  \x1b[1;38;5;214m[^X leader]\x1b[0m{bg}")
+    } else {
+        String::new()
+    };
+
+    let right_styled = format!(
+        "\x1b[38;5;244m{rpm_used}/{rpm_limit} RPM · {}\x1b[0m{bg}",
+        format_rss_badge()
+    );
+    let left_vis = format!("  {plain_left}").chars().count() + if leader_pending { 13 } else { 0 };
+    let right_vis = plain_right.chars().count();
+    let usable_cols = cols.max(20);
+    if left_vis + right_vis + 2 <= usable_cols {
+        let pad = usable_cols.saturating_sub(left_vis + right_vis + 1);
+        format!(
+            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}{right_styled} \x1b[0m",
+            " ".repeat(pad)
+        )
+    } else if left_vis < usable_cols {
+        let pad = usable_cols.saturating_sub(left_vis);
+        format!(
+            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}\x1b[0m",
+            " ".repeat(pad)
+        )
+    } else {
+        let ltag = if leader_pending { " [^X leader]" } else { "" };
+        let trunc_target = usable_cols.saturating_sub(ltag.len() + 2);
+        let base: String = format!("┃ {plain_left}")
+            .chars()
+            .take(trunc_target)
+            .collect();
+        format!("{bg}\x1b[{bar_ansi}m{base}{ltag}\x1b[0m")
+    }
+}
+
+pub fn render_stock_footer_line(p: &Palette, cwd: &Path, cfg: &Config, cols: usize) -> String {
+    let branch = git_branch_short(cwd);
+    let cwd_str = cwd.display().to_string();
+    let short_cwd = if cwd_str.chars().count() > 36 {
+        let tail: String = cwd_str
+            .chars()
+            .rev()
+            .take(33)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        format!("...{tail}")
+    } else {
+        cwd_str
+    };
+    let loc_plain = match branch {
+        Some(ref b) => format!("{short_cwd}:{b}  {}", cfg.ui_mode.display_name()),
+        None => format!("{short_cwd}  {}", cfg.ui_mode.display_name()),
+    };
+    let hints_plain = format!(
+        "shift+tab modes  ctrl+p commands  ctrl+x leader  /model switch  {}",
+        env!("CARGO_PKG_VERSION")
+    );
+    let min_full = loc_plain.chars().count() + hints_plain.chars().count() + 2;
+    let short_hints = format!("shift+tab · ctrl+p · /model  {}", env!("CARGO_PKG_VERSION"));
+    if !p.enabled {
+        if min_full <= cols {
+            let pad = cols.saturating_sub(loc_plain.chars().count() + hints_plain.chars().count());
+            return format!("{loc_plain}{}{hints_plain}", " ".repeat(pad));
+        }
+        return format!("{loc_plain}  {short_hints}")
+            .chars()
+            .take(cols)
+            .collect();
+    }
+
+    let loc_styled = match branch {
+        Some(ref b) => format!(
+            "\x1b[38;5;245m{short_cwd}\x1b[38;5;240m:\x1b[38;5;44m{b}\x1b[0m  \x1b[38;5;248m{}\x1b[0m",
+            cfg.ui_mode.display_name()
+        ),
+        None => format!(
+            "\x1b[38;5;245m{short_cwd}\x1b[0m  \x1b[38;5;248m{}\x1b[0m",
+            cfg.ui_mode.display_name()
+        ),
+    };
+    let hints_styled = format!(
+        "\x1b[38;5;252mshift+tab\x1b[38;5;244m modes  \x1b[38;5;252mctrl+p\x1b[38;5;244m commands  \x1b[38;5;252mctrl+x\x1b[38;5;244m leader  \x1b[38;5;44m/model\x1b[38;5;244m switch  \x1b[38;5;246m{}\x1b[0m",
+        env!("CARGO_PKG_VERSION")
+    );
+    if min_full <= cols {
+        let pad = cols.saturating_sub(loc_plain.chars().count() + hints_plain.chars().count());
+        format!("{loc_styled}{}{hints_styled}", " ".repeat(pad))
+    } else if loc_plain.chars().count() + short_hints.chars().count() + 2 <= cols {
+        let pad = cols.saturating_sub(loc_plain.chars().count() + short_hints.chars().count());
+        format!(
+            "{loc_styled}{}\x1b[38;5;244m{short_hints}\x1b[0m",
+            " ".repeat(pad)
+        )
+    } else {
+        let clipped: String = format!("{loc_plain}  {}", env!("CARGO_PKG_VERSION"))
+            .chars()
+            .take(cols)
+            .collect();
+        p.slate(&clipped)
+    }
 }
 
 pub fn render_split_sidebar_lines(
@@ -582,7 +934,12 @@ mod tests {
     #[test]
     fn resolves_all_four_ui_presets_and_high_contrast() {
         let mut cfg = Config::default();
-        for mode in [UiMode::OpenCode, UiMode::Minimal, UiMode::Split] {
+        for mode in [
+            UiMode::Terminos,
+            UiMode::OpenCode,
+            UiMode::Minimal,
+            UiMode::Split,
+        ] {
             cfg.ui_mode = mode;
             let theme = resolve_active_theme(&cfg);
             assert_eq!(theme.layout, mode.id());
@@ -620,5 +977,28 @@ mod tests {
         assert!(joined.contains("{done}"));
         assert!(joined.contains("{security check}"));
         assert!(joined.contains("{commit to GitHub}"));
+    }
+
+    #[test]
+    fn stock_composer_and_footer_avoid_black_canvas_fill() {
+        let p = Palette { enabled: true };
+        let mut cfg = Config::default();
+        let meta = render_stock_composer_meta_row(&p, &cfg, 100, 1, 15, false);
+        assert!(meta.contains("Plan"));
+        assert!(meta.contains("Build"));
+        assert!(meta.contains("System Design"));
+        assert!(!meta.contains("\x1b[40m"));
+        assert!(!meta.contains("\x1b[48;2;0;0;0m"));
+
+        cfg.theme_surface = ThemeSurface::TransparentBorderless;
+        let transparent_meta = render_stock_composer_meta_row(&p, &cfg, 120, 1, 15, true);
+        assert!(!transparent_meta.contains("\x1b[48;5;235m"));
+        assert!(transparent_meta.contains("[^X leader]"));
+
+        let footer = render_stock_footer_line(&p, Path::new("."), &cfg, 100);
+        assert!(footer.contains("shift+tab"));
+        assert!(footer.contains("ctrl+p"));
+        assert!(footer.contains("/model"));
+        assert!(!footer.contains("\x1b[40m"));
     }
 }
