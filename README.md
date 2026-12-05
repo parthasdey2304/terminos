@@ -42,7 +42,7 @@ User Input (Bottom Composer)
   │      └──▶ Instant local execution (0 API calls, 0 LLM latency)
   │
   └──▶ Natural Language or /workflow
-         └──▶ Agent Loop (PLAN read-only + Gate 1  |  BUILD read/write/exec)
+         └──▶ Agent Loop (PLAN read-only + Gate 1  |  SYSTEM DESIGN + Graph  |  BUILD read/write/exec)
                 ├──▶ Multi-Provider Router (Gemini / Anthropic / OpenAI / Custom)
                 ├──▶ SQLite Progressive-Disclosure Index (Skills, Rules, Agents, Workflows)
                 ├──▶ Built-in Lifecycle Hooks (PreToolUse, PostToolUse, Stop)
@@ -59,6 +59,7 @@ User Input (Bottom Composer)
 | **Storage** | Bundled SQLite + FTS5 (`memory.db`) | Chunked FTS5 memory, numbered history (`!N`), progressive-disclosure component index, eval run history |
 | **Security & Hooks** | `hooks.rs`, `safety.rs`, `security_audit.rs` | `PreToolUse` secret/destructive guards, symlink refusal, secret redaction, zero-skip `/security-scan` |
 | **MCP Client** | `mcp.rs` (JSON-RPC 2.0 `stdio` & `http`) | Lazy-spawns `stdio` MCP servers on demand (0 MB idle RAM) and supports remote HTTP/SSE MCP endpoints |
+| **System Design** | `/system-design` (`AgentMode::SystemDesign`, `save_system_design`, `security_scan`) | Senior System Design Expert: project intake, pre-design `/security-scan`, tool-assisted low-cost/RAM/storage/CPU architecture, Implementation Plan, and System Design Fundamentals Graph (`docs/SYSTEM_DESIGN.md`) |
 
 ---
 
