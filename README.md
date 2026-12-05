@@ -27,7 +27,7 @@
 
 ## Overview
 
-**terminOS** is a full agentic coding harness and interactive terminal workspace built in pure Rust (`opt-level = "z"`, full LTO, stripped). It preserves terminOS's signature top-logo, top-to-bottom stream, bottom composer, and instant OS shell passthrough—while adding multi-provider LLM routing, `PLAN` / `BUILD` modes, configurable OpenCode-style UI layouts, live working phase & Todo checklist widgets, progressive-disclosure skills/plugins/rules/workflows, isolated subagents, native lifecycle hooks, lazy-spawned MCP servers, zero-skip security audits, and `pass@k` / `pass^k` evaluations.
+**terminOS** is a full agentic coding harness and interactive terminal workspace built in pure Rust (`opt-level = "z"`, full LTO, stripped). Its **Stock: Terminos** default UI centers a two-tone `TERMINOS` landing hero over your terminal's **native transparent background** (never forcing a pitch-black canvas) and docks an OpenCode-style left-accented composer bar at the bottom with live `[Plan | Build | System Design]` switching (`Shift+Tab`), inline `/model` selection, upward slash/command palettes (`Ctrl+P`), `Ctrl+X` leader chords, persistent SQLite sessions, turn file `/undo`/`/redo` checkpoints, built-in `/diff` viewer, lazy-spawned MCP servers, zero-skip security audits, and `pass@k` / `pass^k` evaluations.
 
 On **Windows**, terminOS runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, etc.) or plain English, and terminOS converts and runs them via native PowerShell.
 
@@ -54,28 +54,34 @@ User Input (Bottom Composer)
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
 | **Core Engine** | Pure Rust (`terminos-core`, sync `ureq`, `serde_json`) | Multi-turn agent loop, tool execution, diff cards, rate limiter (`~2.97 MB` binary, `~4.7 MB` peak RSS) |
-| **UI & Themes** | Raw VT / Win32 Console (`theme.rs`, `tui.rs`, `ui.rs`) | 4 selectable UI modes (`opencode`, `minimal`, `split`, `custom` JSON), mouse scroll, hover tooltips, a11y |
-| **Providers** | Gemini, Anthropic, OpenAI, OpenRouter, Ollama, Custom | Unified tool-calling adapters with per-provider `0600` credentials and sliding-window RPM/TPM limits |
-| **Storage** | Bundled SQLite + FTS5 (`memory.db`) | Chunked FTS5 memory, numbered history (`!N`), progressive-disclosure component index, eval run history |
+| **UI & Themes** | Raw VT / Win32 Console (`theme.rs`, `tui.rs`, `ui.rs`) | **5 UI modes** (`Stock: Terminos` default, `opencode`, `minimal`, `split`, `custom` JSON), native transparent canvas, upward palettes, `/themes`, `/diff` viewer, trackpad/mouse scroll |
+| **Providers** | Gemini, Anthropic, OpenAI, OpenRouter, Ollama, Custom | Unified tool-calling adapters with per-provider `0600` credentials, `F2` recent-model cycle, and sliding-window RPM/TPM limits |
+| **Storage & Undo** | Bundled SQLite + FTS5 (`memory.db`) | Chunked FTS5 memory, persistent multi-session history (`/new`, `/session`, `--continue`), turn file `/undo` & `/redo` snapshots, prompt stash |
 | **Security & Hooks** | `hooks.rs`, `safety.rs`, `security_audit.rs` | `PreToolUse` secret/destructive guards, symlink refusal, secret redaction, zero-skip `/security-scan` |
 | **MCP Client** | `mcp.rs` (JSON-RPC 2.0 `stdio` & `http`) | Lazy-spawns `stdio` MCP servers on demand (0 MB idle RAM) and supports remote HTTP/SSE MCP endpoints |
 | **System Design** | `/system-design` (`AgentMode::SystemDesign`, `save_system_design`, `security_scan`) | Senior System Design Expert: project intake, pre-design `/security-scan`, tool-assisted low-cost/RAM/storage/CPU architecture, Implementation Plan, and System Design Fundamentals Graph (`docs/SYSTEM_DESIGN.md`) |
 
 ---
 
-## Configurable UI & Settings (`/settings`, `/ui`, `/access`, `/status`)
+## Configurable UI, Shortcuts & Settings (`/settings`, `/ui`, `/themes`, `/access`)
 
-Run `/settings` anytime for an interactive settings menu (UI layout, agent mode, active model, API keys, access mode, high contrast, external hooks), or choose between **4 UI layouts** directly:
+Run `/settings` anytime for an interactive settings menu (UI layout, agent mode, active model, API keys, access mode, high contrast, external hooks), `/themes` to switch surface styling (`stock`, `stock-transparent`, `opencode-slate`, `nord`, `emerald-steel`), or choose between **5 UI layouts**:
 
 | UI Mode | Command | Description |
 | :--- | :--- | :--- |
-| **OpenCode** *(default)* | `/ui opencode` | Bordered tool/diff cards, bottom status footer, and clean top-to-bottom stream |
+| **Stock: Terminos** *(default)* | `/ui terminos` *(or `/ui stock`)* | Centered geometric `TERMINOS` hero on native transparent background (no pitch-black fill), bottom-docked composer with left accent bar, `[Plan \| Build \| System Design]` selector, `/model` readout, upward `/` & `Ctrl+P` palettes, and footer telemetry |
+| **OpenCode** | `/ui opencode` | Bordered tool/diff cards, top banner stream, and pinned bottom status bar |
 | **Minimal** | `/ui minimal` | Classic terminOS plain stream with compact status bar and input box |
 | **Split Pane** | `/ui split` | Responsive workspace sidebar (live Todos, indexed skills/rules, MCPs, modified files) + main stream |
 | **Custom JSON** | `/ui custom <name>` | User-built declarative JSON layout & color theme stored in `~/.config/terminos/ui-themes/<name>.json` |
 
-- **Build Your Own Custom UI**: Run `/ui template my-theme` to scaffold a JSON theme file with documented fields (`layout`, `borders`, `show_header_bar`, `show_footer_bar`, `show_todo_widget`, `show_working_indicator`, `sidebar_width_pct`, `sidebar_sections`, `prompt_symbol`, and ANSI `colors`).
-- **Accessibility**: Toggle high-contrast mode with `/ui contrast`; full keyboard navigation (`Ctrl+P` to toggle `PLAN`/`BUILD`, `Tab` completion, `PgUp`/`PgDn` scrollback), `NO_COLOR` support, and text status badges paired with all colors.
+### Keybindings & Composer Shortcuts (`Stock: Terminos`)
+- **`Shift+Tab`** (or `Ctrl+X a`) — Cycle agent mode (`Plan` → `Build` → `System Design`) right inside the composer
+- **`Ctrl+P`** / **`/`** — Open the upward fuzzy Command Palette or live slash-command autocomplete
+- **`Ctrl+X <key>` Leader Chords** — `m` (`/model`), `n` (`/new`), `l` (`/session list`), `u` (`/undo`), `r` (`/redo`), `d` (`/diff`), `e` (`/editor`), `c` (`/compact`), `s` (`/stats`), `t` (`/themes`), `y` (`/copy`), `g` (`/timeline`)
+- **`F2` / `Shift+F2`** — Cycle recently used models forward/backward
+- **`Ctrl+J` / `Shift+Enter` / `Alt+Enter`** — Multi-line prompt composition inside the bottom composer; **`Ctrl+S`** / `/stash` to stash & restore drafts; **`Ctrl+O`** to list recent sessions
+- **Accessibility**: Toggle high-contrast mode with `/ui contrast`, switch to zero-fill transparent borders via `/themes stock-transparent`, `NO_COLOR` support, and text badges paired with all colors.
 - **Live Working Phase & AI Todo Checklist**:
   - Displays active phase banners (`[Getting info]`, `[Planning]`, `[Working]`, `[Security check]`, `[Commit to GitHub]`, `[Done]`).
   - Renders live AI-updated checklist items with status badges: `{listed}`, `{getting info}`, `{working}`, `{security check}`, `{commit to GitHub}`, `{done}`, `{failed}`, `{skipped}`.
@@ -151,6 +157,10 @@ Connect external tools via the built-in pure-Rust JSON-RPC 2.0 MCP client (disco
 | `/eval [init\|run\|list]` | Runs deterministic capability & regression eval suites across `k` trials and tracks **`pass@1`**, **`pass@k`**, and **`pass^k`** in SQLite |
 | `/pr` | Pre-commit security check + conventional commit and GitHub PR workflow |
 | `/compact` | Summarizes older turns to keep session context and RAM minimal |
+| `/new` · `/session` | Start, list, resume (`--continue` / `-s`), fork, rename, export, or import persistent SQLite sessions |
+| `/undo` · `/redo` · `/diff` | Revert or reapply file edits captured before tool execution, and browse diffs in an interactive `j`/`k`/`]`/`[` pager |
+| `/stats` · `/timeline` | View session counts, token totals, per-model breakdown, live RPM/TPM, and live OS RSS RAM |
+| `/editor` · `/btw` · `/copy` · `/init` | Edit drafts in `$EDITOR`, ask context-free side questions, copy last reply (`OSC 52` + system clipboard), and scaffold `AGENTS.md` |
 
 ---
 
@@ -226,8 +236,12 @@ Useful installer flags:
 ## Quick Usage
 
 ```bash
-# Launch interactive workspace (alt-screen, mouse scroll, Tab suggestions, live Todo & working status)
+# Launch interactive workspace (Stock: Terminos centered hero, bottom composer, keybinds)
 terminos
+terminos --continue               # Resume the latest session in this directory
+terminos stats                    # Inspect tokens, RPM/TPM & live RAM usage
+terminos models                   # List all configured multi-provider models
+terminos --completions bash       # Generate bash/zsh/fish/powershell completions
 
 # Direct OS commands (also works natively on Windows without WSL!)
 ls -la
