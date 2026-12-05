@@ -1,0 +1,420 @@
+use crate::config::{load_provider_api_key, AgentMode, Config};
+use crate::context::{build_system_snapshot, redact_secrets};
+use crate::memory::MemoryStore;
+use crate::models::{ProviderKind, ResolvedModel};
+use crate::provider::{request_agent_turn, ChatMessage, ChatRole, ToolSpec};
+use crate::rate_limit::{estimate_tokens, finalize_tokens, reserve_slot, rollback_reservation};
+use crate::tools::{
+    builtin_tool_specs, execute_builtin_tool, AgentProgress, TodoItem, ToolOutcome,
+};
+use serde_json::Value;
+use std::path::PathBuf;
+
+const DEFAULT_MAX_TURNS: usize = 24;
+const DEFAULT_MAX_HISTORY_CHARS: usize = 28_000;
+
+#[derive(Debug, Clone)]
+pub enum AgentEvent<'a> {
+    Phase {
+        #[allow(dead_code)]
+        phase: &'a str,
+        #[allow(dead_code)]
+        detail: &'a str,
+    },
+    Todos(&'a [TodoItem]),
+    ToolStart {
+        name: &'a str,
+        summary: &'a str,
+    },
+    ToolEnd {
+        name: &'a str,
+        outcome: &'a ToolOutcome,
+    },
+    AssistantReply {
+        text: &'a str,
+    },
+    Warning {
+        text: &'a str,
+    },
+}
+
+pub trait AgentObserver {
+    fn on_event(&mut self, event: AgentEvent<'_>, progress: &AgentProgress);
+}
+
+pub struct AgentSession {
+    pub messages: Vec<ChatMessage>,
+    pub progress: AgentProgress,
+    pub max_turns: usize,
+    pub max_history_chars: usize,
+}
+
+impl Default for AgentSession {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AgentSession {
+    pub fn new() -> Self {
+        Self {
+            messages: Vec::new(),
+            progress: AgentProgress::default(),
+            max_turns: DEFAULT_MAX_TURNS,
+            max_history_chars: DEFAULT_MAX_HISTORY_CHARS,
+        }
+    }
+
+    #[allow(dead_code)]
+    pub fn clear(&mut self) {
+        self.messages.clear();
+        self.progress = AgentProgress::default();
+    }
+
+    pub fn compact_if_needed(&mut self) -> bool {
+        let total_chars: usize = self.messages.iter().map(|m| m.text.len()).sum();
+        if total_chars <= self.max_history_chars || self.messages.len() <= 6 {
+            return false;
+        }
+        let keep_tail = 6usize.min(self.messages.len());
+        let split_at = self.messages.len().saturating_sub(keep_tail);
+        let mut summary = String::from("Compacted earlier conversation summary:\n");
+        for m in &self.messages[..split_at] {
+            if matches!(m.role, ChatRole::User | ChatRole::Assistant) && !m.text.trim().is_empty() {
+                let role_lbl = match m.role {
+                    ChatRole::User => "User",
+                    ChatRole::Assistant => "Assistant",
+                    _ => "Note",
+                };
+                let snippet: String = m.text.trim().chars().take(160).collect();
+                summary.push_str(&format!("- {role_lbl}: {snippet}\n"));
+            }
+        }
+        let mut compacted = vec![ChatMessage::user(summary)];
+        compacted.extend_from_slice(&self.messages[split_at..]);
+        self.messages = compacted;
+        true
+    }
+}
+
+pub fn build_agent_system_prompt(
+    cfg: &Config,
+    snapshot: &str,
+    memory_ctx: &str,
+    session_log: &str,
+    ecc_context: &str,
+) -> String {
+    let mode_rules = match cfg.agent_mode {
+        AgentMode::Plan => {
+            "ACTIVE MODE: PLAN (READ-ONLY). Inspect files with read_file/glob/grep, maintain a todo checklist via todo_write, and present a concrete step-by-step plan. Do NOT modify files or run mutating commands."
+        }
+        AgentMode::Build => {
+            "ACTIVE MODE: BUILD. Plan before large edits, maintain todo_write statuses (listed, getting_info, working, security_check, commit_to_github, done), update set_working_phase as you move across phases, verify with tests/checks, and follow security best practices (no hardcoded secrets, validate inputs)."
+        }
+    };
+
+    let os_hint = if cfg!(windows) {
+        "OS: Native Windows (use native PowerShell commands in run_command; never invoke WSL unless requested)."
+    } else {
+        "OS: POSIX/Linux (use bash commands in run_command)."
+    };
+
+    let mut prompt = format!(
+        "You are terminOS, a low-RAM pure-Rust agentic coding harness.\n\
+         {mode_rules}\n\
+         {os_hint}\n\
+         Use tools to read files, search code, update todo_write / set_working_phase, edit files, and verify changes.\n\
+         Keep responses concise, grounded in tool outputs you actually observed.\n\n\
+         SYSTEM_SNAPSHOT:\n{snapshot}\n"
+    );
+
+    if !ecc_context.trim().is_empty() {
+        prompt.push_str("\nECC_CONTEXT:\n");
+        prompt.push_str(ecc_context.trim());
+        prompt.push('\n');
+    }
+    if !memory_ctx.trim().is_empty() {
+        prompt.push_str("\nMEMORY_CHUNKS:\n");
+        prompt.push_str(memory_ctx.trim());
+        prompt.push('\n');
+    }
+    if !session_log.trim().is_empty() {
+        prompt.push_str("\nTERMINAL_SESSION:\n");
+        prompt.push_str(session_log.trim());
+        prompt.push('\n');
+    }
+    prompt
+}
+
+pub fn summarize_tool_args(name: &str, args: &Value) -> String {
+    match name {
+        "read_file" | "write_file" | "edit_file" => args
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        "glob" | "grep" => args
+            .get("pattern")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        "run_command" => args
+            .get("command")
+            .and_then(|v| v.as_str())
+            .map(|s| s.chars().take(60).collect())
+            .unwrap_or_default(),
+        "todo_write" => format!(
+            "{} items",
+            args.get("items")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len())
+                .unwrap_or(0)
+        ),
+        "set_working_phase" => args
+            .get("phase")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        _ => String::new(),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_agent_prompt<F>(
+    session: &mut AgentSession,
+    cfg: &Config,
+    model: &ResolvedModel,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+    session_log: &str,
+    ecc_context: &str,
+    extra_tools: &[ToolSpec],
+    mut custom_tool_exec: F,
+    observer: &mut dyn AgentObserver,
+    prompt: &str,
+) -> Result<String, String>
+where
+    F: FnMut(&str, &Value, &mut PathBuf, &mut AgentProgress) -> Option<ToolOutcome>,
+{
+    let api_key = load_provider_api_key(&model.provider_id);
+    if api_key.is_none() && model.provider != ProviderKind::OpenAiCompatible {
+        return Err(format!(
+            "API key not found for provider '{}'. Run `/connect {}` or set the provider environment variable.",
+            model.provider_id, model.provider_id
+        ));
+    }
+
+    let cwd_str = cwd.to_string_lossy().into_owned();
+    let base_url = cfg.effective_provider_base_url(model);
+    let limits = cfg.limits_for(&model.id);
+    let rate_key = format!("{}:{}", model.provider_id, model.id);
+
+    session
+        .progress
+        .set_phase("Getting info", "Scanning workspace & context");
+    observer.on_event(
+        AgentEvent::Phase {
+            phase: &session.progress.working_phase,
+            detail: &session.progress.working_detail,
+        },
+        &session.progress,
+    );
+
+    let snapshot = build_system_snapshot(cwd);
+    let memory_ctx = store.recall_for_prompt(prompt, &cwd_str);
+    let system_prompt =
+        build_agent_system_prompt(cfg, &snapshot, &memory_ctx, session_log, ecc_context);
+
+    session.messages.push(ChatMessage::user(prompt));
+    session.compact_if_needed();
+
+    let mut tools = builtin_tool_specs(cfg.agent_mode);
+    tools.extend(extra_tools.iter().cloned());
+
+    let mut final_reply = String::new();
+
+    for turn in 0..session.max_turns {
+        let phase_lbl = if cfg.agent_mode == AgentMode::Plan {
+            "Planning"
+        } else if turn == 0 {
+            "Thinking"
+        } else {
+            "Working"
+        };
+        let detail = format!("{} ({})", model.display_name, model.provider_id);
+        session.progress.set_phase(phase_lbl, &detail);
+        observer.on_event(
+            AgentEvent::Phase {
+                phase: phase_lbl,
+                detail: &detail,
+            },
+            &session.progress,
+        );
+
+        let approx_text: String = session
+            .messages
+            .iter()
+            .map(|m| m.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let est_tokens = estimate_tokens(&format!("{system_prompt}\n{approx_text}"));
+
+        let reservation = reserve_slot(store.conn_mut(), &rate_key, &limits, est_tokens, true)
+            .map_err(|e| e.message)?;
+
+        let turn_res = match request_agent_turn(
+            model,
+            &base_url,
+            api_key.as_deref(),
+            &system_prompt,
+            &session.messages,
+            &tools,
+        ) {
+            Ok(res) => {
+                if let Some(actual) = res.total_tokens {
+                    finalize_tokens(store.conn(), reservation.event_id, actual);
+                }
+                res
+            }
+            Err(err) => {
+                if err.starts_with("TRANSPORT:") {
+                    rollback_reservation(store.conn(), reservation.event_id);
+                }
+                return Err(err.strip_prefix("TRANSPORT:").unwrap_or(&err).to_string());
+            }
+        };
+
+        if turn_res.tool_calls.is_empty() {
+            final_reply = redact_secrets(turn_res.text.trim());
+            session
+                .messages
+                .push(ChatMessage::assistant(&final_reply, Vec::new()));
+            session.progress.set_phase("Done", "Response ready");
+            observer.on_event(
+                AgentEvent::AssistantReply { text: &final_reply },
+                &session.progress,
+            );
+            let _ = store.record_episode(
+                &cwd_str,
+                prompt,
+                &[],
+                0,
+                if cfg.agent_mode == AgentMode::Plan {
+                    "plan"
+                } else {
+                    "agent"
+                },
+                &final_reply,
+                "",
+                &[],
+                None,
+            );
+            return Ok(final_reply);
+        }
+
+        if !turn_res.text.trim().is_empty() {
+            let clean = redact_secrets(turn_res.text.trim());
+            observer.on_event(
+                AgentEvent::AssistantReply { text: &clean },
+                &session.progress,
+            );
+        }
+
+        session.messages.push(ChatMessage::assistant(
+            turn_res.text.clone(),
+            turn_res.tool_calls.clone(),
+        ));
+
+        for call in &turn_res.tool_calls {
+            let summary = summarize_tool_args(&call.name, &call.arguments);
+            observer.on_event(
+                AgentEvent::ToolStart {
+                    name: &call.name,
+                    summary: &summary,
+                },
+                &session.progress,
+            );
+
+            let outcome = if let Some(custom) =
+                custom_tool_exec(&call.name, &call.arguments, cwd, &mut session.progress)
+            {
+                custom
+            } else {
+                execute_builtin_tool(&call.name, &call.arguments, cwd, cfg, &mut session.progress)
+            };
+
+            if call.name == "todo_write" && !outcome.is_error {
+                observer.on_event(
+                    AgentEvent::Todos(&session.progress.todos),
+                    &session.progress,
+                );
+            } else if call.name == "set_working_phase" && !outcome.is_error {
+                observer.on_event(
+                    AgentEvent::Phase {
+                        phase: &session.progress.working_phase,
+                        detail: &session.progress.working_detail,
+                    },
+                    &session.progress,
+                );
+            }
+
+            observer.on_event(
+                AgentEvent::ToolEnd {
+                    name: &call.name,
+                    outcome: &outcome,
+                },
+                &session.progress,
+            );
+
+            session.messages.push(ChatMessage::tool_result(
+                &call.id,
+                &call.name,
+                &outcome.output,
+            ));
+        }
+
+        session.compact_if_needed();
+    }
+
+    let warn = format!(
+        "Reached max agent turns ({}) before completion.",
+        session.max_turns
+    );
+    observer.on_event(AgentEvent::Warning { text: &warn }, &session.progress);
+    Ok(final_reply)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compaction_bounds_long_conversation_history() {
+        let mut session = AgentSession::new();
+        session.max_history_chars = 300;
+        for i in 0..12 {
+            session
+                .messages
+                .push(ChatMessage::user(format!("Turn {i}: {}", "x".repeat(60))));
+        }
+        assert!(session.compact_if_needed());
+        assert_eq!(session.messages.len(), 7);
+        assert!(session.messages[0]
+            .text
+            .contains("Compacted earlier conversation summary"));
+    }
+
+    #[test]
+    fn system_prompt_distinguishes_plan_and_build_modes() {
+        let mut cfg = Config {
+            agent_mode: AgentMode::Plan,
+            ..Default::default()
+        };
+        let plan_prompt = build_agent_system_prompt(&cfg, "snap", "", "", "");
+        assert!(plan_prompt.contains("PLAN (READ-ONLY)"));
+
+        cfg.agent_mode = AgentMode::Build;
+        let build_prompt = build_agent_system_prompt(&cfg, "snap", "", "", "");
+        assert!(build_prompt.contains("ACTIVE MODE: BUILD"));
+    }
+}

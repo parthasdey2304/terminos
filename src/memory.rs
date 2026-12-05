@@ -138,6 +138,44 @@ impl MemoryStore {
 
             CREATE INDEX IF NOT EXISTS idx_rate_events_model_ts
                 ON rate_events(model_id, timestamp_ms);
+
+            CREATE TABLE IF NOT EXISTS ecc_plugins (
+                name TEXT PRIMARY KEY,
+                path TEXT NOT NULL,
+                source_url TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                installed_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ecc_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                trigger_type TEXT NOT NULL DEFAULT 'manual',
+                globs TEXT NOT NULL DEFAULT '',
+                source_scope TEXT NOT NULL DEFAULT 'global',
+                plugin_name TEXT NOT NULL DEFAULT 'ecc',
+                file_path TEXT NOT NULL UNIQUE,
+                mtime INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ecc_items_kind_name
+                ON ecc_items(kind, name);
+
+            CREATE TABLE IF NOT EXISTS eval_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                suite_name TEXT NOT NULL,
+                model_id TEXT NOT NULL,
+                trials INTEGER NOT NULL,
+                pass_at_1 REAL NOT NULL,
+                pass_at_k REAL NOT NULL,
+                pass_pow_k REAL NOT NULL,
+                avg_ms INTEGER NOT NULL,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
             ",
         )?;
         Ok(Self { conn })
@@ -760,5 +798,394 @@ mod tests {
             second.prompt,
             "please create a bun app of next.js right now"
         );
+    }
+
+    #[test]
+    fn ecc_items_and_eval_runs_persist_cleanly() {
+        let mut store = MemoryStore::open_in_memory().unwrap();
+        store
+            .upsert_ecc_plugin("ecc", "/tmp/ecc", "https://github.com/affaan-m/ECC", true)
+            .unwrap();
+        store
+            .upsert_ecc_item(&EccItemRow {
+                kind: "skill".to_string(),
+                name: "tdd-workflow".to_string(),
+                description: "Test-driven development workflow".to_string(),
+                trigger_type: "on_demand".to_string(),
+                globs: "".to_string(),
+                source_scope: "global".to_string(),
+                plugin_name: "ecc".to_string(),
+                file_path: "/tmp/ecc/skills/tdd-workflow/SKILL.md".to_string(),
+                mtime: 100,
+                enabled: true,
+            })
+            .unwrap();
+
+        let counts = store.ecc_counts();
+        assert_eq!(counts.skills, 1);
+
+        let hits = store.search_ecc_items(Some("skill"), "tdd", 5);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].name, "tdd-workflow");
+
+        store
+            .toggle_ecc_item("skill", "tdd-workflow", false)
+            .unwrap();
+        assert!(store.search_ecc_items(Some("skill"), "tdd", 5).is_empty());
+
+        store
+            .record_eval_run(
+                "smoke",
+                "gemini-3.5-flash-lite",
+                3,
+                0.67,
+                1.0,
+                0.33,
+                450,
+                800,
+            )
+            .unwrap();
+        assert_eq!(store.list_recent_eval_runs(5).len(), 1);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EccItemRow {
+    pub kind: String,
+    pub name: String,
+    pub description: String,
+    pub trigger_type: String,
+    pub globs: String,
+    pub source_scope: String,
+    pub plugin_name: String,
+    pub file_path: String,
+    pub mtime: i64,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EccPluginRow {
+    pub name: String,
+    pub path: String,
+    pub source_url: String,
+    pub enabled: bool,
+    pub installed_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EccCounts {
+    pub skills: usize,
+    pub rules: usize,
+    pub agents: usize,
+    pub workflows: usize,
+    pub plugins: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct EvalRunRow {
+    pub suite_name: String,
+    pub model_id: String,
+    pub trials: usize,
+    pub pass_at_1: f64,
+    pub pass_at_k: f64,
+    pub pass_pow_k: f64,
+    pub avg_ms: i64,
+    #[allow(dead_code)]
+    pub total_tokens: i64,
+    #[allow(dead_code)]
+    pub created_at: i64,
+}
+
+impl MemoryStore {
+    pub fn upsert_ecc_plugin(
+        &mut self,
+        name: &str,
+        path: &str,
+        source_url: &str,
+        enabled: bool,
+    ) -> Result<()> {
+        let now = now_unix_secs();
+        self.conn.execute(
+            "INSERT INTO ecc_plugins (name, path, source_url, enabled, installed_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(name) DO UPDATE SET
+               path = excluded.path,
+               source_url = CASE WHEN excluded.source_url != '' THEN excluded.source_url ELSE ecc_plugins.source_url END",
+            params![name, path, source_url, if enabled { 1 } else { 0 }, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_ecc_plugins(&self) -> Vec<EccPluginRow> {
+        let Ok(mut stmt) = self.conn.prepare(
+            "SELECT name, path, source_url, enabled, installed_at FROM ecc_plugins ORDER BY name ASC",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map([], |r| {
+            Ok(EccPluginRow {
+                name: r.get(0)?,
+                path: r.get(1)?,
+                source_url: r.get(2)?,
+                enabled: r.get::<_, i64>(3)? != 0,
+                installed_at: r.get(4)?,
+            })
+        }) else {
+            return Vec::new();
+        };
+        rows.flatten().collect()
+    }
+
+    pub fn toggle_ecc_plugin(&mut self, name: &str, enabled: bool) -> Result<usize> {
+        let flag = if enabled { 1 } else { 0 };
+        let updated = self.conn.execute(
+            "UPDATE ecc_plugins SET enabled = ?1 WHERE LOWER(name) = LOWER(?2)",
+            params![flag, name],
+        )?;
+        let _ = self.conn.execute(
+            "UPDATE ecc_items SET enabled = ?1 WHERE LOWER(plugin_name) = LOWER(?2)",
+            params![flag, name],
+        );
+        Ok(updated)
+    }
+
+    pub fn upsert_ecc_item(&mut self, item: &EccItemRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO ecc_items (kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT(file_path) DO UPDATE SET
+               kind = excluded.kind,
+               name = excluded.name,
+               description = excluded.description,
+               trigger_type = excluded.trigger_type,
+               globs = excluded.globs,
+               source_scope = excluded.source_scope,
+               plugin_name = excluded.plugin_name,
+               mtime = excluded.mtime",
+            params![
+                item.kind,
+                item.name,
+                item.description,
+                item.trigger_type,
+                item.globs,
+                item.source_scope,
+                item.plugin_name,
+                item.file_path,
+                item.mtime,
+                if item.enabled { 1 } else { 0 }
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_ecc_item(&self, kind: &str, name: &str) -> Option<EccItemRow> {
+        self.conn
+            .query_row(
+                "SELECT kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled
+                 FROM ecc_items
+                 WHERE enabled = 1 AND LOWER(kind) = LOWER(?1) AND LOWER(name) = LOWER(?2)
+                 ORDER BY CASE WHEN source_scope = 'project' THEN 0 WHEN source_scope = 'terminos' THEN 1 ELSE 2 END
+                 LIMIT 1",
+                params![kind, name],
+                |r| {
+                    Ok(EccItemRow {
+                        kind: r.get(0)?,
+                        name: r.get(1)?,
+                        description: r.get(2)?,
+                        trigger_type: r.get(3)?,
+                        globs: r.get(4)?,
+                        source_scope: r.get(5)?,
+                        plugin_name: r.get(6)?,
+                        file_path: r.get(7)?,
+                        mtime: r.get(8)?,
+                        enabled: r.get::<_, i64>(9)? != 0,
+                    })
+                },
+            )
+            .ok()
+    }
+
+    pub fn list_ecc_items(&self, kind: Option<&str>, limit: usize) -> Vec<EccItemRow> {
+        let sql = if kind.is_some() {
+            "SELECT kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled
+             FROM ecc_items WHERE LOWER(kind) = LOWER(?1)
+             ORDER BY CASE WHEN source_scope = 'project' THEN 0 WHEN source_scope = 'terminos' THEN 1 ELSE 2 END, name ASC
+             LIMIT ?2"
+        } else {
+            "SELECT kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled
+             FROM ecc_items
+             ORDER BY CASE WHEN source_scope = 'project' THEN 0 WHEN source_scope = 'terminos' THEN 1 ELSE 2 END, kind ASC, name ASC
+             LIMIT ?1"
+        };
+        let Ok(mut stmt) = self.conn.prepare(sql) else {
+            return Vec::new();
+        };
+        let mapper = |r: &rusqlite::Row| -> rusqlite::Result<EccItemRow> {
+            Ok(EccItemRow {
+                kind: r.get(0)?,
+                name: r.get(1)?,
+                description: r.get(2)?,
+                trigger_type: r.get(3)?,
+                globs: r.get(4)?,
+                source_scope: r.get(5)?,
+                plugin_name: r.get(6)?,
+                file_path: r.get(7)?,
+                mtime: r.get(8)?,
+                enabled: r.get::<_, i64>(9)? != 0,
+            })
+        };
+        if let Some(k) = kind {
+            stmt.query_map(params![k, limit as i64], mapper)
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
+        } else {
+            stmt.query_map(params![limit as i64], mapper)
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
+        }
+    }
+
+    pub fn search_ecc_items(
+        &self,
+        kind: Option<&str>,
+        query: &str,
+        limit: usize,
+    ) -> Vec<EccItemRow> {
+        let pattern = format!("%{}%", query.trim().to_ascii_lowercase());
+        let sql = if kind.is_some() {
+            "SELECT kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled
+             FROM ecc_items
+             WHERE enabled = 1 AND LOWER(kind) = LOWER(?1) AND (LOWER(name) LIKE ?2 OR LOWER(description) LIKE ?2)
+             ORDER BY CASE WHEN source_scope = 'project' THEN 0 WHEN source_scope = 'terminos' THEN 1 ELSE 2 END,
+                      CASE WHEN LOWER(name) LIKE ?2 THEN 0 ELSE 1 END, name ASC
+             LIMIT ?3"
+        } else {
+            "SELECT kind, name, description, trigger_type, globs, source_scope, plugin_name, file_path, mtime, enabled
+             FROM ecc_items
+             WHERE enabled = 1 AND (LOWER(name) LIKE ?1 OR LOWER(description) LIKE ?1)
+             ORDER BY CASE WHEN source_scope = 'project' THEN 0 WHEN source_scope = 'terminos' THEN 1 ELSE 2 END,
+                      CASE WHEN LOWER(name) LIKE ?1 THEN 0 ELSE 1 END, name ASC
+             LIMIT ?2"
+        };
+        let Ok(mut stmt) = self.conn.prepare(sql) else {
+            return Vec::new();
+        };
+        let mapper = |r: &rusqlite::Row| -> rusqlite::Result<EccItemRow> {
+            Ok(EccItemRow {
+                kind: r.get(0)?,
+                name: r.get(1)?,
+                description: r.get(2)?,
+                trigger_type: r.get(3)?,
+                globs: r.get(4)?,
+                source_scope: r.get(5)?,
+                plugin_name: r.get(6)?,
+                file_path: r.get(7)?,
+                mtime: r.get(8)?,
+                enabled: r.get::<_, i64>(9)? != 0,
+            })
+        };
+        if let Some(k) = kind {
+            stmt.query_map(params![k, pattern, limit as i64], mapper)
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
+        } else {
+            stmt.query_map(params![pattern, limit as i64], mapper)
+                .map(|rows| rows.flatten().collect())
+                .unwrap_or_default()
+        }
+    }
+
+    pub fn toggle_ecc_item(&mut self, kind: &str, name: &str, enabled: bool) -> Result<usize> {
+        self.conn.execute(
+            "UPDATE ecc_items SET enabled = ?1 WHERE LOWER(kind) = LOWER(?2) AND LOWER(name) = LOWER(?3)",
+            params![if enabled { 1 } else { 0 }, kind, name],
+        )
+    }
+
+    pub fn ecc_counts(&self) -> EccCounts {
+        let mut c = EccCounts::default();
+        if let Ok(mut stmt) = self
+            .conn
+            .prepare("SELECT kind, COUNT(*) FROM ecc_items WHERE enabled = 1 GROUP BY kind")
+        {
+            if let Ok(rows) = stmt.query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize))
+            }) {
+                for (kind, count) in rows.flatten() {
+                    match kind.as_str() {
+                        "skill" => c.skills = count,
+                        "rule" => c.rules = count,
+                        "agent" => c.agents = count,
+                        "workflow" => c.workflows = count,
+                        _ => {}
+                    }
+                }
+            }
+        }
+        c.plugins = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM ecc_plugins WHERE enabled = 1",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0) as usize;
+        c
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_eval_run(
+        &mut self,
+        suite_name: &str,
+        model_id: &str,
+        trials: usize,
+        pass_at_1: f64,
+        pass_at_k: f64,
+        pass_pow_k: f64,
+        avg_ms: i64,
+        total_tokens: i64,
+    ) -> Result<()> {
+        let now = now_unix_secs();
+        self.conn.execute(
+            "INSERT INTO eval_runs (suite_name, model_id, trials, pass_at_1, pass_at_k, pass_pow_k, avg_ms, total_tokens, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                suite_name,
+                model_id,
+                trials as i64,
+                pass_at_1,
+                pass_at_k,
+                pass_pow_k,
+                avg_ms,
+                total_tokens,
+                now
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_recent_eval_runs(&self, limit: usize) -> Vec<EvalRunRow> {
+        let Ok(mut stmt) = self.conn.prepare(
+            "SELECT suite_name, model_id, trials, pass_at_1, pass_at_k, pass_pow_k, avg_ms, total_tokens, created_at
+             FROM eval_runs ORDER BY id DESC LIMIT ?1",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map(params![limit as i64], |r| {
+            Ok(EvalRunRow {
+                suite_name: r.get(0)?,
+                model_id: r.get(1)?,
+                trials: r.get::<_, i64>(2)? as usize,
+                pass_at_1: r.get(3)?,
+                pass_at_k: r.get(4)?,
+                pass_pow_k: r.get(5)?,
+                avg_ms: r.get(6)?,
+                total_tokens: r.get(7)?,
+                created_at: r.get(8)?,
+            })
+        }) else {
+            return Vec::new();
+        };
+        rows.flatten().collect()
     }
 }

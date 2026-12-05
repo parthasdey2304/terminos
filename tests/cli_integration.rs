@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -194,6 +195,7 @@ fn make_interaction_resp(cmds: &[&str], total_tokens: u32) -> Value {
     })
 }
 
+#[cfg(unix)]
 #[test]
 fn test_oneshot_chmod_executes_silently_without_prose() {
     let ws = TempWorkspace::new("chmod");

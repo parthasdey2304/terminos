@@ -2,16 +2,17 @@ use std::env;
 
 #[cfg(windows)]
 pub fn enable_windows_vt() {
+    use std::os::raw::c_void;
     const STD_OUTPUT_HANDLE: u32 = (-11i32) as u32;
     const ENABLE_VIRTUAL_TERMINAL_PROCESSING: u32 = 0x0004;
     extern "system" {
-        fn GetStdHandle(nStdHandle: u32) -> isize;
-        fn GetConsoleMode(hConsoleHandle: isize, lpMode: *mut u32) -> i32;
-        fn SetConsoleMode(hConsoleHandle: isize, dwMode: u32) -> i32;
+        fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
+        fn GetConsoleMode(hConsoleHandle: *mut c_void, lpMode: *mut u32) -> i32;
+        fn SetConsoleMode(hConsoleHandle: *mut c_void, dwMode: u32) -> i32;
     }
     unsafe {
         let h = GetStdHandle(STD_OUTPUT_HANDLE);
-        if h != 0 && h != -1 {
+        if !h.is_null() && h as isize != -1 {
             let mut mode = 0u32;
             if GetConsoleMode(h, &mut mode) != 0 {
                 let _ = SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
@@ -77,13 +78,18 @@ impl Palette {
 }
 
 pub struct LogoInfo<'a> {
+    pub active_provider: &'a str,
     pub active_model: &'a str,
+    pub agent_mode: &'a str,
+    pub ui_mode: &'a str,
     pub access_mode: &'a str,
     pub rpm_used: u32,
     pub rpm_limit: u32,
     pub tpm_used: u32,
     pub tpm_limit: u32,
     pub chunk_count: usize,
+    pub ecc_skills: usize,
+    pub mcp_count: usize,
 }
 
 pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
@@ -103,7 +109,7 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         "1;38;5;38",
         "1;38;5;32",
     ];
-    let mut out = Vec::with_capacity(11);
+    let mut out = Vec::with_capacity(12);
     for (line, code) in lines.iter().zip(codes.iter()) {
         out.push(p.wrap(code, line));
     }
@@ -120,8 +126,13 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         p.steel_bold("https://github.com/parthasdey2304")
     ));
     out.push(format!(
-        " {} model: {}  {}  access: {}  {}  limits: {}/{} RPM · {}/{} TPM  {}  chunks: {}",
+        " {} mode: {}  {}  ui: {}  {}  model: {}:{}  {}  access: {}  {}  {}/{} RPM · {}/{} TPM",
         p.slate("▸"),
+        p.cyan_cmd(info.agent_mode),
+        p.slate("|"),
+        p.silver(info.ui_mode),
+        p.slate("|"),
+        p.emerald(info.active_provider),
         p.emerald(info.active_model),
         p.slate("|"),
         p.amber(info.access_mode),
@@ -130,13 +141,17 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         info.rpm_limit,
         info.tpm_used,
         info.tpm_limit,
-        p.slate("|"),
-        p.cyan_cmd(&info.chunk_count.to_string())
     ));
     out.push(format!(
-        " {} {}",
+        " {} ecc-skills: {}  {}  mcps: {}  {}  memory-chunks: {}  {}  {}",
         p.slate("▸"),
-        p.slate("Commands: /model  /access  /status  /memory  /history  /clear  /clear-memory  /help  /exit")
+        p.cyan_cmd(&info.ecc_skills.to_string()),
+        p.slate("|"),
+        p.cyan_cmd(&info.mcp_count.to_string()),
+        p.slate("|"),
+        p.cyan_cmd(&info.chunk_count.to_string()),
+        p.slate("|"),
+        p.slate("/plan /build /ui /model /connect /plugin /skill /mcp /security-scan /eval")
     ));
     out.push(String::new());
     out

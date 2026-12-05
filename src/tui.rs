@@ -19,17 +19,57 @@ pub const MAX_GHOST_SUFFIX_CHARS: usize = 20;
 pub static EXIT_ON_SIGINT: AtomicBool = AtomicBool::new(false);
 
 pub const SLASH_COMMANDS: &[(&str, &str)] = &[
+    ("/plan", "Switch to PLAN mode (read-only) or plan a task"),
+    ("/build", "Switch to BUILD mode (read/write/exec)"),
+    (
+        "/ui",
+        "Switch UI layout (opencode, minimal, split, custom, template)",
+    ),
     (
         "/model",
-        "Switch Gemini model (3.5 Flash lite, 3.8 Flash, 4 Hydrogen)",
+        "Switch or add model (Gemini, Anthropic, OpenAI, Custom)",
+    ),
+    (
+        "/connect",
+        "Save or update per-provider API key (chmod 600)",
     ),
     (
         "/access",
         "Switch execution mode (1 Ask Y/N or 2 Auto Pilot)",
     ),
+    ("/plugin", "Manage ECC plugins (list, add, enable, disable)"),
+    ("/skill", "Search, load, or add ECC skills"),
+    ("/rule", "List, add, or toggle ECC rules"),
+    ("/agent", "List, add, or run specialized sub-agents"),
+    ("/workflow", "List, add, or run ECC workflows"),
+    (
+        "/hooks",
+        "Inspect or toggle PreToolUse/PostToolUse/Stop hooks",
+    ),
+    (
+        "/mcp",
+        "Manage MCP servers (list, add, test, enable, disable)",
+    ),
+    ("/tdd", "Run ECC Test-Driven Development workflow"),
+    ("/build-fix", "Diagnose and fix build/test errors"),
+    ("/code-review", "Run multi-angle code review on changes"),
+    (
+        "/security-scan",
+        "Run zero-skip security audit on workspace",
+    ),
+    ("/eval", "Run capability/regression evals (pass@k / pass^k)"),
+    (
+        "/a11y-audit",
+        "Audit UI/TUI code for WCAG 2.2 AA accessibility",
+    ),
+    ("/pr", "Review diff & open/push PR via GitHub CLI/MCP"),
+    (
+        "/compact",
+        "Compact conversation context to keep RAM minimal",
+    ),
     (
         "/status",
-        "Show active model, access mode, rate limits & DB stats",
+        "Show active provider, model, UI/agent mode, ECC & MCP stats",
     ),
     ("/memory", "Inspect or search chunked long-term memory"),
     (
@@ -287,6 +327,7 @@ impl Scrollback {
 
 pub enum PromptOutcome {
     Line(String),
+    ToggleMode,
     Exit,
 }
 
@@ -567,12 +608,14 @@ mod raw_console {
 
 use raw_console::{enter_raw, read_raw_byte};
 
+#[allow(clippy::too_many_arguments)]
 pub fn read_prompt_tty(
     p: &Palette,
     scrollback: &mut Scrollback,
     history: &[String],
     numbered_history: &[HistoryEntry],
     prompt_prefix: &str,
+    footer_line: &str,
     cwd: &Path,
     cfg: &Config,
 ) -> PromptOutcome {
@@ -593,6 +636,7 @@ pub fn read_prompt_tty(
             redraw_prompt_with_suggestions(
                 p,
                 prompt_prefix,
+                footer_line,
                 $buf,
                 $cursor,
                 $suggest,
@@ -635,6 +679,14 @@ pub fn read_prompt_tty(
             0x03 => return PromptOutcome::Exit,
             // Ctrl+D on empty buffer -> exit cleanly
             0x04 if buf.is_empty() => return PromptOutcome::Exit,
+            // Ctrl+P -> toggle PLAN / BUILD mode
+            0x10 => {
+                clear_suggestions_and_draw_plain(prompt_prefix, &buf, cursor, &mut render_state);
+                let mut out = io::stdout().lock();
+                let _ = out.write_all(b"\r\n");
+                let _ = out.flush();
+                return PromptOutcome::ToggleMode;
+            }
             // Tab -> slash-command, !N recall, Fish case-insensitive path completion, or history
             b'\t' => {
                 let matches = matching_slash_commands(&buf);
@@ -1283,6 +1335,7 @@ fn clear_suggestions_and_draw_plain(
 fn redraw_prompt_with_suggestions(
     p: &Palette,
     prompt_prefix: &str,
+    footer_line: &str,
     input: &str,
     cursor_chars: usize,
     suggest_idx: usize,
@@ -1403,6 +1456,35 @@ fn redraw_prompt_with_suggestions(
                 }
             }
         }
+        if !footer_line.trim().is_empty() {
+            let max_w = cols.saturating_sub(2);
+            let plain_len = visible_char_len(footer_line);
+            out_str.push_str("\r\n");
+            if plain_len <= max_w {
+                out_str.push_str(footer_line);
+            } else {
+                let clipped: String = strip_ansi_plain(footer_line)
+                    .chars()
+                    .take(max_w.saturating_sub(3))
+                    .collect();
+                out_str.push_str(&p.slate(&format!("{clipped}...")));
+            }
+            extra_rows += 1;
+        }
+    } else if !footer_line.trim().is_empty() {
+        let max_w = cols.saturating_sub(2);
+        let plain_len = visible_char_len(footer_line);
+        out_str.push_str("\r\n");
+        if plain_len <= max_w {
+            out_str.push_str(footer_line);
+        } else {
+            let clipped: String = strip_ansi_plain(footer_line)
+                .chars()
+                .take(max_w.saturating_sub(3))
+                .collect();
+            out_str.push_str(&p.slate(&format!("{clipped}...")));
+        }
+        extra_rows += 1;
     }
 
     // 5. Position cursor exactly at (layout.cursor_row, layout.cursor_col)
@@ -1490,11 +1572,12 @@ pub fn terminal_size() -> (usize, usize) {
         sr_window: SmallRect,
         dw_maximum_window_size: Coord,
     }
+    use std::os::raw::c_void;
     const STD_OUTPUT_HANDLE: u32 = (-11i32) as u32;
     extern "system" {
-        fn GetStdHandle(nStdHandle: u32) -> isize;
+        fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
         fn GetConsoleScreenBufferInfo(
-            hConsoleOutput: isize,
+            hConsoleOutput: *mut c_void,
             lpConsoleScreenBufferInfo: *mut ConsoleScreenBufferInfo,
         ) -> i32;
     }
@@ -1512,7 +1595,7 @@ pub fn terminal_size() -> (usize, usize) {
     };
     unsafe {
         let h = GetStdHandle(STD_OUTPUT_HANDLE);
-        if h != 0 && h != -1 && GetConsoleScreenBufferInfo(h, &mut info) != 0 {
+        if !h.is_null() && h as isize != -1 && GetConsoleScreenBufferInfo(h, &mut info) != 0 {
             let rows = (info.sr_window.bottom - info.sr_window.top + 1) as usize;
             let cols = (info.sr_window.right - info.sr_window.left + 1) as usize;
             return (rows.max(6), cols.max(20));
@@ -1561,9 +1644,10 @@ mod tests {
         assert_eq!(cl[1].0, "/clear-memory");
 
         let mo = matching_slash_commands("/m");
-        assert_eq!(mo.len(), 2);
+        assert_eq!(mo.len(), 3);
         assert_eq!(mo[0].0, "/model");
-        assert_eq!(mo[1].0, "/memory");
+        assert_eq!(mo[1].0, "/mcp");
+        assert_eq!(mo[2].0, "/memory");
 
         assert!(matching_slash_commands("/model 2").is_empty());
         assert!(matching_slash_commands("ls").is_empty());

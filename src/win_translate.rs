@@ -371,18 +371,33 @@ fn translate_single_segment(seg: &str) -> Option<String> {
             let mut root = ".".to_string();
             let mut filter: Option<String> = None;
             let mut i = 0;
+            let mut saw_flag = false;
             while i < args.len() {
                 let a = args[i].as_str();
                 if (a == "-name" || a == "-iname") && i + 1 < args.len() {
                     filter = Some(args[i + 1].clone());
+                    saw_flag = true;
                     i += 2;
                     continue;
                 } else if !a.starts_with('-') && i == 0 {
                     root = a.to_string();
                 } else if a.starts_with('-') {
                     return None;
+                } else {
+                    // Extra positional words without flags (e.g. "find why this failed") -> natural language
+                    return None;
                 }
                 i += 1;
+            }
+            if !saw_flag
+                && root != "."
+                && !root.starts_with("./")
+                && !root.starts_with(".\\")
+                && !root.starts_with('/')
+                && !root.contains('\\')
+                && !root.contains('/')
+            {
+                return None;
             }
             if let Some(pat) = filter {
                 Some(format!(
@@ -442,10 +457,38 @@ pub fn is_windows_native_command(input: &str, cwd: &Path) -> bool {
     if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.ends_with('?') {
         return false;
     }
-    let Some(first) = trimmed.split_whitespace().next() else {
-        return false;
-    };
+    let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+    let mut idx = 0;
+    while idx < tokens.len() {
+        if let Some((k, _)) = tokens[idx].split_once('=') {
+            if is_valid_env_name(k) {
+                idx += 1;
+                continue;
+            }
+        }
+        break;
+    }
+    if idx >= tokens.len() {
+        return idx > 0;
+    }
+    let first = tokens[idx];
+    let rest = &tokens[idx + 1..];
     let lower = first.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "find" | "make" | "write" | "test" | "file" | "time" | "date" | "sort" | "start"
+    ) && !rest.iter().any(|a| {
+        a.starts_with('-')
+            || a.starts_with('/')
+            || a.contains('\\')
+            || a.contains('.')
+            || cwd.join(a).exists()
+    }) {
+        return false;
+    }
+    if lower == "ls" || lower == "ll" || lower == "la" {
+        return true;
+    }
     if matches!(
         lower.as_str(),
         "cd" | "dir"
