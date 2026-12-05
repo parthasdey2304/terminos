@@ -271,6 +271,15 @@ fn main() -> ExitCode {
     }
 }
 
+const ALT_SCREEN_EXIT_SEQ: &[u8] =
+    b"\x1b[r\x1b[?1007h\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[?1049l\x1b[?25h";
+
+fn alt_screen_enter_seq(scroll_bottom: usize) -> String {
+    // Disable DECSET 1007 Alternate Scroll Mode inside alt-screen so trackpad/mouse wheel never
+    // emits synthetic ^[[A / ^[[B arrow keys into cooked or sub-prompt input.
+    format!("\x1b[?1049h\x1b[?1007l\x1b[1;{scroll_bottom}r\x1b[2J\x1b[H")
+}
+
 struct AltScreenGuard {
     active: bool,
 }
@@ -281,7 +290,7 @@ impl AltScreenGuard {
             let (rows, _) = tui::terminal_size();
             let scroll_bottom = rows.saturating_sub(1).max(2);
             let mut out = io::stdout().lock();
-            let _ = write!(out, "\x1b[?1049h\x1b[1;{scroll_bottom}r\x1b[2J\x1b[H");
+            let _ = out.write_all(alt_screen_enter_seq(scroll_bottom).as_bytes());
             let _ = out.flush();
         }
         Self { active: is_tty }
@@ -292,7 +301,7 @@ impl Drop for AltScreenGuard {
     fn drop(&mut self) {
         if self.active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[r\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[?1049l\x1b[?25h");
+            let _ = out.write_all(ALT_SCREEN_EXIT_SEQ);
             let _ = out.flush();
         }
     }
@@ -1366,10 +1375,9 @@ fn confirm_if_high_risk(p: &Palette, cfg: &Config, cmd: &str, cwd: &Path) -> boo
                 ))
             );
             let _ = io::stderr().flush();
-            let mut ans = String::new();
-            if io::stdin().lock().read_line(&mut ans).is_err() {
+            let Ok(ans) = tui::read_line_tty() else {
                 return false;
-            }
+            };
             let norm = ans.trim().to_ascii_lowercase();
             norm == "y" || norm == "yes"
         }
@@ -1415,17 +1423,13 @@ fn handle_access_cmd(p: &Palette, cfg: &mut Config, arg: &str, allow_prompt: boo
     );
     let _ = io::stdout().flush();
 
-    let mut input = String::new();
-    match io::stdin().lock().read_line(&mut input) {
-        Ok(0) => {
-            if !stdin_is_tty {
-                println!();
-            }
-            ExitCode::SUCCESS
-        }
-        Ok(_) => {
+    match tui::read_line_tty() {
+        Ok(input) => {
             let trimmed = input.trim();
             if trimmed.is_empty() {
+                if !stdin_is_tty && input.is_empty() {
+                    println!();
+                }
                 ExitCode::SUCCESS
             } else {
                 apply_access_selection(p, cfg, trimmed)
@@ -1545,5 +1549,20 @@ fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) {
             "{}",
             p.crimson(&format!("[terminos] failed to clear memory: {e}"))
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alt_screen_disables_and_restores_alternate_scroll_mode() {
+        let enter = alt_screen_enter_seq(29);
+        assert!(enter.contains("\x1b[?1049h"));
+        assert!(enter.contains("\x1b[?1007l"));
+        let exit = std::str::from_utf8(ALT_SCREEN_EXIT_SEQ).unwrap();
+        assert!(exit.contains("\x1b[?1007h"));
+        assert!(exit.contains("\x1b[?1049l"));
     }
 }

@@ -6,7 +6,7 @@ use crate::safety::{assess_command, RiskLevel};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 8192;
@@ -344,10 +344,9 @@ fn confirm_action(prompt_text: &str, cfg: &Config) -> bool {
     }
     eprint!("{prompt_text}");
     let _ = io::stderr().flush();
-    let mut ans = String::new();
-    if io::stdin().lock().read_line(&mut ans).is_err() {
+    let Ok(ans) = crate::tui::read_line_tty() else {
         return false;
-    }
+    };
     let norm = ans.trim().to_ascii_lowercase();
     norm == "y" || norm == "yes"
 }

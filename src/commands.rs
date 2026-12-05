@@ -33,7 +33,7 @@ use crate::tools::{execute_builtin_tool, AgentProgress, ToolOutcome};
 use crate::tui;
 use crate::ui::Palette;
 use serde_json::{json, Value};
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -319,8 +319,7 @@ pub fn run_harness_agent(
             ))
         );
         let _ = io::stderr().flush();
-        let mut ans = String::new();
-        if io::stdin().lock().read_line(&mut ans).is_ok() {
+        if let Ok(ans) = crate::tui::read_line_tty() {
             let norm = ans.trim().to_ascii_lowercase();
             if norm == "y" || norm == "yes" {
                 cfg.agent_mode = AgentMode::Build;
@@ -664,17 +663,13 @@ pub fn handle_model_cmd_multi(
     );
     let _ = io::stdout().flush();
 
-    let mut input = String::new();
-    match io::stdin().lock().read_line(&mut input) {
-        Ok(0) => {
-            if !stdin_is_tty {
-                println!();
-            }
-            ExitCode::SUCCESS
-        }
-        Ok(_) => {
+    match crate::tui::read_line_tty() {
+        Ok(input) => {
             let t = input.trim();
             if t.is_empty() {
+                if !stdin_is_tty && input.is_empty() {
+                    println!();
+                }
                 ExitCode::SUCCESS
             } else {
                 apply_multi_model_selection(p, cfg, t)
@@ -1227,8 +1222,7 @@ pub fn run_system_design_workflow(
         if io::stdin().is_terminal() {
             eprint!("  {} ", p.silver("›"));
             let _ = io::stderr().flush();
-            let mut line = String::new();
-            if io::stdin().lock().read_line(&mut line).is_ok() {
+            if let Ok(line) = crate::tui::read_line_tty() {
                 idea = line.trim().to_string();
             }
         }
@@ -1380,8 +1374,7 @@ pub fn handle_settings_cmd(p: &Palette, cfg: &mut Config, cwd: &Path, arg: &str)
     if io::stdin().is_terminal() {
         eprint!("{}", p.silver("Select setting [1-7] (Enter to close): "));
         let _ = io::stderr().flush();
-        let mut choice = String::new();
-        if io::stdin().lock().read_line(&mut choice).is_ok() {
+        if let Ok(choice) = crate::tui::read_line_tty() {
             let c = choice.trim();
             if !c.is_empty() {
                 return handle_settings_cmd(p, cfg, cwd, c);
