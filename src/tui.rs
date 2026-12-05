@@ -9,7 +9,7 @@ use crate::path_complete::{
 };
 use crate::ui::Palette;
 use std::collections::VecDeque;
-use std::io::{self, Write};
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -367,11 +367,6 @@ mod raw_console {
         fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
     }
 
-    pub struct RawGuard {
-        orig: TermiosRaw,
-        active: bool,
-    }
-
     impl Drop for RawGuard {
         fn drop(&mut self) {
             if self.active {
@@ -379,13 +374,21 @@ mod raw_console {
                     tcsetattr(STDIN_FILENO, TCSANOW, &self.orig);
                 }
             }
-            let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
-            let _ = out.flush();
+            if self.mouse_enabled {
+                let mut out = io::stdout().lock();
+                let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
+                let _ = out.flush();
+            }
         }
     }
 
-    pub fn enter_raw() -> Option<RawGuard> {
+    pub struct RawGuard {
+        orig: TermiosRaw,
+        active: bool,
+        mouse_enabled: bool,
+    }
+
+    pub fn enter_raw_mode(enable_mouse: bool) -> Option<RawGuard> {
         let mut orig = TermiosRaw {
             c_iflag: 0,
             c_oflag: 0,
@@ -405,10 +408,22 @@ mod raw_console {
         let active = unsafe { tcsetattr(STDIN_FILENO, TCSANOW, &raw) } == 0;
         if active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1000h\x1b[?1003h\x1b[?1006h");
+            if enable_mouse {
+                let _ = out.write_all(b"\x1b[?1007l\x1b[?1000h\x1b[?1003h\x1b[?1006h");
+            } else {
+                let _ = out.write_all(b"\x1b[?1007l\x1b[?1006l\x1b[?1003l\x1b[?1000l");
+            }
             let _ = out.flush();
         }
-        Some(RawGuard { orig, active })
+        Some(RawGuard {
+            orig,
+            active,
+            mouse_enabled: enable_mouse,
+        })
+    }
+
+    pub fn enter_raw() -> Option<RawGuard> {
+        enter_raw_mode(true)
     }
 
     pub fn read_raw_byte() -> Option<u8> {
@@ -419,46 +434,6 @@ mod raw_console {
         } else {
             Some(byte[0])
         }
-    }
-
-    pub fn read_secret_line() -> io::Result<String> {
-        const ECHO: u32 = 0x0008;
-        struct EchoGuard {
-            orig: TermiosRaw,
-            active: bool,
-        }
-        impl Drop for EchoGuard {
-            fn drop(&mut self) {
-                if self.active {
-                    unsafe {
-                        tcsetattr(STDIN_FILENO, TCSANOW, &self.orig);
-                    }
-                }
-            }
-        }
-        let mut orig = TermiosRaw {
-            c_iflag: 0,
-            c_oflag: 0,
-            c_cflag: 0,
-            c_lflag: 0,
-            c_line: 0,
-            c_cc: [0; 32],
-            c_ispeed: 0,
-            c_ospeed: 0,
-        };
-        let guard = if unsafe { tcgetattr(STDIN_FILENO, &mut orig) } == 0 {
-            let mut noecho = orig;
-            noecho.c_lflag &= !ECHO;
-            let active = unsafe { tcsetattr(STDIN_FILENO, TCSANOW, &noecho) } == 0;
-            Some(EchoGuard { orig, active })
-        } else {
-            None
-        };
-        let mut line = String::new();
-        let res = io::stdin().read_line(&mut line);
-        drop(guard);
-        eprintln!();
-        res.map(|_| line)
     }
 }
 
@@ -490,6 +465,7 @@ mod raw_console {
         handle: *mut c_void,
         orig_mode: u32,
         active: bool,
+        mouse_enabled: bool,
     }
 
     impl Drop for RawGuard {
@@ -499,13 +475,15 @@ mod raw_console {
                     SetConsoleMode(self.handle, self.orig_mode);
                 }
             }
-            let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
-            let _ = out.flush();
+            if self.mouse_enabled {
+                let mut out = io::stdout().lock();
+                let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l");
+                let _ = out.flush();
+            }
         }
     }
 
-    pub fn enter_raw() -> Option<RawGuard> {
+    pub fn enter_raw_mode(enable_mouse: bool) -> Option<RawGuard> {
         let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
         if handle.is_null() || handle == (-1isize as *mut c_void) {
             return None;
@@ -520,14 +498,23 @@ mod raw_console {
         let active = unsafe { SetConsoleMode(handle, raw_mode) } != 0;
         if active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1000h\x1b[?1003h\x1b[?1006h");
+            if enable_mouse {
+                let _ = out.write_all(b"\x1b[?1007l\x1b[?1000h\x1b[?1003h\x1b[?1006h");
+            } else {
+                let _ = out.write_all(b"\x1b[?1007l\x1b[?1006l\x1b[?1003l\x1b[?1000l");
+            }
             let _ = out.flush();
         }
         Some(RawGuard {
             handle,
             orig_mode,
             active,
+            mouse_enabled: enable_mouse,
         })
+    }
+
+    pub fn enter_raw() -> Option<RawGuard> {
+        enter_raw_mode(true)
     }
 
     pub fn read_raw_byte() -> Option<u8> {
@@ -552,47 +539,101 @@ mod raw_console {
             Some(byte[0])
         }
     }
+}
 
-    pub fn read_secret_line() -> io::Result<String> {
-        struct EchoGuard {
-            handle: *mut c_void,
-            orig_mode: u32,
-            active: bool,
-        }
-        impl Drop for EchoGuard {
-            fn drop(&mut self) {
-                if self.active && !self.handle.is_null() {
-                    unsafe {
-                        SetConsoleMode(self.handle, self.orig_mode);
-                    }
-                }
-            }
-        }
-        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
-        let mut orig_mode = 0u32;
-        let guard = if !handle.is_null()
-            && handle != (-1isize as *mut c_void)
-            && unsafe { GetConsoleMode(handle, &mut orig_mode) } != 0
-        {
-            let active = unsafe { SetConsoleMode(handle, orig_mode & !ENABLE_ECHO_INPUT) } != 0;
-            Some(EchoGuard {
-                handle,
-                orig_mode,
-                active,
-            })
-        } else {
-            None
-        };
-        let mut line = String::new();
-        let res = io::stdin().read_line(&mut line);
-        drop(guard);
-        eprintln!();
-        res.map(|_| line)
-    }
+pub fn read_line_tty() -> io::Result<String> {
+    read_line_tty_inner(true)
 }
 
 pub fn read_secret_line() -> io::Result<String> {
-    raw_console::read_secret_line()
+    let line = read_line_tty_inner(false)?;
+    if !io::stdin().is_terminal() {
+        eprintln!();
+    }
+    Ok(line)
+}
+
+fn read_line_tty_inner(echo: bool) -> io::Result<String> {
+    if !io::stdin().is_terminal() {
+        let mut line = String::new();
+        io::stdin().lock().read_line(&mut line)?;
+        return Ok(line);
+    }
+    let Some(_guard) = raw_console::enter_raw_mode(false) else {
+        let mut line = String::new();
+        io::stdin().lock().read_line(&mut line)?;
+        return Ok(line);
+    };
+    let mut out = io::stdout().lock();
+    let line = read_line_from_bytes(echo, read_raw_byte, &mut out);
+    Ok(line)
+}
+
+/// Reads one line in raw terminal mode, absorbing mouse/arrow escape sequences so trackpad or
+/// mouse wheel scrolling never leaks `^[[A` / `^[[B` into sub-prompts.
+fn read_line_from_bytes<F, W>(echo: bool, mut next_byte: F, out: &mut W) -> String
+where
+    F: FnMut() -> Option<u8>,
+    W: Write,
+{
+    let mut buf = String::new();
+    while let Some(b) = next_byte() {
+        match b {
+            b'\r' | b'\n' => {
+                if echo {
+                    let _ = out.write_all(b"\r\n");
+                } else {
+                    let _ = out.write_all(b"\n");
+                }
+                let _ = out.flush();
+                return buf;
+            }
+            0x03 | 0x04 => {
+                if echo {
+                    let _ = out.write_all(b"\r\n");
+                    let _ = out.flush();
+                } else {
+                    let _ = out.write_all(b"\n");
+                    let _ = out.flush();
+                }
+                return String::new();
+            }
+            0x7f | 0x08 => {
+                if buf.pop().is_some() && echo {
+                    let _ = out.write_all(b"\x08 \x08");
+                    let _ = out.flush();
+                }
+            }
+            0x15 => {
+                if echo {
+                    let erase = "\x08 \x08".repeat(buf.chars().count());
+                    let _ = out.write_all(erase.as_bytes());
+                    let _ = out.flush();
+                }
+                buf.clear();
+            }
+            0x1b => {
+                if let Some(seq) = read_escape_sequence(&mut next_byte) {
+                    if seq == b"[M" {
+                        consume_x10_mouse_tail(&mut next_byte);
+                    }
+                }
+            }
+            _ if b >= 0x20 => {
+                if let Some(ch) = decode_utf8_char(b, &mut next_byte) {
+                    buf.push(ch);
+                    if echo {
+                        let mut enc = [0u8; 4];
+                        let s = ch.encode_utf8(&mut enc);
+                        let _ = out.write_all(s.as_bytes());
+                        let _ = out.flush();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    buf
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -600,6 +641,9 @@ mod raw_console {
     use std::io::Read;
 
     pub struct RawGuard;
+    pub fn enter_raw_mode(_enable_mouse: bool) -> Option<RawGuard> {
+        None
+    }
     pub fn enter_raw() -> Option<RawGuard> {
         None
     }
@@ -829,22 +873,9 @@ pub fn read_prompt_tty(
             }
             // Escape sequence (arrows, PgUp/PgDn, SGR mouse wheel)
             0x1b => {
-                let mut seq = Vec::new();
-                let Some(first_seq) = read_raw_byte() else {
+                let Some(seq) = read_escape_sequence(read_raw_byte) else {
                     continue;
                 };
-                seq.push(first_seq);
-                if first_seq == b'[' || first_seq == b'O' {
-                    while seq.len() < 32 {
-                        let Some(nb) = read_raw_byte() else {
-                            break;
-                        };
-                        seq.push(nb);
-                        if (0x40..=0x7e).contains(&nb) {
-                            break;
-                        }
-                    }
-                }
 
                 // SGR mouse events: \x1b[<btn;col;rowM
                 // btn 64 = wheel up, 65 = wheel down, 35 = motion (hover)
@@ -862,93 +893,96 @@ pub fn read_prompt_tty(
                             .and_then(|v| v.parse::<usize>().ok())
                             .unwrap_or(0);
                         let (rows, cols) = terminal_size();
-                        match btn {
-                            Some(64) => {
+                        match decode_wheel_direction(btn) {
+                            Some(WheelDirection::Up) => {
                                 active_tooltip = None;
                                 scrollback.scroll_up(3, rows.saturating_sub(1));
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                                 render_state = PromptRenderState::default();
                             }
-                            Some(65) => {
+                            Some(WheelDirection::Down) => {
                                 active_tooltip = None;
                                 scrollback.scroll_down(3);
                                 scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                                 render_state = PromptRenderState::default();
                             }
-                            Some(35) | Some(32..=34) => {
-                                if let Some(ref mut tip) = active_tooltip {
-                                    if tip.rect.contains(m_row, m_col) {
-                                        if !tip.expanded {
-                                            tip.expanded = true;
-                                            let (new_rect, overlay) = render_tooltip_overlay(
-                                                p,
-                                                &tip.doc,
-                                                tip.anchor_row,
-                                                tip.anchor_col,
-                                                true,
-                                                rows,
-                                                cols,
-                                            );
-                                            tip.rect = new_rect;
-                                            let mut out = io::stdout().lock();
-                                            let _ = out.write_all(overlay.as_bytes());
-                                            let _ = out.flush();
-                                        }
-                                        continue;
-                                    }
-                                }
-
-                                let layout =
-                                    compute_prompt_layout(prompt_prefix, &buf, cursor, cols);
-                                let screen = scrollback.visible_screen_rows(
-                                    rows,
-                                    cols,
-                                    prompt_prefix,
-                                    &layout.lines,
-                                );
-                                let hovered_tok = m_row
-                                    .checked_sub(1)
-                                    .and_then(|r| screen.get(r))
-                                    .and_then(|line| extract_token_at_col(line, m_col));
-
-                                if let Some(tok) = hovered_tok {
-                                    let already_same = active_tooltip
-                                        .as_ref()
-                                        .map(|t| t.doc.cmd == tok && !t.expanded)
-                                        .unwrap_or(false);
-                                    if !already_same {
-                                        if active_tooltip.is_some() {
-                                            active_tooltip = None;
-                                            scrollback.render_viewport(
-                                                p,
-                                                prompt_prefix,
-                                                &buf,
-                                                cursor,
-                                            );
-                                            render_state = PromptRenderState::default();
-                                            redraw!(&buf, cursor, suggest_idx);
-                                        }
-                                        if let Some(doc) = hover_cache.resolve(&tok, cwd, cfg) {
-                                            let (rect, overlay) = render_tooltip_overlay(
-                                                p, &doc, m_row, m_col, false, rows, cols,
-                                            );
-                                            let mut out = io::stdout().lock();
-                                            let _ = out.write_all(overlay.as_bytes());
-                                            let _ = out.flush();
-                                            active_tooltip = Some(ActiveTooltip {
-                                                doc,
-                                                anchor_row: m_row,
-                                                anchor_col: m_col,
-                                                expanded: false,
-                                                rect,
-                                            });
+                            None => match btn {
+                                Some(66) | Some(67) => {}
+                                Some(35) | Some(32..=34) => {
+                                    if let Some(ref mut tip) = active_tooltip {
+                                        if tip.rect.contains(m_row, m_col) {
+                                            if !tip.expanded {
+                                                tip.expanded = true;
+                                                let (new_rect, overlay) = render_tooltip_overlay(
+                                                    p,
+                                                    &tip.doc,
+                                                    tip.anchor_row,
+                                                    tip.anchor_col,
+                                                    true,
+                                                    rows,
+                                                    cols,
+                                                );
+                                                tip.rect = new_rect;
+                                                let mut out = io::stdout().lock();
+                                                let _ = out.write_all(overlay.as_bytes());
+                                                let _ = out.flush();
+                                            }
+                                            continue;
                                         }
                                     }
-                                } else {
-                                    dismiss_tooltip!();
+
+                                    let layout =
+                                        compute_prompt_layout(prompt_prefix, &buf, cursor, cols);
+                                    let screen = scrollback.visible_screen_rows(
+                                        rows,
+                                        cols,
+                                        prompt_prefix,
+                                        &layout.lines,
+                                    );
+                                    let hovered_tok = m_row
+                                        .checked_sub(1)
+                                        .and_then(|r| screen.get(r))
+                                        .and_then(|line| extract_token_at_col(line, m_col));
+
+                                    if let Some(tok) = hovered_tok {
+                                        let already_same = active_tooltip
+                                            .as_ref()
+                                            .map(|t| t.doc.cmd == tok && !t.expanded)
+                                            .unwrap_or(false);
+                                        if !already_same {
+                                            if active_tooltip.is_some() {
+                                                active_tooltip = None;
+                                                scrollback.render_viewport(
+                                                    p,
+                                                    prompt_prefix,
+                                                    &buf,
+                                                    cursor,
+                                                );
+                                                render_state = PromptRenderState::default();
+                                                redraw!(&buf, cursor, suggest_idx);
+                                            }
+                                            if let Some(doc) = hover_cache.resolve(&tok, cwd, cfg) {
+                                                let (rect, overlay) = render_tooltip_overlay(
+                                                    p, &doc, m_row, m_col, false, rows, cols,
+                                                );
+                                                let mut out = io::stdout().lock();
+                                                let _ = out.write_all(overlay.as_bytes());
+                                                let _ = out.flush();
+                                                active_tooltip = Some(ActiveTooltip {
+                                                    doc,
+                                                    anchor_row: m_row,
+                                                    anchor_col: m_col,
+                                                    expanded: false,
+                                                    rect,
+                                                });
+                                            }
+                                        }
+                                    } else {
+                                        dismiss_tooltip!();
+                                    }
                                 }
-                            }
-                            _ => {}
+                                _ => {}
+                            },
                         }
                     }
                     continue;
@@ -956,20 +990,21 @@ pub fn read_prompt_tty(
 
                 // X10 mouse fallback: \x1b[M <btn> <x> <y>
                 if seq == b"[M" {
-                    let mut m3 = [0u8; 3];
-                    for item in &mut m3 {
-                        *item = read_raw_byte().unwrap_or(32);
-                    }
-                    let btn = m3[0].saturating_sub(32);
+                    let m3 = consume_x10_mouse_tail(read_raw_byte);
+                    let btn = m3[0].saturating_sub(32) as u32;
                     let (rows, _) = terminal_size();
-                    if btn == 64 {
-                        scrollback.scroll_up(3, rows.saturating_sub(1));
-                        scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                        render_state = PromptRenderState::default();
-                    } else if btn == 65 {
-                        scrollback.scroll_down(3);
-                        scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                        render_state = PromptRenderState::default();
+                    match decode_wheel_direction(Some(btn)) {
+                        Some(WheelDirection::Up) => {
+                            scrollback.scroll_up(3, rows.saturating_sub(1));
+                            scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                            render_state = PromptRenderState::default();
+                        }
+                        Some(WheelDirection::Down) => {
+                            scrollback.scroll_down(3);
+                            scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                            render_state = PromptRenderState::default();
+                        }
+                        None => {}
                     }
                     continue;
                 }
@@ -1070,24 +1105,8 @@ pub fn read_prompt_tty(
             }
             // Printable ASCII or UTF-8
             _ if b >= 0x20 => {
-                let ch = if b < 0x80 {
-                    b as char
-                } else {
-                    let width = utf8_width(b);
-                    let mut ubuf = vec![b];
-                    for _ in 1..width {
-                        let Some(nb) = read_raw_byte() else {
-                            break;
-                        };
-                        ubuf.push(nb);
-                    }
-                    match std::str::from_utf8(&ubuf)
-                        .ok()
-                        .and_then(|s| s.chars().next())
-                    {
-                        Some(c) => c,
-                        None => continue,
-                    }
+                let Some(ch) = decode_utf8_char(b, read_raw_byte) else {
+                    continue;
                 };
                 suggest_idx = 0;
                 if scrollback.is_scrolled() {
@@ -1107,6 +1126,61 @@ pub fn read_prompt_tty(
             _ => {}
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WheelDirection {
+    Up,
+    Down,
+}
+
+fn decode_wheel_direction(btn: Option<u32>) -> Option<WheelDirection> {
+    let base = btn? & !0x1c;
+    match base {
+        64 => Some(WheelDirection::Up),
+        65 => Some(WheelDirection::Down),
+        _ => None,
+    }
+}
+
+fn read_escape_sequence<F: FnMut() -> Option<u8>>(mut next_byte: F) -> Option<Vec<u8>> {
+    let first_seq = next_byte()?;
+    let mut seq = vec![first_seq];
+    if first_seq == b'[' || first_seq == b'O' {
+        while seq.len() < 32 {
+            let Some(nb) = next_byte() else {
+                break;
+            };
+            seq.push(nb);
+            if (0x40..=0x7e).contains(&nb) {
+                break;
+            }
+        }
+    }
+    Some(seq)
+}
+
+fn consume_x10_mouse_tail<F: FnMut() -> Option<u8>>(mut next_byte: F) -> [u8; 3] {
+    let mut m3 = [32u8; 3];
+    for item in &mut m3 {
+        *item = next_byte().unwrap_or(32);
+    }
+    m3
+}
+
+fn decode_utf8_char<F: FnMut() -> Option<u8>>(first: u8, mut next_byte: F) -> Option<char> {
+    if first < 0x80 {
+        return Some(first as char);
+    }
+    let width = utf8_width(first);
+    let mut ubuf = vec![first];
+    for _ in 1..width {
+        let Some(nb) = next_byte() else {
+            break;
+        };
+        ubuf.push(nb);
+    }
+    std::str::from_utf8(&ubuf).ok()?.chars().next()
 }
 
 fn utf8_width(first: u8) -> usize {
@@ -1715,5 +1789,38 @@ mod tests {
         assert_eq!(parse_bang_history_num("!34"), Some(34));
         assert_eq!(parse_bang_history_num("!0"), None);
         assert_eq!(parse_bang_history_num("!abc"), None);
+    }
+
+    #[test]
+    fn read_line_ignores_trackpad_and_mouse_scroll_escapes() {
+        let mut bytes = b"3\x1b[B\x1b[B\x1b[A\x1b[A\x1bOA\x1bOB\x1b[<65;40;12M\x1b[<64;40;12M\x1b[M\x60\x2a\x28\r"
+            .iter()
+            .copied();
+        let mut echo_buf = Vec::new();
+        let out = read_line_from_bytes(true, || bytes.next(), &mut echo_buf);
+        assert_eq!(out, "3");
+        let echoed = String::from_utf8_lossy(&echo_buf);
+        assert_eq!(echoed, "3\r\n");
+        assert!(!echoed.contains("[A"));
+        assert!(!echoed.contains("[B"));
+    }
+
+    #[test]
+    fn wheel_decoder_handles_plain_and_modified_scroll() {
+        assert_eq!(decode_wheel_direction(Some(64)), Some(WheelDirection::Up));
+        assert_eq!(decode_wheel_direction(Some(65)), Some(WheelDirection::Down));
+        // With Ctrl/Shift modifier bits (4 | 16)
+        assert_eq!(
+            decode_wheel_direction(Some(64 | 16)),
+            Some(WheelDirection::Up)
+        );
+        assert_eq!(
+            decode_wheel_direction(Some(65 | 4)),
+            Some(WheelDirection::Down)
+        );
+        // Horizontal trackpad scroll (66/67) or motion (35) ignored cleanly
+        assert_eq!(decode_wheel_direction(Some(66)), None);
+        assert_eq!(decode_wheel_direction(Some(67)), None);
+        assert_eq!(decode_wheel_direction(Some(35)), None);
     }
 }

@@ -1,27 +1,27 @@
 {
   "Cargo.toml": {
-    "mtime": 1796029356.4374454,
-    "seen": 1796033739.2255054,
-    "ast_hash": "a18e0333f0c7d175d29a7118a68a9745",
-    "semantic_hash": "a18e0333f0c7d175d29a7118a68a9745"
+    "mtime": 1796471393.4495707,
+    "seen": 1796474987.6862648,
+    "ast_hash": "dbb3b0a13ca173867b6815b737a177e6",
+    "semantic_hash": ""
   },
   "install.sh": {
-    "mtime": 1796033794.5252388,
-    "seen": 1796045165.2643635,
-    "ast_hash": "365715b59db43cdc29ac617116ffd179",
-    "semantic_hash": "365715b59db43cdc29ac617116ffd179"
+    "mtime": 1796124838.6368146,
+    "seen": 1796474987.6862648,
+    "ast_hash": "67585028ae8a23a05a7fa28b489d3d9a",
+    "semantic_hash": ""
   },
   "src/config.rs": {
-    "mtime": 1796029356.9148674,
-    "seen": 1796033739.2255263,
-    "ast_hash": "76c0a032565cff5477036a2584dc7365",
-    "semantic_hash": "76c0a032565cff5477036a2584dc7365"
+    "mtime": 1796458040.8664224,
+    "seen": 1796474987.6862648,
+    "ast_hash": "b9dddb3013885860d31196b802903dbf",
+    "semantic_hash": ""
   },
   "src/context.rs": {
-    "mtime": 1796029356.936183,
-    "seen": 1796033739.2255278,
-    "ast_hash": "4dc3a750a95a4bf16ed950be77422194",
-    "semantic_hash": "4dc3a750a95a4bf16ed950be77422194"
+    "mtime": 1796455969.6814172,
+    "seen": 1796474987.6862648,
+    "ast_hash": "1aff040841ca2030b7c86ed17428be67",
+    "semantic_hash": ""
   },
   "src/executor.rs": {
     "mtime": 1796029356.9585958,
@@ -36,22 +36,22 @@
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796045336.540485,
-    "seen": 1796045554.9130998,
-    "ast_hash": "80dc6f63730e102317b84b9063eca386",
-    "semantic_hash": "80dc6f63730e102317b84b9063eca386"
+    "mtime": 1796474748.6134765,
+    "seen": 1796474987.6862648,
+    "ast_hash": "c340c35099036c39fa4319bcf8ccbc0f",
+    "semantic_hash": ""
   },
   "src/memory.rs": {
-    "mtime": 1796045216.1958945,
-    "seen": 1796045554.9131062,
-    "ast_hash": "3bd1fe640bd49297ab8be50299f67ae2",
-    "semantic_hash": "3bd1fe640bd49297ab8be50299f67ae2"
+    "mtime": 1796455969.6863544,
+    "seen": 1796474987.6862648,
+    "ast_hash": "9755e5f6380f6cb83353b588d86c430c",
+    "semantic_hash": ""
   },
   "src/models.rs": {
-    "mtime": 1795981353.86099,
-    "seen": 1795982733.1334867,
-    "ast_hash": "8c2bbedd796d42e0b48361464ae398ac",
-    "semantic_hash": "8c2bbedd796d42e0b48361464ae398ac"
+    "mtime": 1796455969.6873555,
+    "seen": 1796474987.6862648,
+    "ast_hash": "722efcbf8168396f74659983d5d21d36",
+    "semantic_hash": ""
   },
   "src/rate_limit.rs": {
     "mtime": 1795980473.521923,
@@ -66,10 +66,10 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796045216.2379048,
-    "seen": 1796045554.9464915,
-    "ast_hash": "7474e631030bf0d44b1242d55c54a3cd",
-    "semantic_hash": "7474e631030bf0d44b1242d55c54a3cd"
+    "mtime": 1796471393.475419,
+    "seen": 1796474987.6862648,
+    "ast_hash": "5416b034d680234ec7dadc3f80ed1a16",
+    "semantic_hash": ""
   },
   "terminos": {
     "mtime": 1795981353.8989837,
@@ -78,10 +78,10 @@
     "semantic_hash": "b5d184b89143ae3d33a10fe659a40d32"
   },
   "tests/cli_integration.rs": {
-    "mtime": 1796033794.7890823,
-    "seen": 1796045165.34255,
-    "ast_hash": "6c6ecbda27138ae3c824a0b9d5e9f6c3",
-    "semantic_hash": "6c6ecbda27138ae3c824a0b9d5e9f6c3"
+    "mtime": 1796455969.6952183,
+    "seen": 1796474987.6862648,
+    "ast_hash": "14963741bbf5d3370b5f6db6cc4a39d9",
+    "semantic_hash": ""
   },
   "uninstall.sh": {
     "mtime": 1796033794.8020434,
@@ -90,34 +90,34 @@
     "semantic_hash": "717f7a9478b231a781a8d8e4ba4d1e77"
   },
   "src/shell_detect.rs": {
-    "mtime": 1796029357.090281,
-    "seen": 1796033739.2382605,
-    "ast_hash": "7d02d53434834d77c4f8731b64bcb410",
-    "semantic_hash": "7d02d53434834d77c4f8731b64bcb410"
+    "mtime": 1796455969.6893542,
+    "seen": 1796474987.6862648,
+    "ast_hash": "71674734eb963a46386b22dea0031a07",
+    "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796045344.3460171,
-    "seen": 1796045554.9464886,
-    "ast_hash": "78e969c541145cca2832929b5b592966",
-    "semantic_hash": "78e969c541145cca2832929b5b592966"
+    "mtime": 1796474779.6718457,
+    "seen": 1796474987.6862648,
+    "ast_hash": "35e345adb97b3710e66a1675175d2dbd",
+    "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796029356.423107,
-    "seen": 1796033739.2254963,
-    "ast_hash": "06ad5b2b4493179a3590213f21971082",
-    "semantic_hash": "06ad5b2b4493179a3590213f21971082"
+    "mtime": 1796133489.481644,
+    "seen": 1796474987.6862648,
+    "ast_hash": "6b6fd3d823279c08fb827a5524cc094a",
+    "semantic_hash": ""
   },
   "packaging/apt/add-repo.sh": {
-    "mtime": 1796033794.5541146,
-    "seen": 1796045165.264369,
-    "ast_hash": "0313e6f198eed40ba476141d99bc5400",
-    "semantic_hash": "0313e6f198eed40ba476141d99bc5400"
+    "mtime": 1796128550.0438638,
+    "seen": 1796474987.6862648,
+    "ast_hash": "98b79cf87367ac09f789d9d75c34e6b2",
+    "semantic_hash": ""
   },
   "packaging/apt/build-deb.sh": {
-    "mtime": 1796033794.5771635,
-    "seen": 1796045165.264371,
-    "ast_hash": "47cb9acf631caba6409bdcafb1fa7fcc",
-    "semantic_hash": "47cb9acf631caba6409bdcafb1fa7fcc"
+    "mtime": 1796127326.2713535,
+    "seen": 1796474987.6862648,
+    "ast_hash": "091288c32ab1cca33e7507b61a01321b",
+    "semantic_hash": ""
   },
   "packaging/pacman/add-repo.sh": {
     "mtime": 1796029356.748048,
@@ -163,10 +163,10 @@
     "ast_empty": true
   },
   "src/win_translate.rs": {
-    "mtime": 1796029357.160289,
-    "seen": 1796033739.2382665,
-    "ast_hash": "a6a9e776927f49ef6dcea1ec4cf3b869",
-    "semantic_hash": "a6a9e776927f49ef6dcea1ec4cf3b869"
+    "mtime": 1796455969.6941984,
+    "seen": 1796474987.6862648,
+    "ast_hash": "0ab2011c45705442f93023d5f9732a01",
+    "semantic_hash": ""
   },
   "src/hover_docs.rs": {
     "mtime": 1796045216.1431706,
@@ -175,9 +175,123 @@
     "semantic_hash": "61baec273a6d2cd04046f161307e747a"
   },
   "src/path_complete.rs": {
-    "mtime": 1796045401.1821873,
-    "seen": 1796045554.9228337,
+    "mtime": 1796045596.496839,
+    "seen": 1796474987.6862648,
     "ast_hash": "d15f4de5207a2c35974aedeb7c64788a",
     "semantic_hash": "d15f4de5207a2c35974aedeb7c64788a"
+  },
+  "debian/postinst": {
+    "mtime": 1796127326.2668138,
+    "seen": 1796474987.6862648,
+    "ast_hash": "c506f09be81a852521bfce9d9342dc53",
+    "semantic_hash": ""
+  },
+  "src/agent.rs": {
+    "mtime": 1796471393.46724,
+    "seen": 1796474987.6862648,
+    "ast_hash": "cf794b953c7bfa0ab25154f740bb5b2d",
+    "semantic_hash": ""
+  },
+  "src/commands.rs": {
+    "mtime": 1796474779.8878422,
+    "seen": 1796474987.6862648,
+    "ast_hash": "e966119f5de368dc2d6793b5bbc5ac89",
+    "semantic_hash": ""
+  },
+  "src/ecc.rs": {
+    "mtime": 1796455969.681969,
+    "seen": 1796474987.6862648,
+    "ast_hash": "ecb31820fc5428e6e6b4119d2eb789a5",
+    "semantic_hash": ""
+  },
+  "src/evals.rs": {
+    "mtime": 1796455969.6825154,
+    "seen": 1796474987.6862648,
+    "ast_hash": "551e6902e9156e82c0608ee0a075b4f7",
+    "semantic_hash": ""
+  },
+  "src/hooks.rs": {
+    "mtime": 1796455969.683977,
+    "seen": 1796474987.6862648,
+    "ast_hash": "97b0f5875ad0bac0922ba4735397e7da",
+    "semantic_hash": ""
+  },
+  "src/mcp.rs": {
+    "mtime": 1796455969.6853452,
+    "seen": 1796474987.6862648,
+    "ast_hash": "6876061d22d4b989d6bec0dd15abfade",
+    "semantic_hash": ""
+  },
+  "src/provider.rs": {
+    "mtime": 1796471393.4727955,
+    "seen": 1796474987.6862648,
+    "ast_hash": "943ae14a7b7c2df03fdd9c26fd055008",
+    "semantic_hash": ""
+  },
+  "src/security_audit.rs": {
+    "mtime": 1796455969.6883557,
+    "seen": 1796474987.6862648,
+    "ast_hash": "029cd12b23cf129ec702019a5320e1b1",
+    "semantic_hash": ""
+  },
+  "src/subagent.rs": {
+    "mtime": 1796455969.690356,
+    "seen": 1796474987.6862648,
+    "ast_hash": "5ff70f96001365f34cf36608c95bd75a",
+    "semantic_hash": ""
+  },
+  "src/theme.rs": {
+    "mtime": 1796471393.4738023,
+    "seen": 1796474987.6862648,
+    "ast_hash": "e38b227eb1952dcd9c627b234d97a879",
+    "semantic_hash": ""
+  },
+  "src/tools.rs": {
+    "mtime": 1796474780.1427908,
+    "seen": 1796474987.6862648,
+    "ast_hash": "703dd36dca75bf09b3fd9964536639d3",
+    "semantic_hash": ""
+  },
+  "tests/harness_integration.rs": {
+    "mtime": 1796471393.4768167,
+    "seen": 1796474987.6862648,
+    "ast_hash": "c70c96f14b8c867ad1239017006849ee",
+    "semantic_hash": ""
+  },
+  ".agents/skills/post-change-ship/SKILL.md": {
+    "mtime": 1795980472.9712467,
+    "seen": 1796474987.6862648,
+    "ast_hash": "5b1d53adef9516feee99cbf1d833f326",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1796033794.333546,
+    "seen": 1796474987.6862648,
+    "ast_hash": "c99ed070d2a058bf68a6cbaf67f5b059",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796471393.451579,
+    "seen": 1796474987.6862648,
+    "ast_hash": "3ea29ac12351cf3ceb13b79f27267022",
+    "semantic_hash": ""
+  },
+  "packaging/apt/README.md": {
+    "mtime": 1796128550.0418224,
+    "seen": 1796474987.6862648,
+    "ast_hash": "36ac6619b316e9ec7fd26e0d2496ade3",
+    "semantic_hash": ""
+  },
+  "packaging/pacman/README.md": {
+    "mtime": 1796029356.7297275,
+    "seen": 1796474987.6862648,
+    "ast_hash": "9ae2320c5a7f24c018c56df7b0c5a75c",
+    "semantic_hash": ""
+  },
+  "packaging/winget-README.md": {
+    "mtime": 1796029356.8311799,
+    "seen": 1796474987.6862648,
+    "ast_hash": "2c7a9e2f8845412e84a4953ced13ddee",
+    "semantic_hash": ""
   }
 }
