@@ -204,7 +204,30 @@ pub fn builtin_tool_specs(mode: AgentMode) -> Vec<ToolSpec> {
                 "required": ["phase", "detail"]
             }),
         },
+        ToolSpec {
+            name: "security_scan".to_string(),
+            description: "Run zero-skip security audit across the workspace (checks hardcoded secrets, .env gitignore, SQL interpolation, eval/HTML injection).".to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {}
+            }),
+        },
     ];
+
+    if matches!(mode, AgentMode::SystemDesign | AgentMode::Build) {
+        tools.push(ToolSpec {
+            name: "save_system_design".to_string(),
+            description: "Save a system design, implementation plan, and fundamentals graph markdown document inside docs/ (e.g. 'SYSTEM_DESIGN.md').".to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "filename": { "type": "string", "description": "File name under docs/ (defaults to SYSTEM_DESIGN.md)" },
+                    "content": { "type": "string", "description": "Full Markdown document including Mermaid fundamentals graph" }
+                },
+                "required": ["content"]
+            }),
+        });
+    }
 
     if mode == AgentMode::Build {
         tools.push(ToolSpec {
@@ -259,9 +282,11 @@ pub fn execute_builtin_tool(
     cfg: &Config,
     progress: &mut AgentProgress,
 ) -> ToolOutcome {
-    if cfg.agent_mode == AgentMode::Plan && is_mutating_tool(name) {
+    if matches!(cfg.agent_mode, AgentMode::Plan | AgentMode::SystemDesign) && is_mutating_tool(name)
+    {
         return ToolOutcome::err(format!(
-            "Tool '{name}' is disabled in PLAN mode. Switch to BUILD mode (/build) after plan approval."
+            "Tool '{name}' is disabled in {} mode. Switch to BUILD mode (/build) after Gate 1 plan approval.",
+            cfg.agent_mode.display_name()
         ));
     }
 
@@ -274,6 +299,8 @@ pub fn execute_builtin_tool(
         "run_command" => exec_run_command(args, cwd, cfg),
         "todo_write" => exec_todo_write(args, progress),
         "set_working_phase" => exec_set_working_phase(args, progress),
+        "security_scan" => exec_security_scan(cwd, progress),
+        "save_system_design" => exec_save_system_design(args, cwd, progress),
         _ => ToolOutcome::err(format!("Unknown built-in tool: {name}")),
     }
 }
@@ -761,6 +788,67 @@ fn exec_set_working_phase(args: &Value, progress: &mut AgentProgress) -> ToolOut
     ToolOutcome::ok(format!("Working phase: {phase} ({detail})"))
 }
 
+fn exec_security_scan(cwd: &Path, progress: &mut AgentProgress) -> ToolOutcome {
+    progress.set_phase("Security check", "Running zero-skip security scan");
+    let report = crate::security_audit::run_zero_skip_security_scan(cwd);
+    let mut lines = report.format_lines("Zero-Skip Security Audit");
+    lines.push(format!(
+        "Gate verdict: {}",
+        if report.passed() {
+            "PASS"
+        } else {
+            "BLOCKED (CRITICAL/HIGH findings)"
+        }
+    ));
+    ToolOutcome::ok(lines.join("\n"))
+}
+
+fn exec_save_system_design(args: &Value, cwd: &Path, progress: &mut AgentProgress) -> ToolOutcome {
+    let Some(content) = args.get("content").and_then(|v| v.as_str()) else {
+        return ToolOutcome::err("Missing required parameter 'content'");
+    };
+    let raw_name = args
+        .get("filename")
+        .and_then(|v| v.as_str())
+        .unwrap_or("SYSTEM_DESIGN.md");
+    let base_name: String = Path::new(raw_name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("SYSTEM_DESIGN.md")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .collect();
+    let final_name = if base_name.is_empty() {
+        "SYSTEM_DESIGN.md".to_string()
+    } else if base_name.ends_with(".md") {
+        base_name
+    } else {
+        format!("{base_name}.md")
+    };
+
+    let docs_dir = cwd.join("docs");
+    if let Err(e) = fs::create_dir_all(&docs_dir) {
+        return ToolOutcome::err(format!("Failed creating docs/: {e}"));
+    }
+    let target = docs_dir.join(&final_name);
+    if let Ok(meta) = fs::symlink_metadata(&target) {
+        if meta.file_type().is_symlink() {
+            return ToolOutcome::err("Refusing symlinked docs target path.");
+        }
+    }
+    if let Err(e) = fs::write(&target, content) {
+        return ToolOutcome::err(format!("Failed writing {}: {e}", target.display()));
+    }
+    let rel = format!("docs/{final_name}");
+    progress.record_modified_file(&rel);
+    ToolOutcome {
+        output: format!("Saved system design document to {rel}."),
+        diff_lines: Vec::new(),
+        is_error: false,
+        touched_file: Some(rel),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -851,6 +939,49 @@ mod tests {
         );
         assert!(!edit_res.is_error);
         assert!(fs::read_to_string(&file).unwrap().contains("hello rust"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn system_design_mode_allows_security_scan_and_save_design_but_blocks_code_edits() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("terminos_sd_tools_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("main.rs"), "fn main() {}\n").unwrap();
+
+        let cfg = Config {
+            agent_mode: AgentMode::SystemDesign,
+            ..Default::default()
+        };
+        let mut progress = AgentProgress::default();
+
+        let blocked = execute_builtin_tool(
+            "write_file",
+            &json!({ "path": "main.rs", "content": "hacked" }),
+            &dir,
+            &cfg,
+            &mut progress,
+        );
+        assert!(blocked.is_error);
+        assert!(blocked.output.contains("SYSTEM DESIGN mode"));
+
+        let sec = execute_builtin_tool("security_scan", &json!({}), &dir, &cfg, &mut progress);
+        assert!(!sec.is_error);
+        assert!(sec.output.contains("Gate verdict: PASS"));
+
+        let saved = execute_builtin_tool(
+            "save_system_design",
+            &json!({ "filename": "SYSTEM_DESIGN.md", "content": "# Design\n" }),
+            &dir,
+            &cfg,
+            &mut progress,
+        );
+        assert!(!saved.is_error);
+        assert!(dir.join("docs").join("SYSTEM_DESIGN.md").is_file());
 
         let _ = fs::remove_dir_all(&dir);
     }

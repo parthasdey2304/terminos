@@ -22,6 +22,10 @@ pub const SLASH_COMMANDS: &[(&str, &str)] = &[
     ("/plan", "Switch to PLAN mode (read-only) or plan a task"),
     ("/build", "Switch to BUILD mode (read/write/exec)"),
     (
+        "/system-design",
+        "System Design Expert mode: intake -> security scan -> low-cost/RAM design + graph",
+    ),
+    (
         "/ui",
         "Switch UI layout (opencode, minimal, split, custom, template)",
     ),
