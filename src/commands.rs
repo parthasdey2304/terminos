@@ -441,6 +441,16 @@ pub fn handle_ui_cmd(p: &Palette, cfg: &mut Config, arg: &str) -> Vec<String> {
         for l in &out {
             println!("{l}");
         }
+        if io::stdin().is_terminal() {
+            eprint!("{}", p.silver("Select UI [1-5] (Enter to keep current): "));
+            let _ = io::stderr().flush();
+            if let Ok(choice) = crate::tui::read_line_tty() {
+                let c = choice.trim();
+                if !c.is_empty() {
+                    return handle_ui_cmd(p, cfg, c);
+                }
+            }
+        }
         return out;
     }
 
