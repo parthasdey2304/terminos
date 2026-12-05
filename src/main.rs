@@ -966,13 +966,40 @@ fn run_interactive(
                     }
                 }
                 "/ui" => {
+                    let prev_ui = cfg.ui_mode;
                     for l in commands::handle_ui_cmd(p, cfg, arg) {
                         scrollback.push_line(l);
                     }
+                    if is_tty && prev_ui != cfg.ui_mode {
+                        if cfg.ui_mode == UiMode::Terminos && agent_session.messages.is_empty() {
+                            scrollback.clear_with(Vec::new());
+                            has_conversation = false;
+                        } else if cfg.ui_mode != UiMode::Terminos {
+                            let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
+                            let (rows, _) = tui::terminal_size();
+                            let scroll_bottom = rows.saturating_sub(1).max(2);
+                            let mut out = io::stdout().lock();
+                            let _ = write!(out, "\x1b[1;{scroll_bottom}r\x1b[H\x1b[J");
+                            let _ = out.flush();
+                            for l in &fresh {
+                                println!("{l}");
+                            }
+                            scrollback.clear_with(fresh);
+                        }
+                    }
                 }
                 "/settings" => {
+                    let prev_ui = cfg.ui_mode;
                     for l in commands::handle_settings_cmd(p, cfg, &session_cwd, arg) {
                         scrollback.push_line(l);
+                    }
+                    if is_tty
+                        && prev_ui != cfg.ui_mode
+                        && cfg.ui_mode == UiMode::Terminos
+                        && agent_session.messages.is_empty()
+                    {
+                        scrollback.clear_with(Vec::new());
+                        has_conversation = false;
                     }
                 }
                 "/plan" => {
