@@ -19,6 +19,10 @@ pub const MAX_GHOST_SUFFIX_CHARS: usize = 20;
 pub static EXIT_ON_SIGINT: AtomicBool = AtomicBool::new(false);
 
 pub const SLASH_COMMANDS: &[(&str, &str)] = &[
+    (
+        "/settings",
+        "Open interactive Settings (UI, mode, model, API keys, access)",
+    ),
     ("/plan", "Switch to PLAN mode (read-only) or plan a task"),
     ("/build", "Switch to BUILD mode (read/write/exec)"),
     (
@@ -224,7 +228,7 @@ impl Scrollback {
         cursor_chars: usize,
     ) {
         let (rows, cols) = terminal_size();
-        let avail_rows = rows.saturating_sub(1).max(1);
+        let avail_rows = rows.saturating_sub(2).max(1);
         let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
 
         // Pick lines from end_idx backwards up to avail_rows visual rows
@@ -1349,7 +1353,7 @@ fn redraw_prompt_with_suggestions(
     path_grid: Option<&(Vec<PathMatch>, Option<usize>)>,
     render_state: &mut PromptRenderState,
 ) {
-    let (_, cols) = terminal_size();
+    let (rows, cols) = terminal_size();
     let layout = compute_prompt_layout(prompt_prefix, input, cursor_chars, cols);
 
     let mut out_str = String::with_capacity(4096);
@@ -1460,35 +1464,6 @@ fn redraw_prompt_with_suggestions(
                 }
             }
         }
-        if !footer_line.trim().is_empty() {
-            let max_w = cols.saturating_sub(2);
-            let plain_len = visible_char_len(footer_line);
-            out_str.push_str("\r\n");
-            if plain_len <= max_w {
-                out_str.push_str(footer_line);
-            } else {
-                let clipped: String = strip_ansi_plain(footer_line)
-                    .chars()
-                    .take(max_w.saturating_sub(3))
-                    .collect();
-                out_str.push_str(&p.slate(&format!("{clipped}...")));
-            }
-            extra_rows += 1;
-        }
-    } else if !footer_line.trim().is_empty() {
-        let max_w = cols.saturating_sub(2);
-        let plain_len = visible_char_len(footer_line);
-        out_str.push_str("\r\n");
-        if plain_len <= max_w {
-            out_str.push_str(footer_line);
-        } else {
-            let clipped: String = strip_ansi_plain(footer_line)
-                .chars()
-                .take(max_w.saturating_sub(3))
-                .collect();
-            out_str.push_str(&p.slate(&format!("{clipped}...")));
-        }
-        extra_rows += 1;
     }
 
     // 5. Position cursor exactly at (layout.cursor_row, layout.cursor_col)
@@ -1498,6 +1473,28 @@ fn redraw_prompt_with_suggestions(
         out_str.push_str(&format!("\x1b[{}A", up_moves));
     }
     out_str.push_str(&format!("\x1b[{}G", layout.cursor_col));
+
+    // 6. Pin OpenCode status bar at the very bottom row of the terminal
+    if !footer_line.trim().is_empty() && rows >= 4 {
+        let plain_len = visible_char_len(footer_line);
+        let rendered_footer = if plain_len <= cols {
+            let pad = cols.saturating_sub(plain_len);
+            if p.enabled {
+                format!("{footer_line}\x1b[48;5;235m{}\x1b[0m", " ".repeat(pad))
+            } else {
+                footer_line.to_string()
+            }
+        } else {
+            let clipped: String = strip_ansi_plain(footer_line)
+                .chars()
+                .take(cols.saturating_sub(3))
+                .collect();
+            p.slate(&format!("{clipped}..."))
+        };
+        out_str.push_str(&format!(
+            "\x1b[s\x1b[{rows};1H\x1b[2K{rendered_footer}\x1b[u"
+        ));
+    }
 
     let mut out = io::stdout().lock();
     let _ = out.write_all(out_str.as_bytes());

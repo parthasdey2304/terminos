@@ -143,7 +143,7 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         info.tpm_limit,
     ));
     out.push(format!(
-        " {} ecc-skills: {}  {}  mcps: {}  {}  memory-chunks: {}  {}  {}",
+        " {} skills: {}  {}  mcps: {}  {}  memory-chunks: {}  {}  {}",
         p.slate("▸"),
         p.cyan_cmd(&info.ecc_skills.to_string()),
         p.slate("|"),
@@ -151,7 +151,7 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
         p.slate("|"),
         p.cyan_cmd(&info.chunk_count.to_string()),
         p.slate("|"),
-        p.slate("/plan /build /ui /model /connect /plugin /skill /mcp /security-scan /eval")
+        p.slate("/settings /plan /build /system-design /ui /model /connect /mcp /security-scan")
     ));
     out.push(String::new());
     out
