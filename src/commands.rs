@@ -1,7 +1,7 @@
 use crate::agent::{run_agent_prompt, AgentEvent, AgentObserver, AgentSession};
 use crate::config::{
     config_path, configured_provider_keys, credentials_path, load_provider_api_key, mask_api_key,
-    save_config, save_provider_api_key, AgentMode, Config, UiMode,
+    save_config, save_provider_api_key, AgentMode, Config, ThemeSurface, UiMode,
 };
 use crate::ecc::{
     add_custom_item, add_plugin_from_source, build_progressive_ecc_context, load_ecc_item_body,
@@ -20,14 +20,17 @@ use crate::memory::MemoryStore;
 use crate::models::{
     list_all_models, resolve_model_choice_with_custom, CustomModelEntry, ProviderKind,
 };
-use crate::provider::ToolSpec;
+use crate::provider::{ChatMessage, ChatRole, ToolSpec};
 use crate::rate_limit::current_usage;
 use crate::security_audit::{run_accessibility_audit, run_zero_skip_security_scan};
+use crate::session;
+use crate::snapshot;
 use crate::subagent::run_subagent_task;
 use crate::theme::{
-    custom_ui_builder_guide, list_custom_themes, render_footer_bar, render_split_sidebar_lines,
-    render_todo_lines, render_tool_card, render_working_banner, resolve_active_theme,
-    scaffold_custom_theme, StatusBarContext, UiThemeSpec,
+    custom_ui_builder_guide, format_rss_badge, list_custom_themes, render_footer_bar,
+    render_split_sidebar_lines, render_todo_lines, render_tool_card, render_working_banner,
+    resolve_active_theme, scaffold_custom_theme, StatusBarContext, UiThemeSpec,
+    BUILTIN_THEME_PRESETS,
 };
 use crate::tools::{execute_builtin_tool, AgentProgress, ToolOutcome};
 use crate::tui;
@@ -405,6 +408,7 @@ pub fn handle_ui_cmd(p: &Palette, cfg: &mut Config, arg: &str) -> Vec<String> {
     if trimmed.is_empty() {
         out.push(p.steel_bold("terminOS UI Modes & Themes:"));
         for (i, mode) in [
+            UiMode::Terminos,
             UiMode::OpenCode,
             UiMode::Minimal,
             UiMode::Split,
@@ -431,7 +435,7 @@ pub fn handle_ui_cmd(p: &Palette, cfg: &mut Config, arg: &str) -> Vec<String> {
             out.push(p.slate(&format!("  Custom JSON themes: {}", customs.join(", "))));
         }
         out.push(
-            p.slate("  Usage: /ui <opencode|minimal|split|custom <name>|template <name>|contrast>"),
+            p.slate("  Usage: /ui <terminos|stock|opencode|minimal|split|custom <name>|template <name>|contrast>"),
         );
         out.push(p.slate(custom_ui_builder_guide()));
         for l in &out {
@@ -683,6 +687,7 @@ fn apply_multi_model_selection(p: &Palette, cfg: &mut Config, choice: &str) -> E
     if let Some(resolved) = resolve_model_choice_with_custom(choice, &cfg.custom_models) {
         cfg.active_model = resolved.id.clone();
         cfg.active_provider = resolved.provider_id.clone();
+        cfg.record_recent_model(&resolved.provider_id, &resolved.id);
         cfg.normalize();
         if let Err(e) = save_config(cfg) {
             eprintln!(
@@ -1330,7 +1335,7 @@ pub fn handle_settings_cmd(p: &Palette, cfg: &mut Config, cwd: &Path, arg: &str)
     let has_key = load_provider_api_key(&active.provider_id).is_some();
     out.push(p.steel_bold("terminOS Settings:"));
     out.push(format!(
-        "  1) UI Layout      : {} (Stock: opencode | minimal | split | custom)",
+        "  1) UI Layout      : {} (terminos/stock | opencode | minimal | split | custom)",
         p.cyan_cmd(cfg.ui_mode.display_name())
     ));
     out.push(format!(
@@ -1366,7 +1371,9 @@ pub fn handle_settings_cmd(p: &Palette, cfg: &mut Config, cwd: &Path, arg: &str)
             "OFF"
         }
     ));
-    out.push(p.slate("  Tip: `/settings <1-7>` or `/settings ui <opencode|minimal|split|custom>`"));
+    out.push(p.slate(
+        "  Tip: `/settings <1-7>` or `/settings ui <terminos|opencode|minimal|split|custom>`",
+    ));
     for l in &out {
         println!("{l}");
     }
@@ -1384,6 +1391,501 @@ pub fn handle_settings_cmd(p: &Palette, cfg: &mut Config, cwd: &Path, arg: &str)
     out
 }
 
+pub fn cycle_recent_model(p: &Palette, cfg: &mut Config, reverse: bool) -> Vec<String> {
+    let mut candidates = cfg.recent_models.clone();
+    for m in list_all_models(&cfg.custom_models).into_iter().take(6) {
+        let key = format!("{}:{}", m.provider_id, m.id);
+        if !candidates.contains(&key) {
+            candidates.push(key);
+        }
+    }
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let cur = format!("{}:{}", cfg.active_provider, cfg.active_model);
+    let pos = candidates.iter().position(|c| c == &cur).unwrap_or(0);
+    let next_idx = if reverse {
+        (pos + candidates.len() - 1) % candidates.len()
+    } else {
+        (pos + 1) % candidates.len()
+    };
+    let next_choice = &candidates[next_idx];
+    let _ = apply_multi_model_selection(p, cfg, next_choice);
+    vec![p.cyan_cmd(&format!("✓ Switched model (F2) -> {next_choice}"))]
+}
+
+pub fn handle_themes_cmd(p: &Palette, cfg: &mut Config, arg: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let trimmed = arg.trim().to_ascii_lowercase();
+    if trimmed.is_empty() {
+        out.push(p.steel_bold("terminOS Surface Themes (/themes <name>):"));
+        for (name, desc) in BUILTIN_THEME_PRESETS {
+            let mark = if cfg.theme_preset.eq_ignore_ascii_case(name) {
+                p.emerald("* active")
+            } else {
+                p.slate(" ")
+            };
+            out.push(format!(
+                "  {mark} {:<18} — {}",
+                p.cyan_cmd(name),
+                p.slate(desc)
+            ));
+        }
+        out.push(p.slate(&format!(
+            "  Composer surface: {} (`/themes transparent` or `/themes slate`)",
+            match cfg.theme_surface {
+                ThemeSurface::SlatePill => "slate pill",
+                ThemeSurface::TransparentBorderless => "100% transparent",
+            }
+        )));
+    } else if matches!(trimmed.as_str(), "transparent" | "stock-transparent") {
+        cfg.theme_preset = "stock-transparent".to_string();
+        cfg.theme_surface = ThemeSurface::TransparentBorderless;
+        let _ = save_config(cfg);
+        out.push(p.emerald("✓ Theme set to 100% transparent borderless (zero background fills)."));
+    } else if matches!(trimmed.as_str(), "slate" | "stock") {
+        cfg.theme_preset = "stock".to_string();
+        cfg.theme_surface = ThemeSurface::SlatePill;
+        let _ = save_config(cfg);
+        out.push(
+            p.emerald("✓ Theme set to Stock (transparent canvas + subtle composer slate pill)."),
+        );
+    } else if BUILTIN_THEME_PRESETS.iter().any(|(n, _)| *n == trimmed) {
+        cfg.theme_preset = trimmed.clone();
+        cfg.theme_surface = ThemeSurface::SlatePill;
+        let _ = save_config(cfg);
+        out.push(p.emerald(&format!("✓ Active theme preset: {trimmed}")));
+    } else {
+        out.push(p.crimson("[themes] unknown preset. Run `/themes` to see built-in presets."));
+    }
+    for l in &out {
+        println!("{l}");
+    }
+    out
+}
+
+pub fn handle_session_cmd(
+    p: &Palette,
+    store: &MemoryStore,
+    agent_session: &mut AgentSession,
+    cfg: &Config,
+    cwd: &Path,
+    arg: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut parts = arg.split_whitespace();
+    let sub = parts.next().unwrap_or("list");
+    let rest = parts.collect::<Vec<_>>().join(" ");
+
+    match sub {
+        "list" | "ls" => {
+            let list = session::list_sessions(store.conn(), 20);
+            out.push(p.steel_bold(&format!("Saved Sessions (active: {}):", agent_session.id)));
+            if list.is_empty() {
+                out.push(p.slate("  (no saved sessions yet)"));
+            } else {
+                for s in list {
+                    let active = if s.id == agent_session.id { "*" } else { " " };
+                    out.push(format!(
+                        "  {} {}  {}  ({} turns, {} tok, {}:{})",
+                        p.emerald(active),
+                        p.cyan_cmd(&s.id),
+                        p.silver(&s.title),
+                        s.turn_count,
+                        s.total_tokens,
+                        s.provider,
+                        s.model
+                    ));
+                }
+            }
+        }
+        "resume" | "load" | "switch" => {
+            if let Some(found) = session::find_session(store.conn(), &rest) {
+                let msgs = session::load_messages(store.conn(), &found.id, 60);
+                agent_session.id = found.id.clone();
+                agent_session.messages = msgs
+                    .iter()
+                    .map(|m| {
+                        if m.role == "assistant" {
+                            ChatMessage::assistant(m.content.clone(), Vec::new())
+                        } else {
+                            ChatMessage::user(m.content.clone())
+                        }
+                    })
+                    .collect();
+                out.push(p.emerald(&format!(
+                    "✓ Resumed session '{}' ({}, {} messages loaded)",
+                    found.id,
+                    found.title,
+                    agent_session.messages.len()
+                )));
+            } else {
+                out.push(p.amber(&format!("[session] session '{rest}' not found.")));
+            }
+        }
+        "fork" => match session::fork_session(store.conn(), &agent_session.id, cwd, cfg) {
+            Ok(new_id) => {
+                agent_session.id = new_id.clone();
+                out.push(p.emerald(&format!("✓ Forked active session -> {new_id}")));
+            }
+            Err(e) => out.push(p.crimson(&format!("[session] fork failed: {e}"))),
+        },
+        "rename" => {
+            if rest.trim().is_empty() {
+                out.push(p.amber("Usage: /session rename <new title>"));
+            } else {
+                let _ = session::ensure_session_exists(store.conn(), &agent_session.id, cwd, cfg);
+                session::rename_session(store.conn(), &agent_session.id, &rest);
+                out.push(p.emerald(&format!("✓ Renamed session -> {}", rest.trim())));
+            }
+        }
+        "delete" | "rm" => {
+            if let Some(found) = session::find_session(store.conn(), &rest) {
+                session::delete_session(store.conn(), &found.id);
+                out.push(p.emerald(&format!("✓ Deleted session {}", found.id)));
+            } else {
+                out.push(p.amber(&format!("[session] session '{rest}' not found.")));
+            }
+        }
+        "export" => {
+            let target_id = if rest.is_empty() {
+                agent_session.id.clone()
+            } else {
+                session::find_session(store.conn(), rest.split_whitespace().next().unwrap_or(""))
+                    .map(|s| s.id)
+                    .unwrap_or_else(|| agent_session.id.clone())
+            };
+            if let Some(json) = session::export_session_json(store.conn(), &target_id) {
+                let fname = format!("{target_id}.json");
+                if std::fs::write(&fname, &json).is_ok() {
+                    out.push(p.emerald(&format!("✓ Exported session {target_id} -> {fname}")));
+                } else {
+                    out.push(json);
+                }
+            } else {
+                out.push(p.amber("[session] nothing to export for this session yet."));
+            }
+        }
+        "import" => {
+            if let Ok(raw) = std::fs::read_to_string(rest.trim()) {
+                match session::import_session_json(store.conn(), &raw, cwd) {
+                    Ok(new_id) => {
+                        agent_session.id = new_id.clone();
+                        out.push(p.emerald(&format!("✓ Imported & activated session {new_id}")));
+                    }
+                    Err(e) => out.push(p.crimson(&format!("[session] {e}"))),
+                }
+            } else {
+                out.push(p.crimson("Usage: /session import <path/to/session.json>"));
+            }
+        }
+        _ => {
+            out.push(p.slate(
+                "Usage: /session [list|resume <id>|fork|rename <title>|delete <id>|export|import <file>]",
+            ));
+        }
+    }
+
+    for l in &out {
+        println!("{l}");
+    }
+    out
+}
+
+pub fn handle_stats_cmd(
+    p: &Palette,
+    cfg: &Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    agent_session: &AgentSession,
+) -> Vec<String> {
+    let active = cfg.active_resolved_model();
+    let limits = cfg.limits_for(&active.id);
+    let rate_key = if active.provider_id == "gemini" {
+        active.id.clone()
+    } else {
+        format!("{}:{}", active.provider_id, active.id)
+    };
+    let (rpm_used, tpm_used) = current_usage(store.conn(), &rate_key);
+    let stats = session::usage_stats(store.conn());
+    let mem = store.stats(Some(db_path)).ok();
+    let mut out = vec![
+        p.steel_bold("terminOS Telemetry & Usage Stats:"),
+        format!("  Active Session  : {}", p.cyan_cmd(&agent_session.id)),
+        format!(
+            "  UI / Mode       : {} | {}",
+            cfg.ui_mode.display_name(),
+            cfg.agent_mode.display_name()
+        ),
+        format!(
+            "  Active Model    : {}:{} ({rpm_used}/{limits_rpm} RPM, {tpm_used}/{limits_tpm} TPM)",
+            active.provider_id,
+            active.display_name,
+            limits_rpm = limits.rpm,
+            limits_tpm = limits.tpm
+        ),
+        format!("  Process Memory  : {}", p.emerald(&format_rss_badge())),
+        format!(
+            "  Sessions / Msgs : {} sessions, {} messages, {} file checkpoints",
+            stats.session_count, stats.message_count, stats.snapshot_count
+        ),
+        format!("  Total Tokens    : {}", stats.total_tokens),
+        format!(
+            "  SQLite Storage  : {} KB",
+            mem.map(|m| m.db_bytes / 1024).unwrap_or(0)
+        ),
+    ];
+    if !stats.model_breakdown.is_empty() {
+        out.push(p.slate("  Top Models:"));
+        for (m_id, tok, calls) in stats.model_breakdown.iter().take(5) {
+            out.push(format!("    - {m_id}: {calls} calls, {tok} tokens"));
+        }
+    }
+    for l in &out {
+        println!("{l}");
+    }
+    out
+}
+
+pub fn handle_timeline_cmd(p: &Palette, store: &MemoryStore, session_id: &str) -> Vec<String> {
+    let msgs = session::load_messages(store.conn(), session_id, 40);
+    let mut out = vec![p.steel_bold(&format!("Session Timeline ({session_id}):"))];
+    if msgs.is_empty() {
+        out.push(p.slate("  (no recorded messages in this session yet)"));
+    } else {
+        for (idx, m) in msgs.iter().enumerate() {
+            let preview: String = m
+                .content
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(78)
+                .collect();
+            let role_tag = if m.role == "user" {
+                p.cyan_cmd("USER")
+            } else {
+                p.emerald("ASST")
+            };
+            out.push(format!("  {:>2}. [{}] {}", idx + 1, role_tag, preview));
+        }
+    }
+    for l in &out {
+        println!("{l}");
+    }
+    out
+}
+
+pub fn handle_init_cmd(p: &Palette, cwd: &Path) -> Vec<String> {
+    let target = cwd.join("AGENTS.md");
+    let mut out = Vec::new();
+    if target.exists() {
+        out.push(p.amber(&format!(
+            "AGENTS.md already exists at {} (leaving untouched).",
+            target.display()
+        )));
+    } else {
+        let project_name = cwd
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("project");
+        let stack = if cwd.join("Cargo.toml").exists() {
+            "Rust (`cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`)"
+        } else if cwd.join("package.json").exists() {
+            "Node.js / TypeScript (`npm test`, lint & build)"
+        } else if cwd.join("pyproject.toml").exists() {
+            "Python (`pytest`, ruff/mypy)"
+        } else {
+            "General workspace"
+        };
+        let template = format!(
+            "# {project_name} Agent Guide\n\n\
+             ## Stack & Verification\n\
+             - Detected stack: {stack}\n\
+             - Always run automated tests & static checks after edits.\n\n\
+             ## Working Agreements\n\
+             - Plan before editing large subsystems (`Shift+Tab` to switch between `Plan`, `Build`, and `System Design`).\n\
+             - Keep resource usage lean and never commit API keys or secrets.\n"
+        );
+        match std::fs::write(&target, template) {
+            Ok(()) => out.push(p.emerald(&format!("✓ Created starter {}", target.display()))),
+            Err(e) => out.push(p.crimson(&format!("[init] failed writing AGENTS.md: {e}"))),
+        }
+    }
+    for l in &out {
+        println!("{l}");
+    }
+    out
+}
+
+pub fn handle_copy_cmd(p: &Palette, agent_session: &AgentSession) -> Vec<String> {
+    let last_reply = agent_session
+        .messages
+        .iter()
+        .rev()
+        .find(|m| matches!(m.role, ChatRole::Assistant) && !m.text.trim().is_empty())
+        .map(|m| m.text.trim().to_string());
+
+    let Some(text) = last_reply else {
+        let msg = p.amber("[copy] no assistant reply in the active session yet.");
+        println!("{msg}");
+        return vec![msg];
+    };
+
+    // Standard OSC 52 terminal clipboard escape + best-effort native helper
+    let b64 = base64_encode(text.as_bytes());
+    let mut stdout = io::stdout().lock();
+    let _ = write!(stdout, "\x1b]52;c;{b64}\x07");
+    let _ = stdout.flush();
+
+    #[cfg(target_os = "linux")]
+    let _ = try_pipe_clipboard("wl-copy", &[], &text)
+        || try_pipe_clipboard("xclip", &["-selection", "clipboard"], &text);
+    #[cfg(windows)]
+    let _ = try_pipe_clipboard("clip", &[], &text);
+
+    let msg = p.emerald(&format!(
+        "✓ Copied last reply ({} chars) to clipboard.",
+        text.chars().count()
+    ));
+    println!("{msg}");
+    vec![msg]
+}
+
+fn try_pipe_clipboard(cmd: &str, args: &[&str], text: &str) -> bool {
+    let Ok(mut child) = std::process::Command::new(cmd)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(ref mut stdin) = child.stdin {
+        let _ = stdin.write_all(text.as_bytes());
+    }
+    child.wait().map(|s| s.success()).unwrap_or(false)
+}
+
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+pub fn handle_editor_cmd(p: &Palette, initial_draft: &str) -> Option<String> {
+    let editor = std::env::var("VISUAL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            std::env::var("EDITOR")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                "notepad".to_string()
+            } else {
+                "nano".to_string()
+            }
+        });
+    let tmp = std::env::temp_dir().join(format!("terminos_prompt_{}.md", std::process::id()));
+    if std::fs::write(&tmp, initial_draft).is_err() {
+        eprintln!(
+            "{}",
+            p.crimson("[editor] failed creating temporary draft file.")
+        );
+        return None;
+    }
+    let mut parts = editor.split_whitespace();
+    let bin = parts.next().unwrap_or("nano");
+    let extra: Vec<&str> = parts.collect();
+    let status = std::process::Command::new(bin)
+        .args(&extra)
+        .arg(&tmp)
+        .status();
+    let res = match status {
+        Ok(s) if s.success() => std::fs::read_to_string(&tmp).ok(),
+        Ok(_) => {
+            eprintln!(
+                "{}",
+                p.amber("[editor] editor exited with non-zero status.")
+            );
+            None
+        }
+        Err(e) => {
+            eprintln!(
+                "{}",
+                p.crimson(&format!("[editor] failed launching {bin}: {e}"))
+            );
+            None
+        }
+    };
+    let _ = std::fs::remove_file(&tmp);
+    res.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+pub fn handle_btw_cmd(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+    question: &str,
+) -> Vec<String> {
+    if question.trim().is_empty() {
+        let msg = p.amber("Usage: /btw <quick side question>");
+        println!("{msg}");
+        return vec![msg];
+    }
+    let mut temp_cfg = cfg.clone();
+    temp_cfg.agent_mode = AgentMode::Plan;
+    let mut temp_session = AgentSession::new();
+    let side_note = p.cyan_cmd("[btw side-question — session context untouched]");
+    println!("{side_note}");
+    let mut lines = vec![side_note];
+    lines.extend(run_harness_agent(
+        p,
+        &mut temp_cfg,
+        store,
+        &mut temp_session,
+        cwd,
+        "",
+        question,
+    ));
+    let _ = session::delete_session(store.conn(), &temp_session.id);
+    lines
+}
+
+pub fn handle_diff_cmd(
+    p: &Palette,
+    store: &MemoryStore,
+    session_id: &str,
+    cwd: &Path,
+) -> Vec<String> {
+    let diff = snapshot::build_workspace_diff(cwd, store.conn(), Some(session_id));
+    tui::run_diff_pager(p, &diff);
+    vec![p.slate("[diff] closed diff viewer.")]
+}
+
 pub fn print_help_multi(p: &Palette) {
     let title = if cfg!(windows) {
         "terminOS — Low-RAM Rust Agentic Harness (Windows Native)"
@@ -1391,20 +1893,33 @@ pub fn print_help_multi(p: &Palette) {
         "terminOS — Low-RAM Rust Agentic Harness (Linux/POSIX)"
     };
     println!("{}", p.steel_bold(title));
-    println!("Modes & UI:");
+    println!("Modes, Keybinds & UI:");
+    println!("  Shift+Tab / Ctrl+X a  Cycle agent mode (Plan -> Build -> System Design)");
+    println!("  Ctrl+P / `/`          Open Command Palette or upward slash suggestions");
+    println!("  Ctrl+X <key>          Leader chords: m(model) n(new) l(sessions) u(undo) r(redo) d(diff) e(editor) c(compact) s(stats) t(themes) y(copy)");
+    println!("  F2 / Shift+F2         Cycle recently used models | Ctrl+J / Shift+Enter newline | Ctrl+S stash");
     println!("  /settings             Open interactive Settings (UI, mode, model, keys, access)");
     println!("  /plan [task]          Switch to PLAN mode (read-only + Gate 1 approval)");
-    println!(
-        "  /build [task]         Switch to BUILD mode (Ctrl+P cycles PLAN/BUILD/SYSTEM DESIGN)"
-    );
+    println!("  /build [task]         Switch to BUILD mode (read/write/exec)");
     println!("  /system-design [idea] System Design Expert: intake -> /security-scan -> low-cost/RAM design + graph");
-    println!("  /ui [mode|template]   Switch UI: opencode | minimal | split | custom | template");
+    println!(
+        "  /ui [mode|template]   Switch UI: terminos (stock) | opencode | minimal | split | custom"
+    );
+    println!("  /themes [preset]      Switch surface theme: stock | stock-transparent | opencode-slate | nord | emerald-steel");
     println!("  /model [choice|add]   Choose or add models (Gemini, Anthropic, OpenAI, Custom)");
     println!("  /connect [provider]   Save per-provider API key securely (chmod 600)");
     println!("  /access [1|2]         Switch between Ask (Y/N) and Auto Pilot");
-    println!("ECC Harness & MCP:");
-    println!("  /plugin [list|add|..] Manage ECC & custom plugins");
-    println!("  /skill  /rule  /agent /workflow   Search, load, add, or toggle ECC components");
+    println!("Sessions, Checkpoints & Tools:");
+    println!(
+        "  /new  /session [...]  Start, list, resume, fork, rename, export, or import sessions"
+    );
+    println!("  /undo  /redo  /diff   Revert or reapply turn edits and view diffs");
+    println!("  /editor  /btw  /copy  Open $EDITOR, ask side-question, or copy last reply");
+    println!("  /stats  /timeline     Token, RPM/TPM, live RAM stats & session timeline");
+    println!("  /init                 Scaffold AGENTS.md in workspace");
+    println!("Plugins, Skills & MCP:");
+    println!("  /plugin [list|add|..] Manage plugins");
+    println!("  /skill  /rule  /agent /workflow   Search, load, add, or toggle harness components");
     println!("  /hooks [list|enable|disable]      Inspect/toggle lifecycle hooks");
     println!("  /mcp [list|add|test|enable|..]    Manage stdio/HTTP MCP servers");
     println!("Verification, Security & Release:");
@@ -1418,5 +1933,5 @@ pub fn print_help_multi(p: &Palette) {
     println!("  /a11y-audit               Run WCAG 2.2 AA accessibility audit");
     println!("  /eval [init|run|list]     Run capability/regression evals (pass@k / pass^k)");
     println!("  /pr                       Run security check + GitHub PR flow");
-    println!("  /compact /status /memory /history /clear /clear-memory /help /exit");
+    println!("  /compact /status /memory /history /stash /clear /clear-memory /help /exit");
 }

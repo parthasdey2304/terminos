@@ -157,6 +157,86 @@ pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
     out
 }
 
+/// Renders the centered TERMINOS geometric hero landing banner for Stock: Terminos mode.
+/// Preserves the terminal's native background (no black canvas fill) and adapts to small panes.
+pub fn render_centered_hero(
+    p: &Palette,
+    viewport_rows: usize,
+    cols: usize,
+    info: &LogoInfo<'_>,
+) -> Vec<String> {
+    let wordmark: [(&str, &str); 4] = [
+        (" ▀█▀ █▀▀ █▀█ █▀▄▀█ ", "█ █▄ █ █▀█ █▀▀"),
+        ("  █  ██▄ █▀▄ █ ▀ █ ", "█ █ ▀█ █▄█ ▀▀█"),
+        ("  ▀  ▀▀▀ ▀ ▀ ▀   ▀ ", "▀ ▀  ▀ ▀▀▀ ▀▀▀"),
+        ("", ""),
+    ];
+    let wide_block = cols >= 58 && viewport_rows >= 10;
+
+    let mut hero_lines: Vec<String> = Vec::new();
+    if wide_block {
+        for (left, right) in wordmark.iter().take(3) {
+            let plain_len = left.chars().count() + right.chars().count();
+            let pad = cols.saturating_sub(plain_len) / 2;
+            let styled = if p.enabled {
+                format!(
+                    "{}\x1b[1;38;5;44m{left}\x1b[1;38;5;255m{right}\x1b[0m",
+                    " ".repeat(pad)
+                )
+            } else {
+                format!("{}{left}{right}", " ".repeat(pad))
+            };
+            hero_lines.push(styled);
+        }
+    } else {
+        let plain = "TERMINOS";
+        let pad = cols.saturating_sub(plain.len()) / 2;
+        let styled = if p.enabled {
+            format!(
+                "{}\x1b[1;38;5;44mTERM\x1b[1;38;5;255mINOS\x1b[0m",
+                " ".repeat(pad)
+            )
+        } else {
+            format!("{}{plain}", " ".repeat(pad))
+        };
+        hero_lines.push(styled);
+    }
+
+    let subtitle = format!(
+        "terminOS v{} • Pure-Rust Low-RAM Harness • {}",
+        env!("CARGO_PKG_VERSION"),
+        info.ui_mode
+    );
+    let sub_clipped: String = subtitle.chars().take(cols.saturating_sub(2)).collect();
+    let sub_pad = cols.saturating_sub(sub_clipped.chars().count()) / 2;
+    hero_lines.push(format!("{}{}", " ".repeat(sub_pad), p.slate(&sub_clipped)));
+
+    if cols >= 44 && viewport_rows >= 9 {
+        let stats_plain = format!(
+            "skills:{}  mcps:{}  memory:{}  access:{}",
+            info.ecc_skills, info.mcp_count, info.chunk_count, info.access_mode
+        );
+        let st_clipped: String = stats_plain.chars().take(cols.saturating_sub(2)).collect();
+        let st_pad = cols.saturating_sub(st_clipped.chars().count()) / 2;
+        hero_lines.push(format!("{}{}", " ".repeat(st_pad), p.silver(&st_clipped)));
+    }
+
+    let top_pad = viewport_rows.saturating_sub(hero_lines.len()) / 2;
+    let mut out = Vec::with_capacity(viewport_rows);
+    for _ in 0..top_pad {
+        out.push(String::new());
+    }
+    for line in hero_lines {
+        if out.len() < viewport_rows {
+            out.push(line);
+        }
+    }
+    while out.len() < viewport_rows {
+        out.push(String::new());
+    }
+    out
+}
+
 pub fn print_command_line(p: &Palette, cmd: &str) {
     println!("{}", p.cyan_cmd(cmd));
 }
@@ -167,4 +247,39 @@ pub fn format_reply_blue(p: &Palette, reply: &str) -> String {
 
 pub fn print_reply_blue(p: &Palette, reply: &str) {
     println!("{}", format_reply_blue(p, reply));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn centered_hero_centers_terminos_without_black_background() {
+        let p = Palette { enabled: true };
+        let info = LogoInfo {
+            active_provider: "gemini",
+            active_model: "gemini-3.5-flash-lite",
+            agent_mode: "BUILD",
+            ui_mode: "Stock: Terminos",
+            access_mode: "Ask (Y/N)",
+            rpm_used: 0,
+            rpm_limit: 15,
+            tpm_used: 0,
+            tpm_limit: 250000,
+            chunk_count: 3,
+            ecc_skills: 3,
+            mcp_count: 0,
+        };
+        let rows = render_centered_hero(&p, 20, 100, &info);
+        assert_eq!(rows.len(), 20);
+        let joined = rows.join("\n");
+        assert!(joined.contains("▀█▀"));
+        assert!(joined.contains("Stock: Terminos"));
+        assert!(!joined.contains("\x1b[40m"));
+        assert!(!joined.contains("\x1b[48;2;0;0;0m"));
+
+        let compact = render_centered_hero(&p, 12, 42, &info).join("\n");
+        assert!(compact.contains("TERM"));
+        assert!(compact.contains("INOS"));
+    }
 }

@@ -398,3 +398,47 @@ fn test_settings_command_lists_and_updates_preferences() {
     assert!(contrast_out.status.success());
     assert!(String::from_utf8_lossy(&contrast_out.stdout).contains("ON"));
 }
+
+#[test]
+fn test_stock_terminos_ui_sessions_stats_and_themes() {
+    let ws = HarnessWorkspace::new("stock_ui");
+
+    // Default /ui shows Stock: Terminos first
+    let ui_out = ws.cmd().arg("/ui").output().unwrap();
+    assert!(ui_out.status.success());
+    let ui_txt = String::from_utf8_lossy(&ui_out.stdout);
+    assert!(ui_txt.contains("Stock: Terminos (terminos)"));
+
+    // /themes switches surface cleanly
+    let th_out = ws
+        .cmd()
+        .args(["/themes", "stock-transparent"])
+        .output()
+        .unwrap();
+    assert!(th_out.status.success());
+    assert!(String::from_utf8_lossy(&th_out.stdout).contains("100% transparent"));
+
+    // /init scaffolds AGENTS.md
+    let init_out = ws.cmd().arg("/init").output().unwrap();
+    assert!(init_out.status.success());
+    assert!(ws.cwd.join("AGENTS.md").is_file());
+
+    // OpenCode CLI subcommands: stats, models, session list, --completions
+    let stats_out = ws.cmd().arg("stats").output().unwrap();
+    assert!(stats_out.status.success());
+    let stats_txt = String::from_utf8_lossy(&stats_out.stdout);
+    assert!(stats_txt.contains("terminOS Telemetry & Usage Stats:"));
+    assert!(stats_txt.contains("Process Memory"));
+
+    let models_out = ws.cmd().arg("models").output().unwrap();
+    assert!(models_out.status.success());
+    assert!(String::from_utf8_lossy(&models_out.stdout).contains("Gemini 3.5 Flash lite"));
+
+    let sess_out = ws.cmd().args(["session", "list"]).output().unwrap();
+    assert!(sess_out.status.success());
+    assert!(String::from_utf8_lossy(&sess_out.stdout).contains("Saved Sessions"));
+
+    let comp_out = ws.cmd().args(["--completions", "bash"]).output().unwrap();
+    assert!(comp_out.status.success());
+    assert!(String::from_utf8_lossy(&comp_out.stdout).contains("complete -F _terminos_completions"));
+}

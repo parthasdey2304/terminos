@@ -1,4 +1,4 @@
-use crate::config::Config;
+use crate::config::{Config, UiMode};
 use crate::hover_docs::{
     extract_token_at_col, render_tooltip_overlay, ActiveTooltip, HoverDocCache,
 };
@@ -7,7 +7,10 @@ use crate::path_complete::{
     complete_path_token, format_fish_grid_lines, longest_common_prefix, replace_token_in_buf,
     PathMatch,
 };
-use crate::ui::Palette;
+use crate::theme::{
+    render_stock_composer_meta_row, render_stock_footer_line, stock_composer_bg_seq,
+};
+use crate::ui::{render_centered_hero, LogoInfo, Palette};
 use std::collections::VecDeque;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::Path;
@@ -31,12 +34,43 @@ pub const SLASH_COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "/ui",
-        "Switch UI layout (opencode, minimal, split, custom, template)",
+        "Switch UI layout (terminos/stock, opencode, minimal, split, custom)",
+    ),
+    (
+        "/themes",
+        "Switch surface theme (stock, stock-transparent, opencode-slate, nord)",
     ),
     (
         "/model",
         "Switch or add model (Gemini, Anthropic, OpenAI, Custom)",
     ),
+    ("/new", "Start a new persistent session"),
+    (
+        "/session",
+        "List, resume, fork, rename, export, or import sessions",
+    ),
+    ("/undo", "Revert file edits made in the last turn"),
+    ("/redo", "Reapply previously undone turn file edits"),
+    (
+        "/diff",
+        "Open scrollable diff viewer for uncommitted / session changes",
+    ),
+    (
+        "/stats",
+        "Show token usage, RPM, session counts, and live RAM",
+    ),
+    ("/editor", "Compose prompt in external $EDITOR / $VISUAL"),
+    (
+        "/btw",
+        "Ask a quick side question without changing session context",
+    ),
+    ("/init", "Generate or update project AGENTS.md instructions"),
+    ("/copy", "Copy last assistant reply to clipboard"),
+    (
+        "/timeline",
+        "Inspect message & turn timeline in the current session",
+    ),
+    ("/stash", "Save or pop stashed prompt draft (Ctrl+S)"),
     (
         "/connect",
         "Save or update per-provider API key (chmod 600)",
@@ -149,6 +183,21 @@ pub fn matching_slash_commands(input: &str) -> Vec<(&'static str, &'static str)>
         .collect()
 }
 
+/// Filters all slash commands by name OR description substring for the Ctrl+P Command Palette.
+pub fn matching_palette_commands(query: &str) -> Vec<(&'static str, &'static str)> {
+    let q = query.trim().to_ascii_lowercase();
+    if q.is_empty() {
+        return SLASH_COMMANDS.to_vec();
+    }
+    SLASH_COMMANDS
+        .iter()
+        .copied()
+        .filter(|(cmd, desc)| {
+            cmd.to_ascii_lowercase().contains(&q) || desc.to_ascii_lowercase().contains(&q)
+        })
+        .collect()
+}
+
 pub fn matching_history_suggestion<'a>(input: &str, history: &'a [String]) -> Option<&'a str> {
     if input.is_empty() || input.starts_with('/') {
         return None;
@@ -175,6 +224,10 @@ impl Scrollback {
             lines,
             scroll_offset: 0,
         }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lines.is_empty()
     }
 
     pub fn push_line(&mut self, line: impl Into<String>) {
@@ -218,6 +271,50 @@ impl Scrollback {
 
     pub fn is_scrolled(&self) -> bool {
         self.scroll_offset > 0
+    }
+
+    pub fn render_stock_region(&self, p: &Palette, scroll_bottom: usize, cols: usize) {
+        let avail_rows = scroll_bottom.max(1);
+        let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
+        let mut chosen: Vec<&str> = Vec::new();
+        let mut used_rows = 0usize;
+        for line in self.lines.iter().take(end_idx).rev() {
+            let vlen = visible_char_len(line);
+            let wrapped = (vlen.max(1)).div_ceil(cols.max(1));
+            if used_rows + wrapped > avail_rows && !chosen.is_empty() {
+                break;
+            }
+            used_rows += wrapped;
+            chosen.push(line.as_str());
+            if used_rows >= avail_rows {
+                break;
+            }
+        }
+        chosen.reverse();
+
+        let mut out = String::with_capacity(4096);
+        let top_gap = if self.scroll_offset > 0 { 1 } else { 0 };
+        for r in 1..=scroll_bottom {
+            out.push_str(&format!("\x1b[{r};1H\x1b[2K"));
+        }
+        out.push_str("\x1b[1;1H");
+        if self.scroll_offset > 0 {
+            let badge = p.amber(&format!(
+                "[scrolled +{} lines — trackpad/wheel down to resume]",
+                self.scroll_offset
+            ));
+            out.push_str(&badge);
+            out.push_str("\r\n");
+        }
+        let max_lines = avail_rows.saturating_sub(top_gap);
+        let skip = chosen.len().saturating_sub(max_lines);
+        for l in chosen.iter().skip(skip) {
+            out.push_str(l);
+            out.push_str("\r\n");
+        }
+        let mut stdout = io::stdout().lock();
+        let _ = stdout.write_all(out.as_bytes());
+        let _ = stdout.flush();
     }
 
     pub fn render_viewport(
@@ -336,7 +433,126 @@ impl Scrollback {
 pub enum PromptOutcome {
     Line(String),
     ToggleMode,
+    CycleRecentModel { reverse: bool },
+    LeaderCmd(String),
+    OpenEditor(String),
+    StashToggle(String),
     Exit,
+}
+
+pub struct StockDockContext<'a> {
+    pub hero_info: LogoInfo<'a>,
+    pub has_conversation: bool,
+    pub rpm_used: u32,
+    pub rpm_limit: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComposerLayout {
+    pub lines: Vec<String>,
+    pub cursor_row: usize,
+    pub cursor_col: usize,
+}
+
+pub fn compute_composer_lines(input: &str, cursor_chars: usize, max_w: usize) -> ComposerLayout {
+    let w = max_w.max(12);
+    if input.is_empty() {
+        return ComposerLayout {
+            lines: vec![String::new()],
+            cursor_row: 0,
+            cursor_col: 0,
+        };
+    }
+
+    let mut lines: Vec<String> = Vec::new();
+    let mut cur_line = String::new();
+    let mut cur_w = 0usize;
+    let mut cursor_row = 0usize;
+    let mut cursor_col = 0usize;
+    let mut found_cursor = false;
+
+    for (idx, ch) in input.chars().enumerate() {
+        if idx == cursor_chars {
+            cursor_row = lines.len();
+            cursor_col = cur_w;
+            found_cursor = true;
+        }
+        if ch == '\n' {
+            lines.push(cur_line);
+            cur_line = String::new();
+            cur_w = 0;
+            continue;
+        }
+        if cur_w >= w {
+            lines.push(cur_line);
+            cur_line = String::new();
+            cur_w = 0;
+            if idx == cursor_chars {
+                cursor_row = lines.len();
+                cursor_col = 0;
+            }
+        }
+        cur_line.push(ch);
+        cur_w += 1;
+    }
+    if !found_cursor {
+        cursor_row = lines.len();
+        cursor_col = cur_w;
+    }
+    lines.push(cur_line);
+    ComposerLayout {
+        lines,
+        cursor_row,
+        cursor_col,
+    }
+}
+
+pub fn compute_dock_geometry(
+    rows: usize,
+    visible_input_rows: usize,
+) -> (usize, usize, usize, usize) {
+    let input_h = visible_input_rows.clamp(1, 6);
+    let pad_top = if rows >= 12 { 1 } else { 0 };
+    let dock_h = pad_top + input_h + 2; // meta bar + bottom footer bar
+    let scroll_bottom = rows.saturating_sub(dock_h).max(2);
+    let composer_top = scroll_bottom + 1;
+    (pad_top, input_h, scroll_bottom, composer_top)
+}
+
+pub fn decode_leader_key(byte: u8) -> Option<&'static str> {
+    match byte.to_ascii_lowercase() {
+        b'm' => Some("/model"),
+        b'n' => Some("/new"),
+        b'l' => Some("/session list"),
+        b'u' => Some("/undo"),
+        b'r' => Some("/redo"),
+        b'd' => Some("/diff"),
+        b'c' => Some("/compact"),
+        b's' => Some("/stats"),
+        b't' => Some("/themes"),
+        b'y' => Some("/copy"),
+        b'g' => Some("/timeline"),
+        b'h' => Some("/help"),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EscapeAction {
+    F2,
+    ShiftF2,
+    ShiftEnter,
+    ShiftTab,
+}
+
+pub fn decode_special_escape(seq: &[u8]) -> Option<EscapeAction> {
+    match seq {
+        b"OQ" | b"[12~" => Some(EscapeAction::F2),
+        b"[1;2Q" | b"O1;2Q" | b"[1;2R" => Some(EscapeAction::ShiftF2),
+        b"[13;2u" | b"[13;5u" | b"[27;2;13~" | b"\r" | b"\n" => Some(EscapeAction::ShiftEnter),
+        b"[Z" => Some(EscapeAction::ShiftTab),
+        _ => None,
+    }
 }
 
 #[cfg(unix)]
@@ -435,6 +651,29 @@ mod raw_console {
             Some(byte[0])
         }
     }
+
+    pub fn read_raw_byte_timeout(timeout_ms: i32) -> Option<u8> {
+        #[repr(C)]
+        struct PollFd {
+            fd: c_int,
+            events: i16,
+            revents: i16,
+        }
+        extern "C" {
+            fn poll(fds: *mut PollFd, nfds: std::os::raw::c_ulong, timeout: c_int) -> c_int;
+        }
+        let mut pfd = PollFd {
+            fd: STDIN_FILENO,
+            events: 0x0001,
+            revents: 0,
+        };
+        let rc = unsafe { poll(&mut pfd, 1, timeout_ms) };
+        if rc > 0 && (pfd.revents & 0x0001) != 0 {
+            read_raw_byte()
+        } else {
+            None
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -452,6 +691,11 @@ mod raw_console {
         fn GetStdHandle(nStdHandle: u32) -> *mut c_void;
         fn GetConsoleMode(hConsoleHandle: *mut c_void, lpMode: *mut u32) -> i32;
         fn SetConsoleMode(hConsoleHandle: *mut c_void, dwMode: u32) -> i32;
+        fn GetNumberOfConsoleInputEvents(
+            hConsoleInput: *mut c_void,
+            lpcNumberOfEvents: *mut u32,
+        ) -> i32;
+        fn Sleep(dwMilliseconds: u32);
         fn ReadFile(
             hFile: *mut c_void,
             lpBuffer: *mut c_void,
@@ -538,6 +782,26 @@ mod raw_console {
         } else {
             Some(byte[0])
         }
+    }
+
+    pub fn read_raw_byte_timeout(timeout_ms: i32) -> Option<u8> {
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        if handle.is_null() || handle == (-1isize as *mut c_void) {
+            return None;
+        }
+        let mut count = 0u32;
+        unsafe {
+            if GetNumberOfConsoleInputEvents(handle, &mut count) != 0 && count > 0 {
+                return read_raw_byte();
+            }
+            if timeout_ms > 0 {
+                Sleep(timeout_ms as u32);
+                if GetNumberOfConsoleInputEvents(handle, &mut count) != 0 && count > 0 {
+                    return read_raw_byte();
+                }
+            }
+        }
+        None
     }
 }
 
@@ -656,9 +920,12 @@ mod raw_console {
             Some(byte[0])
         }
     }
+    pub fn read_raw_byte_timeout(_timeout_ms: i32) -> Option<u8> {
+        None
+    }
 }
 
-use raw_console::{enter_raw, read_raw_byte};
+use raw_console::{enter_raw, read_raw_byte, read_raw_byte_timeout};
 
 #[allow(clippy::too_many_arguments)]
 pub fn read_prompt_tty(
@@ -670,7 +937,13 @@ pub fn read_prompt_tty(
     footer_line: &str,
     cwd: &Path,
     cfg: &Config,
+    dock_ctx: Option<&StockDockContext<'_>>,
 ) -> PromptOutcome {
+    if cfg.ui_mode == UiMode::Terminos {
+        if let Some(ctx) = dock_ctx {
+            return read_prompt_tty_docked(p, scrollback, history, numbered_history, cwd, cfg, ctx);
+        }
+    }
     let _guard = enter_raw();
 
     let mut buf = String::new();
@@ -873,7 +1146,7 @@ pub fn read_prompt_tty(
             }
             // Escape sequence (arrows, PgUp/PgDn, SGR mouse wheel)
             0x1b => {
-                let Some(seq) = read_escape_sequence(read_raw_byte) else {
+                let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(25)) else {
                     continue;
                 };
 
@@ -1027,6 +1300,17 @@ pub fn read_prompt_tty(
                         if !matches.is_empty() {
                             suggest_idx = (suggest_idx + matches.len() - 1) % matches.len();
                             redraw!(&buf, cursor, suggest_idx);
+                        } else {
+                            clear_suggestions_and_draw_plain(
+                                prompt_prefix,
+                                &buf,
+                                cursor,
+                                &mut render_state,
+                            );
+                            let mut out = io::stdout().lock();
+                            let _ = out.write_all(b"\r\n");
+                            let _ = out.flush();
+                            return PromptOutcome::ToggleMode;
                         }
                     }
                     b"[A" => {
@@ -1578,6 +1862,830 @@ fn redraw_prompt_with_suggestions(
     render_state.total_rows = layout.lines.len() + extra_rows;
 }
 
+pub fn compute_upward_overlay_rows(composer_top: usize, total_items: usize) -> (usize, usize) {
+    let max_box_h = composer_top.saturating_sub(1);
+    if max_box_h < 3 || total_items == 0 {
+        return (1, 0);
+    }
+    let shown = total_items.min(8).min(max_box_h.saturating_sub(2));
+    let box_h = shown + 2;
+    let top_row = composer_top.saturating_sub(box_h).max(1);
+    (top_row, shown)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_upward_overlay(
+    p: &Palette,
+    out: &mut String,
+    composer_top: usize,
+    cols: usize,
+    title: &str,
+    items: &[(&str, &str)],
+    sel_idx: usize,
+) {
+    let (top_row, shown) = compute_upward_overlay_rows(composer_top, items.len());
+    if shown == 0 {
+        return;
+    }
+    let sel = sel_idx % items.len();
+    let start = if sel >= shown { sel + 1 - shown } else { 0 };
+    let box_w = cols.saturating_sub(2).clamp(28, 78);
+    let inner_w = box_w.saturating_sub(2);
+    let bg = if p.enabled { "\x1b[48;5;235m" } else { "" };
+    let rst = if p.enabled { "\x1b[0m" } else { "" };
+
+    let hint = "TAB / ENTER";
+    let hdr_gap = inner_w.saturating_sub(title.chars().count() + hint.len() + 2);
+    let header_line = format!(
+        "{bg}┌─ \x1b[1;38;5;44m{title}\x1b[0m{bg}{} \x1b[38;5;244m{hint}\x1b[0m{bg} ┐{rst}",
+        "─".repeat(hdr_gap)
+    );
+    let header_plain = format!("┌─ {title}{} {hint} ┐", "─".repeat(hdr_gap));
+    let header_render = if p.enabled { header_line } else { header_plain };
+    out.push_str(&format!("\x1b[{top_row};1H{header_render}"));
+
+    for (offset, (cmd, desc)) in items.iter().skip(start).take(shown).enumerate() {
+        let row = top_row + 1 + offset;
+        let idx = start + offset;
+        let is_sel = idx == sel;
+        let row_bg = if p.enabled {
+            if is_sel {
+                "\x1b[48;5;237m"
+            } else {
+                "\x1b[48;5;235m"
+            }
+        } else {
+            ""
+        };
+        let content_raw = format!("{:<16} - {desc}", cmd);
+        let clipped: String = if content_raw.chars().count() + 2 > inner_w {
+            let take = inner_w.saturating_sub(5);
+            let s: String = content_raw.chars().take(take).collect();
+            format!("{s}...")
+        } else {
+            content_raw
+        };
+        let pad = inner_w.saturating_sub(clipped.chars().count() + 2);
+        if p.enabled {
+            let marker = if is_sel {
+                "\x1b[1;38;5;44m▸\x1b[0m"
+            } else {
+                " "
+            };
+            let cmd_part = format!("{:<16}", cmd);
+            let rest = clipped.chars().skip(16).collect::<String>();
+            let text_style = if is_sel {
+                "\x1b[1;38;5;255m"
+            } else {
+                "\x1b[38;5;245m"
+            };
+            out.push_str(&format!(
+                "\x1b[{row};1H{row_bg}│{marker}{row_bg} \x1b[38;5;44m{cmd_part}{text_style}{rest}{row_bg}{}│{rst}",
+                " ".repeat(pad)
+            ));
+        } else {
+            let marker = if is_sel { ">" } else { " " };
+            out.push_str(&format!(
+                "\x1b[{row};1H│{marker} {clipped}{}│",
+                " ".repeat(pad)
+            ));
+        }
+    }
+
+    let bottom_row = top_row + 1 + shown;
+    out.push_str(&format!(
+        "\x1b[{bottom_row};1H{bg}└{}┘{rst}",
+        "─".repeat(inner_w)
+    ));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn redraw_stock_dock_screen(
+    p: &Palette,
+    scrollback: &Scrollback,
+    buf: &str,
+    cursor_chars: usize,
+    cwd: &Path,
+    cfg: &Config,
+    ctx: &StockDockContext<'_>,
+    suggest_idx: usize,
+    palette_open: bool,
+    palette_query: &str,
+    leader_pending: bool,
+    refresh_region: bool,
+) {
+    let (rows, cols) = terminal_size();
+    let max_input_w = cols.saturating_sub(4).max(12);
+    let comp_layout = compute_composer_lines(buf, cursor_chars, max_input_w);
+    let (pad_top, input_h, scroll_bottom, composer_top) =
+        compute_dock_geometry(rows, comp_layout.lines.len());
+
+    let mut out = String::with_capacity(4096);
+    out.push_str(&format!("\x1b[1;{scroll_bottom}r"));
+
+    if refresh_region && !ctx.has_conversation && scrollback.is_empty() && !scrollback.is_scrolled()
+    {
+        let hero = render_centered_hero(p, scroll_bottom, cols, &ctx.hero_info);
+        for (idx, line) in hero.iter().enumerate() {
+            let r = idx + 1;
+            out.push_str(&format!("\x1b[{r};1H\x1b[2K{line}"));
+        }
+    }
+
+    let bg = if p.enabled {
+        stock_composer_bg_seq(cfg.theme_surface, &cfg.theme_preset)
+    } else {
+        ""
+    };
+    let rst = if p.enabled { "\x1b[0m" } else { "" };
+    let bar = if p.enabled {
+        format!("\x1b[{}m┃\x1b[0m{bg}", cfg.agent_mode.accent_ansi())
+    } else {
+        "┃".to_string()
+    };
+
+    if pad_top > 0 {
+        let spaces = " ".repeat(cols.saturating_sub(1));
+        out.push_str(&format!(
+            "\x1b[{composer_top};1H\x1b[2K{bg}{bar}{spaces}{rst}"
+        ));
+    }
+
+    let win_start = if comp_layout.cursor_row >= input_h {
+        comp_layout.cursor_row + 1 - input_h
+    } else {
+        0
+    };
+    let input_first_row = composer_top + pad_top;
+    for slot in 0..input_h {
+        let r = input_first_row + slot;
+        let line_txt = comp_layout
+            .lines
+            .get(win_start + slot)
+            .map(|s| s.as_str())
+            .unwrap_or("");
+        if buf.is_empty() && slot == 0 {
+            let ph = "Ask anything... \"Fix broken tests\" or type /";
+            let clipped_ph: String = ph.chars().take(cols.saturating_sub(4)).collect();
+            let pad = cols.saturating_sub(2 + clipped_ph.chars().count());
+            if p.enabled {
+                out.push_str(&format!(
+                    "\x1b[{r};1H\x1b[2K{bg}{bar} \x1b[38;5;242m{clipped_ph}\x1b[0m{bg}{}{rst}",
+                    " ".repeat(pad)
+                ));
+            } else {
+                out.push_str(&format!("\x1b[{r};1H\x1b[2K{bar} {clipped_ph}"));
+            }
+        } else {
+            let clipped: String = line_txt.chars().take(cols.saturating_sub(3)).collect();
+            let pad = cols.saturating_sub(2 + clipped.chars().count());
+            out.push_str(&format!(
+                "\x1b[{r};1H\x1b[2K{bg}{bar} {clipped}{}{rst}",
+                " ".repeat(pad)
+            ));
+        }
+    }
+
+    let meta_row = rows.saturating_sub(1).max(input_first_row + input_h);
+    let meta_rendered =
+        render_stock_composer_meta_row(p, cfg, cols, ctx.rpm_used, ctx.rpm_limit, leader_pending);
+    out.push_str(&format!("\x1b[{meta_row};1H\x1b[2K{meta_rendered}"));
+
+    let footer_rendered = render_stock_footer_line(p, cwd, cfg, cols);
+    out.push_str(&format!("\x1b[{rows};1H\x1b[2K{footer_rendered}"));
+
+    if palette_open {
+        let items = matching_palette_commands(palette_query);
+        let title = if palette_query.is_empty() {
+            "COMMAND PALETTE".to_string()
+        } else {
+            format!("COMMAND PALETTE: {palette_query}")
+        };
+        render_upward_overlay(p, &mut out, composer_top, cols, &title, &items, suggest_idx);
+    } else {
+        let matches = matching_slash_commands(buf);
+        if !matches.is_empty() {
+            render_upward_overlay(
+                p,
+                &mut out,
+                composer_top,
+                cols,
+                "SLASH COMMANDS",
+                &matches,
+                suggest_idx,
+            );
+        }
+    }
+
+    let vis_row = comp_layout.cursor_row.saturating_sub(win_start);
+    let term_cursor_row = input_first_row + vis_row;
+    let term_cursor_col = (3 + comp_layout.cursor_col).min(cols);
+    out.push_str(&format!("\x1b[{term_cursor_row};{term_cursor_col}H"));
+
+    if refresh_region
+        && !(!ctx.has_conversation && scrollback.is_empty() && !scrollback.is_scrolled())
+    {
+        scrollback.render_stock_region(p, scroll_bottom, cols);
+    }
+    let mut stdout = io::stdout().lock();
+    let _ = stdout.write_all(out.as_bytes());
+    let _ = stdout.flush();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn read_prompt_tty_docked(
+    p: &Palette,
+    scrollback: &mut Scrollback,
+    history: &[String],
+    numbered_history: &[HistoryEntry],
+    cwd: &Path,
+    cfg: &Config,
+    ctx: &StockDockContext<'_>,
+) -> PromptOutcome {
+    let _guard = enter_raw();
+
+    let mut buf = String::new();
+    let mut cursor = 0usize;
+    let mut hist_idx: Option<usize> = None;
+    let mut saved_draft = String::new();
+    let mut suggest_idx = 0usize;
+    let mut palette_open = false;
+    let mut palette_query = String::new();
+    let mut leader_pending = false;
+    let mut had_overlay = false;
+
+    macro_rules! redraw_dock {
+        ($refresh:expr) => {
+            redraw_stock_dock_screen(
+                p,
+                scrollback,
+                &buf,
+                cursor,
+                cwd,
+                cfg,
+                ctx,
+                suggest_idx,
+                palette_open,
+                &palette_query,
+                leader_pending,
+                $refresh,
+            );
+        };
+    }
+
+    let clear_hero = !ctx.has_conversation && scrollback.is_empty();
+    let transition_to_stream = |buf_len_rows: usize| {
+        let (rows, _) = terminal_size();
+        let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, buf_len_rows);
+        let mut out = io::stdout().lock();
+        if clear_hero {
+            for r in 1..=scroll_bottom {
+                let _ = write!(out, "\x1b[{r};1H\x1b[2K");
+            }
+            let _ = write!(out, "\x1b[1;1H");
+        } else {
+            let _ = write!(out, "\x1b[{scroll_bottom};1H\r\n");
+        }
+        let _ = out.flush();
+    };
+
+    redraw_dock!(true);
+
+    loop {
+        if EXIT_ON_SIGINT.load(Ordering::SeqCst) {
+            return PromptOutcome::Exit;
+        }
+        let Some(b) = read_raw_byte() else {
+            return PromptOutcome::Exit;
+        };
+
+        if leader_pending {
+            leader_pending = false;
+            if b == 0x1b {
+                let _ = read_escape_sequence(|| read_raw_byte_timeout(25));
+                redraw_dock!(false);
+                continue;
+            }
+            match b.to_ascii_lowercase() {
+                b'a' => {
+                    redraw_dock!(false);
+                    return PromptOutcome::ToggleMode;
+                }
+                b'e' => {
+                    transition_to_stream(1);
+                    return PromptOutcome::OpenEditor(buf);
+                }
+                _ => {
+                    if let Some(cmd) = decode_leader_key(b) {
+                        transition_to_stream(1);
+                        return PromptOutcome::LeaderCmd(cmd.to_string());
+                    }
+                    redraw_dock!(false);
+                    continue;
+                }
+            }
+        }
+
+        if palette_open {
+            match b {
+                0x1b => {
+                    if let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(25)) {
+                        match seq.as_slice() {
+                            b"[A" | b"[Z" => {
+                                let m = matching_palette_commands(&palette_query);
+                                if !m.is_empty() {
+                                    suggest_idx = (suggest_idx + m.len() - 1) % m.len();
+                                }
+                                redraw_dock!(false);
+                            }
+                            b"[B" => {
+                                let m = matching_palette_commands(&palette_query);
+                                if !m.is_empty() {
+                                    suggest_idx = (suggest_idx + 1) % m.len();
+                                }
+                                redraw_dock!(false);
+                            }
+                            _ => {
+                                palette_open = false;
+                                palette_query.clear();
+                                redraw_dock!(true);
+                            }
+                        }
+                    } else {
+                        palette_open = false;
+                        palette_query.clear();
+                        redraw_dock!(true);
+                    }
+                    continue;
+                }
+                0x10 => {
+                    palette_open = false;
+                    palette_query.clear();
+                    redraw_dock!(true);
+                    continue;
+                }
+                0x03 | 0x04 => {
+                    palette_open = false;
+                    palette_query.clear();
+                    redraw_dock!(true);
+                    continue;
+                }
+                b'\t' => {
+                    let m = matching_palette_commands(&palette_query);
+                    if !m.is_empty() {
+                        buf = m[suggest_idx % m.len()].0.to_string();
+                        cursor = buf.chars().count();
+                    }
+                    palette_open = false;
+                    palette_query.clear();
+                    redraw_dock!(true);
+                    continue;
+                }
+                b'\r' | b'\n' => {
+                    let m = matching_palette_commands(&palette_query);
+                    palette_open = false;
+                    palette_query.clear();
+                    if !m.is_empty() {
+                        let chosen = m[suggest_idx % m.len()].0.to_string();
+                        transition_to_stream(1);
+                        return PromptOutcome::Line(chosen);
+                    }
+                    redraw_dock!(true);
+                    continue;
+                }
+                0x7f | 0x08 => {
+                    palette_query.pop();
+                    suggest_idx = 0;
+                    redraw_dock!(true);
+                    continue;
+                }
+                _ if b >= 0x20 => {
+                    if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
+                        palette_query.push(ch);
+                        suggest_idx = 0;
+                        redraw_dock!(true);
+                    }
+                    continue;
+                }
+                _ => continue,
+            }
+        }
+
+        let overlay_now = !matching_slash_commands(&buf).is_empty();
+        if had_overlay && !overlay_now {
+            had_overlay = false;
+        }
+
+        match b {
+            // Ctrl+C: clear draft if non-empty (OpenCode prompt.clear parity), else exit cleanly
+            0x03 => {
+                if !buf.is_empty() {
+                    buf.clear();
+                    cursor = 0;
+                    suggest_idx = 0;
+                    redraw_dock!(true);
+                } else {
+                    return PromptOutcome::Exit;
+                }
+            }
+            0x04 if buf.is_empty() => return PromptOutcome::Exit,
+            // Ctrl+X leader prefix
+            0x18 => {
+                leader_pending = true;
+                redraw_dock!(false);
+            }
+            // Ctrl+P opens Command Palette
+            0x10 => {
+                palette_open = true;
+                palette_query.clear();
+                suggest_idx = 0;
+                redraw_dock!(false);
+            }
+            // Ctrl+O recent sessions
+            0x0f => {
+                transition_to_stream(1);
+                return PromptOutcome::LeaderCmd("/session list".to_string());
+            }
+            // Ctrl+S stash or pop draft
+            0x13 => {
+                let draft = buf.clone();
+                transition_to_stream(1);
+                return PromptOutcome::StashToggle(draft);
+            }
+            // Ctrl+J -> insert newline in composer
+            0x0a => {
+                let byte_idx = char_to_byte_idx(&buf, cursor);
+                buf.insert(byte_idx, '\n');
+                cursor += 1;
+                redraw_dock!(true);
+            }
+            // Ctrl+L -> redraw viewport
+            0x0c => {
+                redraw_dock!(true);
+            }
+            b'\r' => {
+                let matches = matching_slash_commands(&buf);
+                let out_line = if buf.starts_with('/')
+                    && !buf.contains(char::is_whitespace)
+                    && !matches.is_empty()
+                    && !matches.iter().any(|(c, _)| c.eq_ignore_ascii_case(&buf))
+                {
+                    matches[suggest_idx % matches.len()].0.to_string()
+                } else {
+                    buf.clone()
+                };
+                let comp =
+                    compute_composer_lines(&out_line, 0, terminal_size().1.saturating_sub(4));
+                transition_to_stream(comp.lines.len());
+                if !out_line.trim().is_empty() {
+                    let styled_user = format!(
+                        "{} {}",
+                        p.wrap(cfg.agent_mode.accent_ansi(), "›"),
+                        p.silver(out_line.trim())
+                    );
+                    println!("{styled_user}");
+                    scrollback.push_line(styled_user);
+                }
+                return PromptOutcome::Line(out_line);
+            }
+            b'\t' => {
+                let matches = matching_slash_commands(&buf);
+                if !matches.is_empty() {
+                    let sel = suggest_idx % matches.len();
+                    let chosen = matches[sel].0;
+                    if buf.eq_ignore_ascii_case(chosen) && matches.len() > 1 {
+                        suggest_idx = (sel + 1) % matches.len();
+                        buf = matches[suggest_idx].0.to_string();
+                    } else {
+                        buf = chosen.to_string();
+                    }
+                    cursor = buf.chars().count();
+                    redraw_dock!(true);
+                } else if let Some(recalled) = lookup_bang_history(&buf, numbered_history) {
+                    buf = recalled.to_string();
+                    cursor = buf.chars().count();
+                    redraw_dock!(false);
+                } else if let Some(res) = complete_path_token(&buf, cursor, cwd, true) {
+                    cursor = replace_token_in_buf(
+                        &mut buf,
+                        res.token_start_char,
+                        res.token_end_char,
+                        &res.matches[0].insert_token,
+                    );
+                    redraw_dock!(false);
+                } else if let Some(full) = matching_history_suggestion(&buf, history) {
+                    buf = full.to_string();
+                    cursor = buf.chars().count();
+                    redraw_dock!(false);
+                }
+            }
+            0x7f | 0x08 => {
+                if cursor > 0 {
+                    let was_slash = !matching_slash_commands(&buf).is_empty();
+                    let b0 = char_to_byte_idx(&buf, cursor - 1);
+                    let b1 = char_to_byte_idx(&buf, cursor);
+                    buf.replace_range(b0..b1, "");
+                    cursor -= 1;
+                    suggest_idx = 0;
+                    let is_slash = !matching_slash_commands(&buf).is_empty();
+                    redraw_dock!(was_slash && !is_slash);
+                }
+            }
+            0x01 => {
+                cursor = 0;
+                redraw_dock!(false);
+            }
+            0x05 => {
+                cursor = buf.chars().count();
+                redraw_dock!(false);
+            }
+            0x15 => {
+                let was_slash = !matching_slash_commands(&buf).is_empty();
+                buf.clear();
+                cursor = 0;
+                suggest_idx = 0;
+                redraw_dock!(was_slash);
+            }
+            0x1b => {
+                let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(25)) else {
+                    continue;
+                };
+                if seq.starts_with(b"[<") {
+                    if let Ok(s) = std::str::from_utf8(&seq[2..]) {
+                        let s_clean = s.trim_end_matches(['M', 'm']);
+                        let btn = s_clean
+                            .split(';')
+                            .next()
+                            .and_then(|v| v.parse::<u32>().ok());
+                        let (rows, _) = terminal_size();
+                        let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
+                        match decode_wheel_direction(btn) {
+                            Some(WheelDirection::Up) => {
+                                scrollback.scroll_up(3, scroll_bottom);
+                                redraw_dock!(true);
+                            }
+                            Some(WheelDirection::Down) => {
+                                scrollback.scroll_down(3);
+                                redraw_dock!(true);
+                            }
+                            None => {}
+                        }
+                    }
+                    continue;
+                }
+                if seq == b"[M" {
+                    let m3 = consume_x10_mouse_tail(read_raw_byte);
+                    let btn = m3[0].saturating_sub(32) as u32;
+                    let (rows, _) = terminal_size();
+                    let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
+                    match decode_wheel_direction(Some(btn)) {
+                        Some(WheelDirection::Up) => {
+                            scrollback.scroll_up(3, scroll_bottom);
+                            redraw_dock!(true);
+                        }
+                        Some(WheelDirection::Down) => {
+                            scrollback.scroll_down(3);
+                            redraw_dock!(true);
+                        }
+                        None => {}
+                    }
+                    continue;
+                }
+                if let Some(action) = decode_special_escape(&seq) {
+                    match action {
+                        EscapeAction::ShiftTab => {
+                            let matches = matching_slash_commands(&buf);
+                            if !matches.is_empty() {
+                                suggest_idx = (suggest_idx + matches.len() - 1) % matches.len();
+                                redraw_dock!(false);
+                            } else {
+                                return PromptOutcome::ToggleMode;
+                            }
+                        }
+                        EscapeAction::F2 => {
+                            return PromptOutcome::CycleRecentModel { reverse: false };
+                        }
+                        EscapeAction::ShiftF2 => {
+                            return PromptOutcome::CycleRecentModel { reverse: true };
+                        }
+                        EscapeAction::ShiftEnter => {
+                            let byte_idx = char_to_byte_idx(&buf, cursor);
+                            buf.insert(byte_idx, '\n');
+                            cursor += 1;
+                            redraw_dock!(true);
+                        }
+                    }
+                    continue;
+                }
+                match seq.as_slice() {
+                    b"[5~" => {
+                        let (rows, _) = terminal_size();
+                        let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
+                        scrollback.scroll_up(scroll_bottom.saturating_sub(2).max(2), scroll_bottom);
+                        redraw_dock!(true);
+                    }
+                    b"[6~" => {
+                        let (rows, _) = terminal_size();
+                        let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
+                        scrollback.scroll_down(scroll_bottom.saturating_sub(2).max(2));
+                        redraw_dock!(true);
+                    }
+                    b"[A" => {
+                        let matches = matching_slash_commands(&buf);
+                        if !matches.is_empty() {
+                            suggest_idx = (suggest_idx + matches.len() - 1) % matches.len();
+                            redraw_dock!(false);
+                        } else if !history.is_empty() {
+                            let next = match hist_idx {
+                                None => {
+                                    saved_draft = buf.clone();
+                                    history.len() - 1
+                                }
+                                Some(i) => i.saturating_sub(1),
+                            };
+                            hist_idx = Some(next);
+                            buf = history[next].clone();
+                            cursor = buf.chars().count();
+                            redraw_dock!(true);
+                        }
+                    }
+                    b"[B" => {
+                        let matches = matching_slash_commands(&buf);
+                        if !matches.is_empty() {
+                            suggest_idx = (suggest_idx + 1) % matches.len();
+                            redraw_dock!(false);
+                        } else if let Some(i) = hist_idx {
+                            if i + 1 < history.len() {
+                                let next = i + 1;
+                                hist_idx = Some(next);
+                                buf = history[next].clone();
+                            } else {
+                                hist_idx = None;
+                                buf = saved_draft.clone();
+                            }
+                            cursor = buf.chars().count();
+                            redraw_dock!(true);
+                        }
+                    }
+                    b"[C" => {
+                        if cursor < buf.chars().count() {
+                            cursor += 1;
+                            redraw_dock!(false);
+                        } else if let Some(full) = matching_history_suggestion(&buf, history) {
+                            buf = full.to_string();
+                            cursor = buf.chars().count();
+                            redraw_dock!(false);
+                        }
+                    }
+                    b"[D" => {
+                        if cursor > 0 {
+                            cursor -= 1;
+                            redraw_dock!(false);
+                        }
+                    }
+                    b"[H" | b"OH" => {
+                        cursor = 0;
+                        redraw_dock!(false);
+                    }
+                    b"[F" | b"OF" => {
+                        cursor = buf.chars().count();
+                        redraw_dock!(false);
+                    }
+                    b"[3~" if cursor < buf.chars().count() => {
+                        let b0 = char_to_byte_idx(&buf, cursor);
+                        let b1 = char_to_byte_idx(&buf, cursor + 1);
+                        buf.replace_range(b0..b1, "");
+                        suggest_idx = 0;
+                        redraw_dock!(true);
+                    }
+                    _ => {}
+                }
+            }
+            _ if b >= 0x20 => {
+                if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
+                    let was_slash = !matching_slash_commands(&buf).is_empty();
+                    let byte_idx = char_to_byte_idx(&buf, cursor);
+                    buf.insert(byte_idx, ch);
+                    cursor += 1;
+                    suggest_idx = 0;
+                    let is_slash = !matching_slash_commands(&buf).is_empty();
+                    had_overlay = is_slash;
+                    redraw_dock!(was_slash && !is_slash);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Interactive low-RAM unified diff pager for `/diff` and `Ctrl+X d`.
+pub fn run_diff_pager(p: &Palette, diff_text: &str) {
+    let lines: Vec<String> = diff_text.lines().map(|l| l.to_string()).collect();
+    if lines.is_empty() {
+        println!("{}", p.slate("No diff to display."));
+        return;
+    }
+    if !io::stdin().is_terminal() {
+        for l in &lines {
+            println!("{l}");
+        }
+        return;
+    }
+    let Some(_guard) = raw_console::enter_raw_mode(false) else {
+        for l in lines.iter().take(120) {
+            println!("{l}");
+        }
+        return;
+    };
+
+    let mut offset = 0usize;
+    loop {
+        let (rows, cols) = terminal_size();
+        let body_h = rows.saturating_sub(2).max(4);
+        let max_off = lines.len().saturating_sub(body_h);
+        offset = offset.min(max_off);
+
+        let mut out = String::with_capacity(4096);
+        out.push_str("\x1b[H\x1b[J");
+        let hdr = format!(
+            "terminOS Diff Viewer  ({}-{}/{} lines)",
+            offset + 1,
+            (offset + body_h).min(lines.len()),
+            lines.len()
+        );
+        out.push_str(&p.steel_bold(&hdr));
+        out.push_str("\r\n");
+
+        for line in lines.iter().skip(offset).take(body_h) {
+            let clipped: String = line.chars().take(cols.saturating_sub(1)).collect();
+            let styled = if clipped.starts_with('+') && !clipped.starts_with("+++") {
+                p.emerald(&clipped)
+            } else if clipped.starts_with('-') && !clipped.starts_with("---") {
+                p.crimson(&clipped)
+            } else if clipped.starts_with("@@") || clipped.starts_with("diff ") {
+                p.cyan_cmd(&clipped)
+            } else {
+                p.silver(&clipped)
+            };
+            out.push_str(&styled);
+            out.push_str("\r\n");
+        }
+        out.push_str(&p.slate("j/k scroll  ]/[ next/prev hunk  g/G top/bottom  q/Esc close"));
+        let mut stdout = io::stdout().lock();
+        let _ = stdout.write_all(out.as_bytes());
+        let _ = stdout.flush();
+
+        let Some(b) = read_raw_byte() else {
+            break;
+        };
+        match b {
+            b'q' | b'Q' | 0x03 => break,
+            b'j' => offset = (offset + 1).min(max_off),
+            b'k' => offset = offset.saturating_sub(1),
+            b'g' => offset = 0,
+            b'G' => offset = max_off,
+            b']' => {
+                if let Some(pos) = lines
+                    .iter()
+                    .enumerate()
+                    .skip(offset + 1)
+                    .find(|(_, l)| l.starts_with("@@") || l.starts_with("diff "))
+                    .map(|(i, _)| i)
+                {
+                    offset = pos.min(max_off);
+                }
+            }
+            b'[' => {
+                if let Some(pos) = lines
+                    .iter()
+                    .enumerate()
+                    .take(offset)
+                    .rev()
+                    .find(|(_, l)| l.starts_with("@@") || l.starts_with("diff "))
+                    .map(|(i, _)| i)
+                {
+                    offset = pos;
+                }
+            }
+            0x1b => {
+                if let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(25)) {
+                    match seq.as_slice() {
+                        b"[B" => offset = (offset + 1).min(max_off),
+                        b"[A" => offset = offset.saturating_sub(1),
+                        b"[6~" => offset = (offset + body_h / 2).min(max_off),
+                        b"[5~" => offset = offset.saturating_sub(body_h / 2),
+                        _ => break,
+                    }
+                } else {
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    println!();
+}
+
 pub fn visible_char_len(s: &str) -> usize {
     let mut count = 0usize;
     let mut chars = s.chars().peekable();
@@ -1822,5 +2930,40 @@ mod tests {
         assert_eq!(decode_wheel_direction(Some(66)), None);
         assert_eq!(decode_wheel_direction(Some(67)), None);
         assert_eq!(decode_wheel_direction(Some(35)), None);
+    }
+
+    #[test]
+    fn stock_dock_upward_overlay_and_composer_layout_stay_bounded() {
+        let comp = compute_composer_lines("line1\nline2 wraps cleanly", 6, 14);
+        assert!(comp.lines.len() >= 2);
+        assert_eq!(comp.cursor_row, 1);
+        assert_eq!(comp.cursor_col, 0);
+
+        let (pad_top, input_h, scroll_bottom, composer_top) = compute_dock_geometry(35, 2);
+        assert_eq!(pad_top, 1);
+        assert_eq!(input_h, 2);
+        assert_eq!(scroll_bottom + 1, composer_top);
+        assert_eq!(composer_top, 31);
+
+        let (box_top, shown) = compute_upward_overlay_rows(composer_top, 12);
+        assert!(box_top >= 1);
+        assert_eq!(shown, 8);
+        assert_eq!(box_top + shown + 2, composer_top);
+    }
+
+    #[test]
+    fn leader_and_special_escape_decoders_handle_opencode_keybinds() {
+        assert_eq!(decode_leader_key(b'm'), Some("/model"));
+        assert_eq!(decode_leader_key(b'u'), Some("/undo"));
+        assert_eq!(decode_leader_key(b'r'), Some("/redo"));
+        assert_eq!(decode_leader_key(b'd'), Some("/diff"));
+        assert_eq!(decode_leader_key(b's'), Some("/stats"));
+        assert_eq!(decode_special_escape(b"[Z"), Some(EscapeAction::ShiftTab));
+        assert_eq!(decode_special_escape(b"OQ"), Some(EscapeAction::F2));
+        assert_eq!(decode_special_escape(b"[1;2Q"), Some(EscapeAction::ShiftF2));
+        assert_eq!(
+            decode_special_escape(b"[13;2u"),
+            Some(EscapeAction::ShiftEnter)
+        );
     }
 }

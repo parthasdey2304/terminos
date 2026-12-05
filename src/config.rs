@@ -32,6 +32,8 @@ impl AccessMode {
 #[serde(rename_all = "snake_case")]
 pub enum UiMode {
     #[default]
+    #[serde(alias = "stock")]
+    Terminos,
     OpenCode,
     Minimal,
     Split,
@@ -41,6 +43,7 @@ pub enum UiMode {
 impl UiMode {
     pub fn id(self) -> &'static str {
         match self {
+            UiMode::Terminos => "terminos",
             UiMode::OpenCode => "opencode",
             UiMode::Minimal => "minimal",
             UiMode::Split => "split",
@@ -50,6 +53,7 @@ impl UiMode {
 
     pub fn display_name(self) -> &'static str {
         match self {
+            UiMode::Terminos => "Stock: Terminos",
             UiMode::OpenCode => "OpenCode",
             UiMode::Minimal => "Minimal",
             UiMode::Split => "Split Pane",
@@ -59,13 +63,22 @@ impl UiMode {
 
     pub fn from_str_loose(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "1" | "opencode" | "open-code" | "default" => Some(UiMode::OpenCode),
-            "2" | "minimal" | "plain" | "classic" => Some(UiMode::Minimal),
-            "3" | "split" | "split-pane" | "sidebar" => Some(UiMode::Split),
-            "4" | "custom" | "theme" => Some(UiMode::Custom),
+            "1" | "terminos" | "stock" | "stock-terminos" | "default" => Some(UiMode::Terminos),
+            "2" | "opencode" | "open-code" => Some(UiMode::OpenCode),
+            "3" | "minimal" | "plain" | "classic" => Some(UiMode::Minimal),
+            "4" | "split" | "split-pane" | "sidebar" => Some(UiMode::Split),
+            "5" | "custom" | "theme" => Some(UiMode::Custom),
             _ => None,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeSurface {
+    #[default]
+    SlatePill,
+    TransparentBorderless,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -83,6 +96,22 @@ impl AgentMode {
             AgentMode::Plan => "PLAN",
             AgentMode::Build => "BUILD",
             AgentMode::SystemDesign => "SYSTEM DESIGN",
+        }
+    }
+
+    pub fn short_badge(self) -> &'static str {
+        match self {
+            AgentMode::Plan => "Plan",
+            AgentMode::Build => "Build",
+            AgentMode::SystemDesign => "System Design",
+        }
+    }
+
+    pub fn accent_ansi(self) -> &'static str {
+        match self {
+            AgentMode::Plan => "1;38;5;135",
+            AgentMode::Build => "1;38;5;44",
+            AgentMode::SystemDesign => "1;38;5;214",
         }
     }
 
@@ -135,6 +164,22 @@ pub struct Config {
     pub high_contrast: bool,
     #[serde(default)]
     pub external_hooks_enabled: bool,
+    #[serde(default = "default_theme_preset")]
+    pub theme_preset: String,
+    #[serde(default)]
+    pub theme_surface: ThemeSurface,
+    #[serde(default)]
+    pub recent_models: Vec<String>,
+    #[serde(default = "default_leader_timeout_ms")]
+    pub leader_timeout_ms: u64,
+}
+
+fn default_theme_preset() -> String {
+    "stock".to_string()
+}
+
+fn default_leader_timeout_ms() -> u64 {
+    1500
 }
 
 fn default_provider_id() -> String {
@@ -161,11 +206,15 @@ impl Default for Config {
             provider_base_urls: BTreeMap::new(),
             custom_models: Vec::new(),
             access_mode: AccessMode::Ask,
-            ui_mode: UiMode::OpenCode,
+            ui_mode: UiMode::Terminos,
             custom_ui_theme: None,
             agent_mode: AgentMode::Build,
             high_contrast: false,
             external_hooks_enabled: false,
+            theme_preset: default_theme_preset(),
+            theme_surface: ThemeSurface::SlatePill,
+            recent_models: vec![format!("{}:{}", default_provider_id(), DEFAULT_MODEL_ID)],
+            leader_timeout_ms: default_leader_timeout_ms(),
         }
     }
 }
@@ -195,6 +244,19 @@ impl Config {
                     tpm: cm.tpm.max(1_000),
                 });
         }
+        if self.theme_preset.trim().is_empty() {
+            self.theme_preset = default_theme_preset();
+        }
+        if self.leader_timeout_ms == 0 {
+            self.leader_timeout_ms = default_leader_timeout_ms();
+        }
+    }
+
+    pub fn record_recent_model(&mut self, provider: &str, model: &str) {
+        let key = format!("{provider}:{model}");
+        self.recent_models.retain(|item| item != &key);
+        self.recent_models.insert(0, key);
+        self.recent_models.truncate(8);
     }
 
     pub fn active_resolved_model(&self) -> ResolvedModel {
@@ -535,13 +597,15 @@ mod tests {
     }
 
     #[test]
-    fn default_config_includes_all_curated_models_and_opencode_ui() {
+    fn default_config_includes_all_curated_models_and_stock_terminos_ui() {
         let cfg = Config::default();
         assert_eq!(cfg.active_provider, "gemini");
         assert_eq!(cfg.active_model, "gemini-3.5-flash-lite");
         assert_eq!(cfg.access_mode, AccessMode::Ask);
-        assert_eq!(cfg.ui_mode, UiMode::OpenCode);
+        assert_eq!(cfg.ui_mode, UiMode::Terminos);
         assert_eq!(cfg.agent_mode, AgentMode::Build);
+        assert_eq!(cfg.theme_preset, "stock");
+        assert_eq!(cfg.theme_surface, ThemeSurface::SlatePill);
         assert_eq!(cfg.model_limits.len(), ALLOWED_MODELS.len());
         assert_eq!(cfg.limits_for("gemini-3.5-flash-lite").rpm, 15);
         assert_eq!(cfg.limits_for("gemini-3.8-flash").rpm, 5);
@@ -571,6 +635,8 @@ mod tests {
         );
         assert_eq!(resolve_access_choice("invalid"), None);
 
+        assert_eq!(UiMode::from_str_loose("stock"), Some(UiMode::Terminos));
+        assert_eq!(UiMode::from_str_loose("terminos"), Some(UiMode::Terminos));
         assert_eq!(UiMode::from_str_loose("opencode"), Some(UiMode::OpenCode));
         assert_eq!(UiMode::from_str_loose("minimal"), Some(UiMode::Minimal));
         assert_eq!(UiMode::from_str_loose("split"), Some(UiMode::Split));
@@ -585,7 +651,7 @@ mod tests {
         let mut parsed: Config = serde_json::from_str(legacy).unwrap();
         parsed.normalize();
         assert_eq!(parsed.access_mode, AccessMode::Ask);
-        assert_eq!(parsed.ui_mode, UiMode::OpenCode);
+        assert_eq!(parsed.ui_mode, UiMode::Terminos);
         assert_eq!(parsed.active_provider, "gemini");
     }
 }

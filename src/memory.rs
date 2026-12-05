@@ -176,6 +176,54 @@ impl MemoryStore {
                 total_tokens INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                cwd TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                turn_count INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at DESC);
+
+            CREATE TABLE IF NOT EXISTS session_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_session_messages_sid
+                ON session_messages(session_id, id);
+
+            CREATE TABLE IF NOT EXISTS session_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                turn_seq INTEGER NOT NULL,
+                file_path TEXT NOT NULL,
+                existed_before INTEGER NOT NULL,
+                before_content BLOB,
+                existed_after INTEGER NOT NULL,
+                after_content BLOB,
+                undone INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_session_snapshots_sid
+                ON session_snapshots(session_id, turn_seq, id);
+
+            CREATE TABLE IF NOT EXISTS prompt_stash (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                cwd TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
             ",
         )?;
         Ok(Self { conn })

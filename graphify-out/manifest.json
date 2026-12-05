@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796471393.4495707,
-    "seen": 1796474987.6862648,
-    "ast_hash": "dbb3b0a13ca173867b6815b737a177e6",
+    "mtime": 1796475406.09481,
+    "seen": 1796476210.5022035,
+    "ast_hash": "67b362beaa43562b0d9f4aec28d869df",
     "semantic_hash": ""
   },
   "install.sh": {
@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "src/config.rs": {
-    "mtime": 1796458040.8664224,
-    "seen": 1796474987.6862648,
-    "ast_hash": "b9dddb3013885860d31196b802903dbf",
+    "mtime": 1796475406.3347926,
+    "seen": 1796476210.5022035,
+    "ast_hash": "75346393c897ec9af50069c7f95d1964",
     "semantic_hash": ""
   },
   "src/context.rs": {
@@ -36,15 +36,15 @@
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796474748.6134765,
-    "seen": 1796474987.6862648,
-    "ast_hash": "c340c35099036c39fa4319bcf8ccbc0f",
+    "mtime": 1796475954.1632886,
+    "seen": 1796476210.5022035,
+    "ast_hash": "7edbe0274fcada50262c0242c6d5a47d",
     "semantic_hash": ""
   },
   "src/memory.rs": {
-    "mtime": 1796455969.6863544,
-    "seen": 1796474987.6862648,
-    "ast_hash": "9755e5f6380f6cb83353b588d86c430c",
+    "mtime": 1796475527.8637204,
+    "seen": 1796476210.5022035,
+    "ast_hash": "59d294ac166a832dccf865a247f3d897",
     "semantic_hash": ""
   },
   "src/models.rs": {
@@ -66,9 +66,9 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796471393.475419,
-    "seen": 1796474987.6862648,
-    "ast_hash": "5416b034d680234ec7dadc3f80ed1a16",
+    "mtime": 1796475903.5955403,
+    "seen": 1796476210.5022035,
+    "ast_hash": "f5c733f3861eb032cdfc26ff6f2ba3d0",
     "semantic_hash": ""
   },
   "terminos": {
@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796474779.6718457,
-    "seen": 1796474987.6862648,
-    "ast_hash": "35e345adb97b3710e66a1675175d2dbd",
+    "mtime": 1796476383.7590582,
+    "seen": 1796476523.6141114,
+    "ast_hash": "ae204e97e165b2d806e6938b08abfaf6",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
@@ -187,15 +187,15 @@
     "semantic_hash": ""
   },
   "src/agent.rs": {
-    "mtime": 1796471393.46724,
-    "seen": 1796474987.6862648,
-    "ast_hash": "cf794b953c7bfa0ab25154f740bb5b2d",
+    "mtime": 1796475849.9316387,
+    "seen": 1796476210.5022035,
+    "ast_hash": "c78a22d1d7cde5c89703dd623ce96f6c",
     "semantic_hash": ""
   },
   "src/commands.rs": {
-    "mtime": 1796474779.8878422,
-    "seen": 1796474987.6862648,
-    "ast_hash": "e966119f5de368dc2d6793b5bbc5ac89",
+    "mtime": 1796475791.4367394,
+    "seen": 1796476210.5022035,
+    "ast_hash": "2bcd7713c6d1a3c5739af93df4fbdc97",
     "semantic_hash": ""
   },
   "src/ecc.rs": {
@@ -241,21 +241,21 @@
     "semantic_hash": ""
   },
   "src/theme.rs": {
-    "mtime": 1796471393.4738023,
-    "seen": 1796474987.6862648,
-    "ast_hash": "e38b227eb1952dcd9c627b234d97a879",
+    "mtime": 1796475984.8965452,
+    "seen": 1796476210.5022035,
+    "ast_hash": "bff4a399a990b75e05154f57729082f9",
     "semantic_hash": ""
   },
   "src/tools.rs": {
-    "mtime": 1796474780.1427908,
-    "seen": 1796474987.6862648,
+    "mtime": 1796475060.9530253,
+    "seen": 1796476210.5022035,
     "ast_hash": "703dd36dca75bf09b3fd9964536639d3",
     "semantic_hash": ""
   },
   "tests/harness_integration.rs": {
-    "mtime": 1796471393.4768167,
-    "seen": 1796474987.6862648,
-    "ast_hash": "c70c96f14b8c867ad1239017006849ee",
+    "mtime": 1796475967.7113879,
+    "seen": 1796476210.5022035,
+    "ast_hash": "538e931b4548cf3abe5a17f04e269bef",
     "semantic_hash": ""
   },
   ".agents/skills/post-change-ship/SKILL.md": {
@@ -271,9 +271,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796471393.451579,
-    "seen": 1796474987.6862648,
-    "ast_hash": "3ea29ac12351cf3ceb13b79f27267022",
+    "mtime": 1796476082.4551258,
+    "seen": 1796476210.5022035,
+    "ast_hash": "6ac01cda57d0b9d01b0a579d88da7fe3",
     "semantic_hash": ""
   },
   "packaging/apt/README.md": {
@@ -292,6 +292,18 @@
     "mtime": 1796029356.8311799,
     "seen": 1796474987.6862648,
     "ast_hash": "2c7a9e2f8845412e84a4953ced13ddee",
+    "semantic_hash": ""
+  },
+  "src/session.rs": {
+    "mtime": 1796475791.554014,
+    "seen": 1796476210.5022035,
+    "ast_hash": "7dfa163f8d3d2bcc76e69fe3b33ec172",
+    "semantic_hash": ""
+  },
+  "src/snapshot.rs": {
+    "mtime": 1796475791.5623133,
+    "seen": 1796476210.5022035,
+    "ast_hash": "6069631cd77bd8053d830aaeec411e6b",
     "semantic_hash": ""
   }
 }
