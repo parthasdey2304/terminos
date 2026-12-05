@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "terminos"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rusqlite",
  "serde",

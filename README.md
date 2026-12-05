@@ -140,6 +140,7 @@ Connect external tools via the built-in pure-Rust JSON-RPC 2.0 MCP client (disco
 
 | Command | Purpose |
 | :--- | :--- |
+| `/system-design [idea]` | Senior System Design Expert: project intake → `/security-scan` → low-cost/RAM/CPU architecture + **System Design Fundamentals Graph** (`docs/SYSTEM_DESIGN.md`) + Gate 1 |
 | `/orch-add-feature <task>` | End-to-end feature pipeline: Research → Plan (Gate 1) → TDD → Review → Security → PR |
 | `/tdd <task>` | Test-driven development workflow (red → green → refactor) |
 | `/build-fix [context]` | Auto-detects `cargo check`, `npm run build`, or `go build` and assists with minimal fixes |
