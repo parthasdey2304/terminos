@@ -21,6 +21,7 @@ pub struct ToolCall {
     pub id: String,
     pub name: String,
     pub arguments: Value,
+    pub thought_signature: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -198,12 +199,16 @@ pub fn build_gemini_body(
                     parts.push(json!({ "text": msg.text }));
                 }
                 for tc in &msg.tool_calls {
-                    parts.push(json!({
+                    let mut part = json!({
                         "functionCall": {
                             "name": tc.name,
                             "args": tc.arguments
                         }
-                    }));
+                    });
+                    if let Some(ref sig) = tc.thought_signature {
+                        part["thoughtSignature"] = json!(sig);
+                    }
+                    parts.push(part);
                 }
                 if !parts.is_empty() {
                     contents.push(json!({ "role": "model", "parts": parts }));
@@ -297,10 +302,16 @@ pub fn parse_gemini_response(val: &Value) -> Result<ProviderTurnResult, String> 
             if let Some(fc) = part.get("functionCall") {
                 if let Some(name) = fc.get("name").and_then(|n| n.as_str()) {
                     let args = fc.get("args").cloned().unwrap_or_else(|| json!({}));
+                    let thought_signature = part
+                        .get("thoughtSignature")
+                        .or_else(|| part.get("thought_signature"))
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string());
                     tool_calls.push(ToolCall {
                         id: format!("gem_call_{idx}"),
                         name: name.to_string(),
                         arguments: args,
+                        thought_signature,
                     });
                 }
             }
@@ -432,6 +443,7 @@ pub fn parse_anthropic_response(val: &Value) -> Result<ProviderTurnResult, Strin
                             id,
                             name: name.to_string(),
                             arguments: input,
+                            thought_signature: None,
                         });
                     }
                 }
@@ -584,6 +596,7 @@ pub fn parse_openai_response(val: &Value) -> Result<ProviderTurnResult, String> 
                         id,
                         name: name.to_string(),
                         arguments: args,
+                        thought_signature: None,
                     });
                 }
             }
@@ -610,7 +623,10 @@ mod tests {
                 "content": {
                     "parts": [
                         { "text": "Inspecting file..." },
-                        { "functionCall": { "name": "read_file", "args": { "path": "Cargo.toml" } } }
+                        {
+                            "functionCall": { "name": "read_file", "args": { "path": "Cargo.toml" } },
+                            "thoughtSignature": "sig_abc_123"
+                        }
                     ]
                 }
             }],
@@ -621,7 +637,23 @@ mod tests {
         assert_eq!(res.tool_calls.len(), 1);
         assert_eq!(res.tool_calls[0].name, "read_file");
         assert_eq!(res.tool_calls[0].arguments["path"], "Cargo.toml");
+        assert_eq!(
+            res.tool_calls[0].thought_signature.as_deref(),
+            Some("sig_abc_123")
+        );
         assert_eq!(res.total_tokens, Some(420));
+
+        // Verify thoughtSignature is preserved when sending assistant turn back to Gemini
+        let model = crate::models::ResolvedModel::from(&crate::models::ALLOWED_MODELS[0]);
+        let msgs = vec![
+            ChatMessage::user("check Cargo.toml"),
+            ChatMessage::assistant("", res.tool_calls.clone()),
+        ];
+        let body = build_gemini_body(&model, "sys", &msgs, &[]);
+        assert_eq!(
+            body["contents"][1]["parts"][0]["thoughtSignature"],
+            "sig_abc_123"
+        );
     }
 
     #[test]

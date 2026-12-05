@@ -1268,6 +1268,129 @@ pub fn run_system_design_workflow(
     out
 }
 
+pub fn handle_settings_cmd(p: &Palette, cfg: &mut Config, cwd: &Path, arg: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let trimmed = arg.trim();
+    if !trimmed.is_empty() {
+        let mut parts = trimmed.splitn(2, char::is_whitespace);
+        let key = parts.next().unwrap_or("").to_ascii_lowercase();
+        let val = parts.next().unwrap_or("").trim();
+        match key.as_str() {
+            "1" | "ui" | "theme" => return handle_ui_cmd(p, cfg, val),
+            "2" | "mode" => {
+                match val.to_ascii_lowercase().as_str() {
+                    "plan" => cfg.agent_mode = AgentMode::Plan,
+                    "build" => cfg.agent_mode = AgentMode::Build,
+                    "system-design" | "system_design" | "design" => {
+                        cfg.agent_mode = AgentMode::SystemDesign
+                    }
+                    _ => cfg.agent_mode = cfg.agent_mode.toggle(),
+                }
+                let _ = save_config(cfg);
+                let msg = p.emerald(&format!("✓ Agent mode: {}", cfg.agent_mode.display_name()));
+                println!("{msg}");
+                out.push(msg);
+                return out;
+            }
+            "3" | "model" => {
+                let _ = handle_model_cmd_multi(p, cfg, val, true);
+                return out;
+            }
+            "4" | "key" | "keys" | "connect" => return handle_connect_cmd(p, val),
+            "5" | "access" => {
+                if let Some(m) = crate::config::resolve_access_choice(val) {
+                    cfg.access_mode = m;
+                } else {
+                    cfg.access_mode = match cfg.access_mode {
+                        crate::config::AccessMode::Ask => crate::config::AccessMode::AutoPilot,
+                        crate::config::AccessMode::AutoPilot => crate::config::AccessMode::Ask,
+                    };
+                }
+                let _ = save_config(cfg);
+                let msg = p.emerald(&format!(
+                    "✓ Access mode: {}",
+                    cfg.access_mode.display_name()
+                ));
+                println!("{msg}");
+                out.push(msg);
+                return out;
+            }
+            "6" | "contrast" => return handle_ui_cmd(p, cfg, "contrast"),
+            "7" | "hooks" => {
+                let target = if val.is_empty() {
+                    if cfg.external_hooks_enabled {
+                        "disable"
+                    } else {
+                        "enable"
+                    }
+                } else {
+                    val
+                };
+                return handle_hooks_cmd(p, cfg, cwd, target);
+            }
+            _ => {}
+        }
+    }
+
+    let active = cfg.active_resolved_model();
+    let has_key = load_provider_api_key(&active.provider_id).is_some();
+    out.push(p.steel_bold("terminOS Settings:"));
+    out.push(format!(
+        "  1) UI Layout      : {} (Stock: opencode | minimal | split | custom)",
+        p.cyan_cmd(cfg.ui_mode.display_name())
+    ));
+    out.push(format!(
+        "  2) Agent Mode     : {} (PLAN | BUILD | SYSTEM DESIGN)",
+        p.cyan_cmd(cfg.agent_mode.display_name())
+    ));
+    out.push(format!(
+        "  3) Active Model   : {}:{}",
+        p.cyan_cmd(&active.provider_id),
+        p.cyan_cmd(&active.display_name)
+    ));
+    out.push(format!(
+        "  4) API Key        : {}",
+        if has_key {
+            p.emerald("configured (chmod 600)")
+        } else {
+            p.amber("not set (/connect)")
+        }
+    ));
+    out.push(format!(
+        "  5) Access Mode    : {}",
+        p.amber(cfg.access_mode.display_name())
+    ));
+    out.push(format!(
+        "  6) High Contrast  : {}",
+        if cfg.high_contrast { "ON" } else { "OFF" }
+    ));
+    out.push(format!(
+        "  7) External Hooks : {}",
+        if cfg.external_hooks_enabled {
+            "ON"
+        } else {
+            "OFF"
+        }
+    ));
+    out.push(p.slate("  Tip: `/settings <1-7>` or `/settings ui <opencode|minimal|split|custom>`"));
+    for l in &out {
+        println!("{l}");
+    }
+
+    if io::stdin().is_terminal() {
+        eprint!("{}", p.silver("Select setting [1-7] (Enter to close): "));
+        let _ = io::stderr().flush();
+        let mut choice = String::new();
+        if io::stdin().lock().read_line(&mut choice).is_ok() {
+            let c = choice.trim();
+            if !c.is_empty() {
+                return handle_settings_cmd(p, cfg, cwd, c);
+            }
+        }
+    }
+    out
+}
+
 pub fn print_help_multi(p: &Palette) {
     let title = if cfg!(windows) {
         "terminOS — Low-RAM Rust Agentic Harness (Windows Native)"
@@ -1276,6 +1399,7 @@ pub fn print_help_multi(p: &Palette) {
     };
     println!("{}", p.steel_bold(title));
     println!("Modes & UI:");
+    println!("  /settings             Open interactive Settings (UI, mode, model, keys, access)");
     println!("  /plan [task]          Switch to PLAN mode (read-only + Gate 1 approval)");
     println!(
         "  /build [task]         Switch to BUILD mode (Ctrl+P cycles PLAN/BUILD/SYSTEM DESIGN)"

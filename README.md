@@ -63,9 +63,9 @@ User Input (Bottom Composer)
 
 ---
 
-## Configurable UI & Settings (`/ui`, `/access`, `/status`)
+## Configurable UI & Settings (`/settings`, `/ui`, `/access`, `/status`)
 
-Choose between **4 UI layouts** in Settings (only one active at a time), keeping terminOS's top logo, normal top-to-bottom stream, and bottom prompt:
+Run `/settings` anytime for an interactive settings menu (UI layout, agent mode, active model, API keys, access mode, high contrast, external hooks), or choose between **4 UI layouts** directly:
 
 | UI Mode | Command | Description |
 | :--- | :--- | :--- |

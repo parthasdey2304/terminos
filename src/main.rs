@@ -98,6 +98,10 @@ fn main() -> ExitCode {
             let _ = commands::handle_ui_cmd(&palette, &mut cfg, &rest);
             ExitCode::SUCCESS
         }
+        "/settings" => {
+            let _ = commands::handle_settings_cmd(&palette, &mut cfg, &cwd_init, &rest);
+            ExitCode::SUCCESS
+        }
         "/plan" => {
             cfg.agent_mode = AgentMode::Plan;
             let _ = save_config(&cfg);
@@ -274,8 +278,10 @@ struct AltScreenGuard {
 impl AltScreenGuard {
     fn enter_if_tty(is_tty: bool) -> Self {
         if is_tty {
+            let (rows, _) = tui::terminal_size();
+            let scroll_bottom = rows.saturating_sub(1).max(2);
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1049h\x1b[2J\x1b[H");
+            let _ = write!(out, "\x1b[?1049h\x1b[1;{scroll_bottom}r\x1b[2J\x1b[H");
             let _ = out.flush();
         }
         Self { active: is_tty }
@@ -286,7 +292,7 @@ impl Drop for AltScreenGuard {
     fn drop(&mut self) {
         if self.active {
             let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[?1049l\x1b[?25h");
+            let _ = out.write_all(b"\x1b[r\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[?1049l\x1b[?25h");
             let _ = out.flush();
         }
     }
@@ -528,8 +534,10 @@ fn run_interactive(
                 "/clear" => {
                     let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
                     if is_tty {
+                        let (rows, _) = tui::terminal_size();
+                        let scroll_bottom = rows.saturating_sub(1).max(2);
                         let mut out = io::stdout().lock();
-                        let _ = out.write_all(b"\x1b[H\x1b[J");
+                        let _ = write!(out, "\x1b[1;{scroll_bottom}r\x1b[H\x1b[J");
                         let _ = out.flush();
                     }
                     for l in &fresh {
@@ -548,6 +556,11 @@ fn run_interactive(
                 }
                 "/ui" => {
                     for l in commands::handle_ui_cmd(p, cfg, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/settings" => {
+                    for l in commands::handle_settings_cmd(p, cfg, &session_cwd, arg) {
                         scrollback.push_line(l);
                     }
                 }

@@ -374,3 +374,27 @@ fn test_system_design_workflow_asks_and_generates_design_with_security_scan_and_
     let saved = fs::read_to_string(ws.cwd.join("docs").join("SYSTEM_DESIGN.md")).unwrap();
     assert!(saved.contains("System Design Fundamentals Graph"));
 }
+
+#[test]
+fn test_settings_command_lists_and_updates_preferences() {
+    let ws = HarnessWorkspace::new("settings");
+
+    let list_out = ws.cmd().arg("/settings").output().unwrap();
+    assert!(list_out.status.success());
+    let list_txt = String::from_utf8_lossy(&list_out.stdout);
+    assert!(list_txt.contains("terminOS Settings:"));
+    assert!(list_txt.contains("UI Layout"));
+    assert!(list_txt.contains("Agent Mode"));
+
+    let mode_out = ws
+        .cmd()
+        .args(["/settings", "mode system-design"])
+        .output()
+        .unwrap();
+    assert!(mode_out.status.success());
+    assert!(String::from_utf8_lossy(&mode_out.stdout).contains("SYSTEM DESIGN"));
+
+    let contrast_out = ws.cmd().args(["/settings", "contrast"]).output().unwrap();
+    assert!(contrast_out.status.success());
+    assert!(String::from_utf8_lossy(&contrast_out.stdout).contains("ON"));
+}

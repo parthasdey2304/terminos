@@ -479,13 +479,30 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
     if !theme.show_footer_bar {
         return String::new();
     }
+    if p.enabled && theme.layout == "opencode" {
+        let mode_pill = match ctx.agent_mode {
+            AgentMode::Plan => "\x1b[1;30;43m PLAN \x1b[0;48;5;235m",
+            AgentMode::Build => "\x1b[1;30;42m BUILD \x1b[0;48;5;235m",
+            AgentMode::SystemDesign => "\x1b[1;30;46m SYSTEM DESIGN \x1b[0;48;5;235m",
+        };
+        return format!(
+            "\x1b[48;5;235m{mode_pill} \x1b[38;5;39m{}\x1b[38;5;244m/\x1b[38;5;252m{}  \x1b[38;5;240m│\x1b[38;5;214m {}  \x1b[38;5;240m│\x1b[38;5;250m skills:{} mcp:{} rpm:{}/{}  \x1b[38;5;240m│\x1b[38;5;245m /settings  Ctrl+P mode  /help\x1b[0m",
+            ctx.provider_id,
+            ctx.model_name,
+            ctx.access_mode,
+            ctx.ecc_skills,
+            ctx.mcp_count,
+            ctx.rpm_used,
+            ctx.rpm_limit,
+        );
+    }
     let mode_badge = match ctx.agent_mode {
         AgentMode::Plan => p.amber("[PLAN]"),
         AgentMode::Build => p.emerald("[BUILD]"),
         AgentMode::SystemDesign => p.steel_bold("[SYSTEM DESIGN]"),
     };
     format!(
-        "{}  {} {}:{}  {}  ui:{}  {}  ecc:{}  mcp:{}  rpm:{}/{}  {}",
+        "{}  {} {}:{}  {}  ui:{}  {}  skills:{}  mcp:{}  rpm:{}/{}  {}",
         mode_badge,
         p.slate("|"),
         p.cyan_cmd(ctx.provider_id),
@@ -497,7 +514,7 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
         ctx.mcp_count,
         ctx.rpm_used,
         ctx.rpm_limit,
-        p.slate("[/plan /build /system-design /ui /model /connect /mcp]")
+        p.slate("[/settings /plan /build /system-design /ui /model /connect /mcp]")
     )
 }
 
