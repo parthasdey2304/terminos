@@ -2,22 +2,22 @@
 
 # terminOS
 
-**Secure, low-RAM cross-platform terminal agent for Linux and native Windows (no WSL required), written in Rust and powered by Google Gemini.**
+**Secure, ultra-low-RAM agentic terminal & coding harness for Linux and native Windows (no WSL required), written in pure Rust.**
 
 <p>
   <img src="https://img.shields.io/badge/Rust-1.99+-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Linux-apt%20%7C%20pacman%20%7C%20dnf-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux" />
   <img src="https://img.shields.io/badge/Windows-Native%20%7C%20WinGet-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/Google%20Gemini-Interactions%20API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini" />
-  <img src="https://img.shields.io/badge/SQLite-FTS5%20Memory-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite FTS5" />
+  <img src="https://img.shields.io/badge/Providers-Gemini%20%7C%20Claude%20%7C%20OpenAI%20%7C%20Custom-8E75B2?style=for-the-badge" alt="Multi-Provider" />
+  <img src="https://img.shields.io/badge/SQLite-FTS5%20%2B%20Progressive%20Index-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite FTS5" />
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-Apache--2.0-1f6feb?style=for-the-badge" alt="Apache 2.0 License" />
   </a>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Release%20Binary-~2.9%20MB-0ea5e9?style=flat-square" alt="Binary Size" />
-  <img src="https://img.shields.io/badge/Peak%20RSS-%3C5%20MB%20(%3C50%20MB%20cap)-10b981?style=flat-square" alt="Low RAM" />
+  <img src="https://img.shields.io/badge/Release%20Binary-~2.97%20MB-0ea5e9?style=flat-square" alt="Binary Size" />
+  <img src="https://img.shields.io/badge/Peak%20RSS-~4.7%20MB%20(%3C50%20MB%20cap)-10b981?style=flat-square" alt="Low RAM" />
   <img src="https://img.shields.io/badge/Shells-bash%20%7C%20zsh%20%7C%20fish%20%7C%20PowerShell-f59e0b?style=flat-square" alt="Supported Shells" />
 </p>
 
@@ -27,63 +27,140 @@
 
 ## Overview
 
-**terminOS** opens an interactive full-screen workspace (`terminos`) that keeps the **terminOS** header pinned at the top, records every terminal command and output in live session context so Gemini can troubleshoot failures automatically, executes real OS commands directly without wasting API calls, and turns natural-language prompts into exact shell commands—or answers conversational questions directly in blue without unnecessary `echo` wrappers.
+**terminOS** is a full agentic coding harness and interactive terminal workspace built in pure Rust (`opt-level = "z"`, full LTO, stripped). It preserves terminOS's signature top-logo, top-to-bottom stream, bottom composer, and instant OS shell passthrough—while adding multi-provider LLM routing, `PLAN` / `BUILD` modes, configurable OpenCode-style UI layouts, live working phase & Todo checklist widgets, progressive-disclosure skills/plugins/rules/workflows, isolated subagents, native lifecycle hooks, lazy-spawned MCP servers, zero-skip security audits, and `pass@k` / `pass^k` evaluations.
 
-On **Windows**, terminOS runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, `export`, etc.) or plain English, and terminOS converts and runs them via native PowerShell.
+On **Windows**, terminOS runs **natively without WSL**: type familiar Linux commands (`ls`, `cat`, `grep`, `mkdir -p`, `rm -rf`, `find`, `head`, `tail`, `wc`, `du`, `which`, `pwd`, `df`, `ps`, `kill`, etc.) or plain English, and terminOS converts and runs them via native PowerShell.
 
 ---
 
-## Tech Stack & Architecture
+## System Design & Architecture
+
+```text
+User Input (Bottom Composer)
+  │
+  ├──▶ Direct OS Command? (ls, git, cargo, PowerShell, Linux-to-PS)
+  │      └──▶ Instant local execution (0 API calls, 0 LLM latency)
+  │
+  └──▶ Natural Language or /workflow
+         └──▶ Agent Loop (PLAN read-only + Gate 1  |  BUILD read/write/exec)
+                ├──▶ Multi-Provider Router (Gemini / Anthropic / OpenAI / Custom)
+                ├──▶ SQLite Progressive-Disclosure Index (Skills, Rules, Agents, Workflows)
+                ├──▶ Built-in Lifecycle Hooks (PreToolUse, PostToolUse, Stop)
+                ├──▶ Native Tools (read_file, write_file, edit_file, glob, grep, run_command, todo_write)
+                ├──▶ Isolated Subagents (planner, code-reviewer, security-reviewer, tdd-guide, ...)
+                └──▶ Lazy-Spawned MCP Client (stdio / HTTP JSON-RPC 2.0)
+```
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| ![Rust](https://img.shields.io/badge/-Rust-000000?style=flat-square&logo=rust&logoColor=white) | `terminos-core` (`opt-level = "z"`, LTO, stripped) | Low-RAM CLI/TUI engine, PTY/console runner, safety gate, rate limiter |
-| ![Linux](https://img.shields.io/badge/-POSIX%20%2F%20PTY-4EAA25?style=flat-square&logo=gnubash&logoColor=white) | `terminos`, `/usr/bin` & `/usr/sbin` scanner | Direct binary resolution (`bash`/`posix_openpt`) before calling Gemini |
-| ![Windows](https://img.shields.io/badge/-Native%20Windows-0078D4?style=flat-square&logo=windows&logoColor=white) | `win_translate.rs`, VT Console + `TerminosSetup.cs` | Linux-to-PowerShell translation (no WSL) & WinForms GUI installer |
-| ![Gemini](https://img.shields.io/badge/-Gemini%20AI-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) | `v1/interactions` (`response_format` JSON schema) | Command synthesis, auto-fix recovery, and blue conversational replies |
-| ![SQLite](https://img.shields.io/badge/-SQLite%20FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white) | Bundled SQLite + Porter tokenizer | Chunked long-term recall, prompt history, and 60s RPM/TPM ledger |
+| **Core Engine** | Pure Rust (`terminos-core`, sync `ureq`, `serde_json`) | Multi-turn agent loop, tool execution, diff cards, rate limiter (`~2.97 MB` binary, `~4.7 MB` peak RSS) |
+| **UI & Themes** | Raw VT / Win32 Console (`theme.rs`, `tui.rs`, `ui.rs`) | 4 selectable UI modes (`opencode`, `minimal`, `split`, `custom` JSON), mouse scroll, hover tooltips, a11y |
+| **Providers** | Gemini, Anthropic, OpenAI, OpenRouter, Ollama, Custom | Unified tool-calling adapters with per-provider `0600` credentials and sliding-window RPM/TPM limits |
+| **Storage** | Bundled SQLite + FTS5 (`memory.db`) | Chunked FTS5 memory, numbered history (`!N`), progressive-disclosure component index, eval run history |
+| **Security & Hooks** | `hooks.rs`, `safety.rs`, `security_audit.rs` | `PreToolUse` secret/destructive guards, symlink refusal, secret redaction, zero-skip `/security-scan` |
+| **MCP Client** | `mcp.rs` (JSON-RPC 2.0 `stdio` & `http`) | Lazy-spawns `stdio` MCP servers on demand (0 MB idle RAM) and supports remote HTTP/SSE MCP endpoints |
 
 ---
 
-## Key Features
+## Configurable UI & Settings (`/ui`, `/access`, `/status`)
 
-- **Workspace Alt-Screen + Clean `Ctrl+C` Restore**: Launches inside the terminal's alternate screen buffer with the bold **terminOS** banner pinned at the top; pressing `Ctrl+C` or typing `/exit` restores your original terminal scrollback cleanly with zero leftover clutter.
-- **Session-Aware Terminal Context**: Every command you run and its output/exit code inside terminOS are captured into a bounded in-memory session log and live scrollback so asking *"why did that fail?"* immediately sees what you ran.
-- **Direct OS Command Check (No Unnecessary API Calls)**:
-  - **Linux**: Checks shell builtins (`cd`, `export`, `echo`, etc.) and binaries in `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, and `$PATH` before calling Gemini.
-  - **Windows (Native, No WSL)**: Translates common Linux commands and pipelines (`ls -la`, `grep -rn`, `cat`, `head`, `tail`, `mkdir -p`, `rm -rf`, `find`, `wc -l`, `du -sh`, `which`, `ps`, `kill`, etc.) or runs Windows/PowerShell commands natively.
-- **Smart Conversational Blue Replies (No Extra `echo` Code)**: Conversational messages like `hi` or questions are rendered directly as clean **blue** text without emitting pointless `echo "..."` commands, while action requests generate executable commands.
-- **Trackpad & Mouse-Wheel Scrollback**: Supports SGR/X10 mouse wheel (`\x1b[?1000h\x1b[?1006h`) and `PgUp`/`PgDn` scrolling across full TUI output history while staying inside the pinned workspace.
-- **Live `/` Slash-Command Autocomplete (`Tab`)**: Typing `/` shows matching commands inline below the prompt with ghost suffix completion; press `Tab` to complete or cycle matches cleanly.
-- **Fish-Style History & Case-Insensitive File `Tab` Completion**: Displays compact dim ghost text (capped at 20 chars + `...`) from SQLite history, and completes files/folders **case-insensitively** (`learning` → `Learning/`) with a multi-column Fish-style directory grid on `Tab`.
-- **Numbered `history` & `!N` Recall**: Run `history` (or `/history`) to list numbered entries — **green** for direct code/commands (`python main.py`, `bun create vite myapp`) and **blue** for Gemini prompts — and type `!34` + `Enter` to print and run entry #34.
-- **VS Code-Style Mouse Hover Tooltips**: Pointing your mouse at any command keyword opens a compact ~40-col tooltip rectangle above it showing 1–2 lines of usage; moving the mouse onto the tooltip expands it with a syntax-colored example and sample output (using built-in docs or Gemini fallback).
-- **Safe Screen vs. Memory Clearing (`/clear` vs `/clear-memory`)**: `/clear` clears only the visible terminal workspace while preserving your long-term SQLite memory; `/clear-memory` explicitly erases stored memory chunks.
-- **Ultra-Low Memory Footprint (<50 MB RAM)**: Compiled with `opt-level = "z"`, full LTO, and stripped symbols (~2.9 MB binary, ~4–5 MB peak RSS).
-- **Two Permission Modes (`/access`)**:
-  1. **Ask (`Y/N`)** *(default)* — Auto-executes normal workspace commands; prompts `[y/N]` for destructive, privileged, or outside-CWD commands (`rm -rf`, `sudo`, `dd`, `mkfs`, `Remove-Item -Recurse -Force`, `diskpart`, `reg delete`, etc.).
-  2. **Auto Pilot** — Executes all generated commands directly without `[y/N]` prompts.
-- **Tiny Chunked Long-Term Memory & One-Shot Auto-Fix**: Persists compact FTS5 episodes (`<= 260` chars/chunk, up to `1200` chars recalled) and passes compact command errors back to Gemini for a single safety-gated recovery attempt.
+Choose between **4 UI layouts** in Settings (only one active at a time), keeping terminOS's top logo, normal top-to-bottom stream, and bottom prompt:
+
+| UI Mode | Command | Description |
+| :--- | :--- | :--- |
+| **OpenCode** *(default)* | `/ui opencode` | Bordered tool/diff cards, bottom status footer, and clean top-to-bottom stream |
+| **Minimal** | `/ui minimal` | Classic terminOS plain stream with compact status bar and input box |
+| **Split Pane** | `/ui split` | Responsive workspace sidebar (live Todos, indexed skills/rules, MCPs, modified files) + main stream |
+| **Custom JSON** | `/ui custom <name>` | User-built declarative JSON layout & color theme stored in `~/.config/terminos/ui-themes/<name>.json` |
+
+- **Build Your Own Custom UI**: Run `/ui template my-theme` to scaffold a JSON theme file with documented fields (`layout`, `borders`, `show_header_bar`, `show_footer_bar`, `show_todo_widget`, `show_working_indicator`, `sidebar_width_pct`, `sidebar_sections`, `prompt_symbol`, and ANSI `colors`).
+- **Accessibility**: Toggle high-contrast mode with `/ui contrast`; full keyboard navigation (`Ctrl+P` to toggle `PLAN`/`BUILD`, `Tab` completion, `PgUp`/`PgDn` scrollback), `NO_COLOR` support, and text status badges paired with all colors.
+- **Live Working Phase & AI Todo Checklist**:
+  - Displays active phase banners (`[Getting info]`, `[Planning]`, `[Working]`, `[Security check]`, `[Commit to GitHub]`, `[Done]`).
+  - Renders live AI-updated checklist items with status badges: `{listed}`, `{getting info}`, `{working}`, `{security check}`, `{commit to GitHub}`, `{done}`, `{failed}`, `{skipped}`.
 
 ---
 
-## Curated Gemini Models (`/model`)
+## Multi-Provider Models & API Keys (`/model`, `/connect`)
 
-Only these 3 models are exposed by default, with persistent cross-process sliding-window rate enforcement (`60s` window in SQLite, editable in config):
+Switch models across providers or register any custom OpenAI-compatible endpoint:
 
-| # | Model Name | API Model ID | `thinking_level` | Default RPM | Default TPM |
-| :---: | :--- | :--- | :---: | :---: | :---: |
-| **1** | **Gemini 3.5 Flash lite** *(default)* | `gemini-3.5-flash-lite` | `minimal` | `15` | `250,000` |
-| **2** | **Gemini 3.8 Flash** | `gemini-3.8-flash` | `low` | `5` | `250,000` |
-| **3** | **Gemini 4 Hydrogen** | `gemini-4-hydrogen` | `low` | `5` | `250,000` |
+- **Built-in Providers**:
+  - **Google Gemini**: `gemini-3.5-flash-lite` *(default)*, `gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-2.5-flash`, `gemini-2.5-pro`
+  - **Anthropic Claude**: `claude-sonnet-4-20250514`, `claude-opus-4-20250514`, `claude-3-5-haiku-20241022`
+  - **OpenAI**: `gpt-4o`, `gpt-4.1`, `o3-mini`
+  - **OpenAI-Compatible**: OpenRouter (`anthropic/claude-sonnet-4`), Ollama (`qwen2.5-coder:14b`), vLLM, Groq, or custom base URLs
+- **Manage Models & Keys**:
+  - `/model` — List and switch between all curated and custom models
+  - `/model add <provider> <model_id> [base_url]` — Add and activate any custom model
+  - `/connect <provider>` — Securely enter and save a per-provider API key (hidden input, `chmod 0600` in `~/.config/terminos/credentials`, symlink-refusal enforced)
 
 ---
 
-## Installation (`apt`, `pacman`, `winget`, Windows GUI, or Source)
+## Planning, Build Mode & Execution Safety (`/plan`, `/build`, `/access`)
+
+- **`/plan [task]` (Read-Only Planning)**: Restricts the agent to read-only inspection (`read_file`, `glob`, `grep`, `todo_write`), generates a step-by-step plan, and pauses at **Gate 1** (`[y/N]`) before switching to `BUILD` mode.
+- **`/build [task]` (Implementation Mode)**: Enables file writes, exact-match diffs (`edit_file`), and command execution. Press **`Ctrl+P`** anytime in interactive mode to toggle `PLAN` / `BUILD`.
+- **`/access` (Permission Modes)**:
+  1. **Ask (`Y/N`)** *(default)* — Prompts `[y/N]` before high-risk/privileged commands or writes outside the workspace.
+  2. **Auto Pilot** — Executes generated commands directly without `[y/N]` prompts.
+
+---
+
+## Plugins, Skills, Rules, Subagents, Workflows & Hooks
+
+To keep peak RAM under `< 50 MB`, terminOS uses **SQLite progressive disclosure**: it indexes only YAML frontmatter metadata (`name`, `description`, `trigger`, `globs`) from `.agents/`, `.claude/`, `.gemini/`, `~/.gemini/config/plugins/`, and `~/.config/terminos/` and loads full markdown instructions on demand.
+
+| Feature | Commands | Capabilities |
+| :--- | :--- | :--- |
+| **Plugins** | `/plugin [list\|sync\|add <dir\|git_url>\|enable\|disable]` | Install, sync, or toggle plugin bundles from local folders or Git URLs |
+| **Skills** | `/skill [list\|search <q>\|load <name>\|add <name> [src]\|enable\|disable]` | Progressive-disclosure domain guides loaded on demand via `load_skill` |
+| **Rules** | `/rule [list\|add <name> [src]\|enable\|disable]` | Always-on & workspace-scoped engineering standards (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) |
+| **Subagents** | `/agent [list\|add <name>\|run <role> <task>]` | Spawn isolated child agent sessions (`planner`, `code-reviewer`, `security-reviewer`, `tdd-guide`, `build-error-resolver`, `research`) |
+| **Workflows** | `/workflow [list\|add <name>\|run <name> [args]]` | Run any discovered `/<workflow-name>` command directly in the agent loop |
+| **Lifecycle Hooks** | `/hooks [list\|enable\|disable]` | Built-in zero-overhead Rust `PreToolUse` (`secret-guard`, `safety-guard`), `PostToolUse` (`post-edit-check`), and `Stop` hooks + optional `hooks.json` bridge |
+
+---
+
+## MCP Servers (`/mcp`)
+
+Connect external tools via the built-in pure-Rust JSON-RPC 2.0 MCP client (discovers `.mcp.json`, `~/.config/terminos/mcp.json`, and `~/.gemini/config/mcp_config.json`):
+
+- `/mcp list` — Show all configured `stdio` and `http` MCP servers and their status
+- `/mcp add <name> <url_or_command> [args...]` — Add a remote HTTP/SSE or local stdio MCP server
+- `/mcp test <name>` — Lazily initialize the server and list its available tools
+- `/mcp enable <name>` / `/mcp disable <name>` / `/mcp remove <name>` — Manage active servers
+
+`stdio` servers are spawned lazily on tool invocation and closed immediately afterward so idle servers consume **0 MB** of RAM.
+
+---
+
+## Security Scan, Audit, Build-Fix, TDD & Eval Harness
+
+| Command | Purpose |
+| :--- | :--- |
+| `/orch-add-feature <task>` | End-to-end feature pipeline: Research → Plan (Gate 1) → TDD → Review → Security → PR |
+| `/tdd <task>` | Test-driven development workflow (red → green → refactor) |
+| `/build-fix [context]` | Auto-detects `cargo check`, `npm run build`, or `go build` and assists with minimal fixes |
+| `/code-review` | Multi-angle review for correctness, silent failures, performance, and security triggers |
+| `/security-scan` | Zero-skip static security audit scanning for hardcoded secrets, `.env` gitignore gaps, SQL interpolation, and unsafe `eval`/HTML |
+| `/a11y-audit` | Audits UI/TUI files for WCAG 2.2 AA compliance |
+| `/eval [init\|run\|list]` | Runs deterministic capability & regression eval suites across `k` trials and tracks **`pass@1`**, **`pass@k`**, and **`pass^k`** in SQLite |
+| `/pr` | Pre-commit security check + conventional commit and GitHub PR workflow |
+| `/compact` | Summarizes older turns to keep session context and RAM minimal |
+
+---
+
+## Installation & Updating (`apt`, `pacman`, `winget`, Windows GUI, or Source)
 
 ### 1. Debian / Ubuntu (`apt`)
 
-Add the GPG-signed APT repository and install `terminos`:
+**Update an existing `apt` installation to the latest version:**
+```bash
+sudo apt update && sudo apt install --only-upgrade terminos -y
+```
+
+**Fresh install via `apt`:**
 ```bash
 curl -fsSL https://raw.githubusercontent.com/parthasdey2304/terminos/main/packaging/apt/add-repo.sh | bash
 sudo apt install terminos -y
@@ -96,8 +173,6 @@ echo "deb [signed-by=/usr/share/keyrings/terminos.gpg] https://terminos.vastavik
 sudo apt update && sudo apt install terminos -y
 ```
 
-During `sudo apt install terminos -y`, the package displays the **terminOS** banner, creator attribution (`parthasdey2304`), and securely prompts (with hidden input) for your Gemini API key—saving it to `~/.config/terminos/credentials` (`chmod 600`), or prompting on first run if skipped.
-
 Or build and install a local `.deb` using [`cargo-deb`](https://github.com/kornelski/cargo-deb):
 ```bash
 ./packaging/apt/build-deb.sh
@@ -106,10 +181,9 @@ sudo apt install ./dist/terminos_*.deb -y
 
 ### 2. Arch Linux / Manjaro (`pacman`)
 
-Add the `[terminos]` repository and install via `pacman`:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/parthasdey2304/terminos/main/packaging/pacman/add-repo.sh | bash
-sudo pacman -S terminos
+sudo pacman -Syu terminos
 ```
 Or build locally with [`packaging/pacman/PKGBUILD`](./packaging/pacman/PKGBUILD):
 ```bash
@@ -118,22 +192,17 @@ cd packaging/pacman && makepkg -si
 
 ### 3. Windows (`winget` & Native GUI Installer Dialog)
 
-Install with `winget`:
 ```powershell
 winget install terminos
+# Or upgrade:
+winget upgrade terminos
 ```
-Or run the native Windows GUI Setup Dialog (`terminos-setup-x64.exe` from Releases or [`packaging/windows/install.ps1`](./packaging/windows/install.ps1)):
-- Choose custom install directory (`Browse...`, defaults to `%LOCALAPPDATA%\Terminos\bin`)
-- Optionally enter & mask-save your Gemini API key (`%APPDATA%\terminos\credentials`)
-- Toggle **Add to PATH**, **Desktop Shortcut**, and **Autostart when turning on Windows** (`HKCU\...\Run\Terminos`)
-- Clean one-click **Uninstall** button (`winget uninstall terminos` or `packaging\windows\uninstall.ps1`)
-
+Or launch the native Windows Setup GUI (`terminos-setup-x64.exe` from Releases or [`packaging/windows/install.ps1`](./packaging/windows/install.ps1)):
 ```powershell
-# Launch the interactive Windows Setup GUI from source
 .\packaging\windows\install.ps1
 ```
 
-### 4. Build from Source on Linux (`install.sh`)
+### 4. Build from Source (`install.sh`)
 
 ```bash
 git clone https://github.com/parthasdey2304/terminos.git
@@ -151,30 +220,21 @@ Useful installer flags:
 
 ---
 
-## Usage & Slash Commands
+## Quick Usage
 
 ```bash
-# Interactive OpenCode-style workspace (alt-screen, mouse scroll, Tab suggestions)
+# Launch interactive workspace (alt-screen, mouse scroll, Tab suggestions, live Todo & working status)
 terminos
 
-# Direct Linux commands (also works natively on Windows without WSL!)
+# Direct OS commands (also works natively on Windows without WSL!)
 ls -la
 grep -rn "fn main" src/
 
-# Natural language prompts & one-shot execution
-terminos can you please make the 2 files bashfile.sh and hello.sh into executables
+# Run built-in security & accessibility audits from CLI or inside interactive mode
+terminos /security-scan
+terminos /a11y-audit
+terminos /status
 ```
-
-| Command | Action |
-| :--- | :--- |
-| `/model` | Switch between Gemini 3.5 Flash lite, Gemini 3.8 Flash, and Gemini 4 Hydrogen |
-| `/access` | Toggle `Ask (Y/N)` vs `Auto Pilot` |
-| `/status` | Show active model, access mode, RPM/TPM limits, and DB stats |
-| `/memory [query]` | Inspect or search chunked SQLite FTS5 memory |
-| `/clear` | Clear visible screen workspace (keeps memory intact) |
-| `/clear-memory` | Erase persisted long-term memory chunks |
-| `/help` | Show slash commands & shortcuts (`Tab`, mouse wheel, `Ctrl+C`) |
-| `/exit` / `Ctrl+C` | Exit workspace cleanly and restore original terminal screen |
 
 ---
 
@@ -184,7 +244,7 @@ terminos can you please make the 2 files bashfile.sh and hello.sh into executabl
 - [`packaging/pacman/`](./packaging/pacman) — Arch `PKGBUILD`, `.SRCINFO`, and `[terminos]` repo helper
 - [`packaging/winget/`](./packaging/winget) — WinGet 1.6 manifests (`Parthasdey.Terminos.*.yaml`) and [notes](./packaging/winget-README.md)
 - [`packaging/windows/`](./packaging/windows) — Native WinForms GUI installer (`TerminosSetup.cs`), `install.ps1`, `uninstall.ps1`
-- [`.github/workflows/release.yml`](./.github/workflows/release.yml) — Automated multi-OS release builds + APT/Arch repo publishing
+- [`.github/workflows/release.yml`](./.github/workflows/release.yml) — Automated multi-OS release builds, APT/Arch repo publishing, and GitHub Pages deployment
 
 ---
 
@@ -197,12 +257,5 @@ terminos can you please make the 2 files bashfile.sh and hello.sh into executabl
 
 ## Security & Rate-Limit Guarantees
 
-- **Hidden API Key Input & `chmod 600` Storage**: Both `debian/postinst` and `terminos` disable terminal echo when reading your Gemini API key, refuse symlinked credential paths, drop privileges when run under `sudo`, and store keys with `0600` permissions in `~/.config/terminos/credentials`.
-- **Automatic Secret Redaction**: API keys, tokens, and `GEMINI_API_KEY` environment strings are redacted before session context is sent to Gemini or saved to SQLite.
-- **Hard Rate-Limit Enforcement**: Persistent 60-second sliding-window RPM/TPM checks in SQLite ensure `terminos` stays strictly within your configured model limits (`15 RPM` / `250k TPM` for Gemini 3.5 Flash lite, `5 RPM` / `250k TPM` for Gemini 3.8 Flash and Gemini 4 Hydrogen).
-
----
-
-## License
-
-Licensed under the [Apache License 2.0](./LICENSE).
+- **Hidden API Key Input & `chmod 600` Storage**: `terminos` disables terminal echo when reading API keys, refuses symlinked credential/config paths, scrubs secrets (`AIza*`, `sk-ant-*`, `sk-*`, `ghp_*`, `Bearer *`) before logging or prompting, and stores keys with `0600` permissions in `~/.config/terminos/credentials`.
+- **Built-in `PreToolUse` Guardrails**: Blocks automated writes to `.env`, `.git/config`, and `credentials`, blocks hardcoded secret literals, and blocks destructive remote git commands (`git push --force`).
