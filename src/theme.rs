@@ -694,6 +694,26 @@ pub fn stock_composer_bg_seq(surface: ThemeSurface, preset: &str) -> &'static st
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StockBoxGeometry {
+    pub box_w: usize,
+    pub left_col: usize, // 1-based column
+}
+
+pub fn compute_stock_box_geometry(cols: usize) -> StockBoxGeometry {
+    let box_w = if cols >= 120 {
+        (cols * 54 / 100).clamp(68, 94)
+    } else if cols >= 84 {
+        (cols * 72 / 100).clamp(62, cols.saturating_sub(8))
+    } else if cols >= 58 {
+        cols.saturating_sub(4)
+    } else {
+        cols.max(20)
+    };
+    let left_col = cols.saturating_sub(box_w) / 2 + 1;
+    StockBoxGeometry { box_w, left_col }
+}
+
 pub fn render_stock_mode_bar_plain(
     cfg: &Config,
     rpm_used: u32,
@@ -706,7 +726,7 @@ pub fn render_stock_mode_bar_plain(
         AgentMode::SystemDesign => "[Plan | Build | *System Design]",
     };
     let left = format!(
-        "{mode_group}  ·  {} : {} (/model)",
+        "{mode_group} · {} : {}",
         resolved.provider_id, resolved.display_name
     );
     let right = format!("{rpm_used}/{rpm_limit} RPM · {}", format_rss_badge());
@@ -716,7 +736,7 @@ pub fn render_stock_mode_bar_plain(
 pub fn render_stock_composer_meta_row(
     p: &Palette,
     cfg: &Config,
-    cols: usize,
+    box_w: usize,
     rpm_used: u32,
     rpm_limit: u32,
     leader_pending: bool,
@@ -727,21 +747,35 @@ pub fn render_stock_composer_meta_row(
     } else {
         ""
     };
+    let rst = if p.enabled { "\x1b[0m" } else { "" };
     let bar_ansi = cfg.agent_mode.accent_ansi();
     let (plain_left, plain_right) = render_stock_mode_bar_plain(cfg, rpm_used, rpm_limit);
-    let plain_total = plain_left.chars().count() + plain_right.chars().count() + 6;
+    let short_right = match current_rss_kb() {
+        Some(kb) => format!("{:.1} MB", kb as f64 / 1024.0),
+        None => format!("{rpm_used}/{rpm_limit} RPM"),
+    };
+    let compact_left = format!(
+        "[{}] · {}:{}",
+        cfg.agent_mode.short_badge(),
+        resolved.provider_id,
+        resolved.display_name
+    );
+    let usable_w = box_w.max(20);
 
     if !p.enabled {
         let mut line = format!("┃ {plain_left}");
-        if cols > plain_total {
-            let pad = cols.saturating_sub(line.chars().count() + plain_right.chars().count() + 1);
+        if line.chars().count() + plain_right.chars().count() + 3 <= usable_w {
+            let pad =
+                usable_w.saturating_sub(line.chars().count() + plain_right.chars().count() + 1);
             line.push_str(&" ".repeat(pad));
             line.push_str(&plain_right);
+        } else {
+            line = format!("┃ {compact_left}");
         }
         if leader_pending {
-            line.push_str("  [^X leader]");
+            line.push_str(" [^X]");
         }
-        return line;
+        return line.chars().take(usable_w).collect();
     }
 
     let chip = |active: bool, label: &str, active_color: &str| -> String {
@@ -762,53 +796,119 @@ pub fn render_stock_composer_meta_row(
         ),
     );
     let model_part = format!(
-        "\x1b[38;5;244m · \x1b[38;5;39m{}\x1b[38;5;244m : \x1b[38;5;254m{}\x1b[38;5;244m (/model)\x1b[0m{bg}",
+        "\x1b[38;5;244m · \x1b[38;5;39m{}\x1b[38;5;244m : \x1b[38;5;254m{}\x1b[0m{bg}",
         resolved.provider_id, resolved.display_name
     );
     let leader_tag = if leader_pending {
-        format!("  \x1b[1;38;5;214m[^X leader]\x1b[0m{bg}")
+        format!(" \x1b[1;38;5;214m[^X]\x1b[0m{bg}")
     } else {
         String::new()
     };
+    let ltag_len = if leader_pending { 5 } else { 0 };
+    let full_left_vis = 2 + plain_left.chars().count() + ltag_len;
+    let right_full_vis = plain_right.chars().count();
+    let right_short_vis = short_right.chars().count();
 
-    let right_styled = format!(
-        "\x1b[38;5;244m{rpm_used}/{rpm_limit} RPM · {}\x1b[0m{bg}",
-        format_rss_badge()
-    );
-    let left_vis = format!("  {plain_left}").chars().count() + if leader_pending { 13 } else { 0 };
-    let right_vis = plain_right.chars().count();
-    let usable_cols = cols.max(20);
-    if left_vis + right_vis + 2 <= usable_cols {
-        let pad = usable_cols.saturating_sub(left_vis + right_vis + 1);
+    if full_left_vis + right_full_vis + 2 <= usable_w {
+        let pad = usable_w.saturating_sub(full_left_vis + right_full_vis + 1);
+        let right_styled = format!("\x1b[38;5;244m{plain_right}\x1b[0m{bg}");
         format!(
-            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}{right_styled} \x1b[0m",
+            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}{right_styled} {rst}",
             " ".repeat(pad)
         )
-    } else if left_vis < usable_cols {
-        let pad = usable_cols.saturating_sub(left_vis);
+    } else if full_left_vis + right_short_vis + 2 <= usable_w {
+        let pad = usable_w.saturating_sub(full_left_vis + right_short_vis + 1);
+        let right_styled = format!("\x1b[38;5;244m{short_right}\x1b[0m{bg}");
         format!(
-            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}\x1b[0m",
+            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}{right_styled} {rst}",
+            " ".repeat(pad)
+        )
+    } else if full_left_vis < usable_w {
+        let pad = usable_w.saturating_sub(full_left_vis);
+        format!(
+            "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {chips}{model_part}{leader_tag}{}{rst}",
             " ".repeat(pad)
         )
     } else {
-        let ltag = if leader_pending { " [^X leader]" } else { "" };
-        let trunc_target = usable_cols.saturating_sub(ltag.len() + 2);
-        let base: String = format!("┃ {plain_left}")
-            .chars()
-            .take(trunc_target)
-            .collect();
-        format!("{bg}\x1b[{bar_ansi}m{base}{ltag}\x1b[0m")
+        let p_lbl = if cfg.agent_mode == AgentMode::Plan {
+            "Plan"
+        } else {
+            "P"
+        };
+        let b_lbl = if cfg.agent_mode == AgentMode::Build {
+            "Build"
+        } else {
+            "B"
+        };
+        let s_lbl = if cfg.agent_mode == AgentMode::SystemDesign {
+            "Sys"
+        } else {
+            "S"
+        };
+        let mini_plain = format!(
+            "[{p_lbl}|{b_lbl}|{s_lbl}] · {}:{}{}",
+            resolved.provider_id,
+            resolved.display_name,
+            if leader_pending { " [^X]" } else { "" }
+        );
+        if 2 + mini_plain.chars().count() < usable_w {
+            let mini_chips = format!(
+                "\x1b[38;5;242m[\x1b[0m{bg}{}\x1b[38;5;240m|\x1b[0m{bg}{}\x1b[38;5;240m|\x1b[0m{bg}{}\x1b[38;5;242m]\x1b[0m{bg}",
+                chip(cfg.agent_mode == AgentMode::Plan, p_lbl, "1;38;5;135"),
+                chip(cfg.agent_mode == AgentMode::Build, b_lbl, "1;38;5;44"),
+                chip(cfg.agent_mode == AgentMode::SystemDesign, s_lbl, "1;38;5;214"),
+            );
+            let mini_model = format!(
+                "\x1b[38;5;244m · \x1b[38;5;39m{}\x1b[38;5;244m:\x1b[38;5;254m{}\x1b[0m{bg}",
+                resolved.provider_id, resolved.display_name
+            );
+            let pad = usable_w.saturating_sub(2 + mini_plain.chars().count());
+            format!(
+                "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg} {mini_chips}{mini_model}{leader_tag}{}{rst}",
+                " ".repeat(pad)
+            )
+        } else {
+            let compact_full = format!(
+                "┃ {compact_left}{}",
+                if leader_pending { " [^X]" } else { "" }
+            );
+            let clipped: String = compact_full
+                .chars()
+                .take(usable_w.saturating_sub(1))
+                .collect();
+            let pad = usable_w.saturating_sub(clipped.chars().count());
+            format!(
+                "{bg}\x1b[{bar_ansi}m┃\x1b[0m{bg}\x1b[38;5;252m{}{}{rst}",
+                clipped.chars().skip(1).collect::<String>(),
+                " ".repeat(pad)
+            )
+        }
     }
 }
 
-pub fn render_stock_footer_line(p: &Palette, cwd: &Path, cfg: &Config, cols: usize) -> String {
-    let branch = git_branch_short(cwd);
-    let cwd_str = cwd.display().to_string();
-    let short_cwd = if cwd_str.chars().count() > 36 {
+pub fn render_stock_footer_line(p: &Palette, cwd: &Path, cfg: &Config, box_w: usize) -> String {
+    let branch = git_branch_short(cwd).map(|b| {
+        if b.chars().count() > 16 {
+            let head: String = b.chars().take(14).collect();
+            format!("{head}..")
+        } else {
+            b
+        }
+    });
+    let cwd_str = if box_w < 86 {
+        cwd.file_name()
+            .and_then(|n| n.to_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| cwd.display().to_string())
+    } else {
+        cwd.display().to_string()
+    };
+    let max_cwd = (box_w / 4).clamp(10, 24);
+    let short_cwd = if cwd_str.chars().count() > max_cwd {
         let tail: String = cwd_str
             .chars()
             .rev()
-            .take(33)
+            .take(max_cwd.saturating_sub(3))
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
@@ -818,53 +918,52 @@ pub fn render_stock_footer_line(p: &Palette, cwd: &Path, cfg: &Config, cols: usi
         cwd_str
     };
     let loc_plain = match branch {
-        Some(ref b) => format!("{short_cwd}:{b}  {}", cfg.ui_mode.display_name()),
-        None => format!("{short_cwd}  {}", cfg.ui_mode.display_name()),
+        Some(ref b) => format!("{short_cwd}:{b}"),
+        None => short_cwd.clone(),
     };
-    let hints_plain = format!(
-        "shift+tab modes  ctrl+p commands  ctrl+x leader  /model switch  {}",
+    let hints_wide = format!(
+        "shift+tab modes  ctrl+p cmds  ctrl+x leader  /model  {}",
         env!("CARGO_PKG_VERSION")
     );
-    let min_full = loc_plain.chars().count() + hints_plain.chars().count() + 2;
-    let short_hints = format!("shift+tab · ctrl+p · /model  {}", env!("CARGO_PKG_VERSION"));
+    let hints_mid = format!("shift+tab  ctrl+p  /model  {}", env!("CARGO_PKG_VERSION"));
+    let hints_tight = format!("ctrl+p · /model · {}", env!("CARGO_PKG_VERSION"));
+
     if !p.enabled {
-        if min_full <= cols {
-            let pad = cols.saturating_sub(loc_plain.chars().count() + hints_plain.chars().count());
-            return format!("{loc_plain}{}{hints_plain}", " ".repeat(pad));
+        if loc_plain.chars().count() + hints_wide.chars().count() + 2 <= box_w {
+            let pad = box_w.saturating_sub(loc_plain.chars().count() + hints_wide.chars().count());
+            return format!("{loc_plain}{}{hints_wide}", " ".repeat(pad));
         }
-        return format!("{loc_plain}  {short_hints}")
+        if loc_plain.chars().count() + hints_mid.chars().count() + 2 <= box_w {
+            let pad = box_w.saturating_sub(loc_plain.chars().count() + hints_mid.chars().count());
+            return format!("{loc_plain}{}{hints_mid}", " ".repeat(pad));
+        }
+        return format!("{loc_plain}  {hints_tight}")
             .chars()
-            .take(cols)
+            .take(box_w)
             .collect();
     }
 
     let loc_styled = match branch {
-        Some(ref b) => format!(
-            "\x1b[38;5;245m{short_cwd}\x1b[38;5;240m:\x1b[38;5;44m{b}\x1b[0m  \x1b[38;5;248m{}\x1b[0m",
-            cfg.ui_mode.display_name()
-        ),
-        None => format!(
-            "\x1b[38;5;245m{short_cwd}\x1b[0m  \x1b[38;5;248m{}\x1b[0m",
-            cfg.ui_mode.display_name()
-        ),
+        Some(ref b) => format!("\x1b[38;5;245m{short_cwd}\x1b[38;5;240m:\x1b[38;5;44m{b}\x1b[0m"),
+        None => format!("\x1b[38;5;245m{short_cwd}\x1b[0m"),
     };
-    let hints_styled = format!(
-        "\x1b[38;5;252mshift+tab\x1b[38;5;244m modes  \x1b[38;5;252mctrl+p\x1b[38;5;244m commands  \x1b[38;5;252mctrl+x\x1b[38;5;244m leader  \x1b[38;5;44m/model\x1b[38;5;244m switch  \x1b[38;5;246m{}\x1b[0m",
-        env!("CARGO_PKG_VERSION")
-    );
-    if min_full <= cols {
-        let pad = cols.saturating_sub(loc_plain.chars().count() + hints_plain.chars().count());
-        format!("{loc_styled}{}{hints_styled}", " ".repeat(pad))
-    } else if loc_plain.chars().count() + short_hints.chars().count() + 2 <= cols {
-        let pad = cols.saturating_sub(loc_plain.chars().count() + short_hints.chars().count());
-        format!(
-            "{loc_styled}{}\x1b[38;5;244m{short_hints}\x1b[0m",
-            " ".repeat(pad)
-        )
+    let ver = env!("CARGO_PKG_VERSION");
+    if loc_plain.chars().count() + hints_wide.chars().count() + 2 <= box_w {
+        let pad = box_w.saturating_sub(loc_plain.chars().count() + hints_wide.chars().count());
+        let h = format!(
+            "\x1b[38;5;252mshift+tab\x1b[38;5;244m modes  \x1b[38;5;252mctrl+p\x1b[38;5;244m cmds  \x1b[38;5;252mctrl+x\x1b[38;5;244m leader  \x1b[38;5;44m/model\x1b[38;5;244m  \x1b[38;5;246m{ver}\x1b[0m"
+        );
+        format!("{loc_styled}{}{h}", " ".repeat(pad))
+    } else if loc_plain.chars().count() + hints_mid.chars().count() + 2 <= box_w {
+        let pad = box_w.saturating_sub(loc_plain.chars().count() + hints_mid.chars().count());
+        let h = format!(
+            "\x1b[38;5;252mshift+tab\x1b[38;5;244m  \x1b[38;5;252mctrl+p\x1b[38;5;244m  \x1b[38;5;44m/model\x1b[38;5;244m  \x1b[38;5;246m{ver}\x1b[0m"
+        );
+        format!("{loc_styled}{}{h}", " ".repeat(pad))
     } else {
-        let clipped: String = format!("{loc_plain}  {}", env!("CARGO_PKG_VERSION"))
+        let clipped: String = format!("{loc_plain} · {} · {ver}", cfg.ui_mode.id())
             .chars()
-            .take(cols)
+            .take(box_w)
             .collect();
         p.slate(&clipped)
     }
@@ -983,7 +1082,20 @@ mod tests {
     fn stock_composer_and_footer_avoid_black_canvas_fill() {
         let p = Palette { enabled: true };
         let mut cfg = Config::default();
-        let meta = render_stock_composer_meta_row(&p, &cfg, 100, 1, 15, false);
+
+        // Responsive centered geometry checks across wide desktop, laptop, split, and tiny panes
+        let wide = compute_stock_box_geometry(180);
+        assert!(wide.box_w <= 94 && wide.box_w >= 68);
+        assert!(wide.left_col > 30);
+
+        let mid = compute_stock_box_geometry(100);
+        assert!(mid.box_w < 100 && mid.left_col > 10);
+
+        let tiny = compute_stock_box_geometry(48);
+        assert_eq!(tiny.box_w, 48);
+        assert_eq!(tiny.left_col, 1);
+
+        let meta = render_stock_composer_meta_row(&p, &cfg, wide.box_w, 1, 15, false);
         assert!(meta.contains("Plan"));
         assert!(meta.contains("Build"));
         assert!(meta.contains("System Design"));
@@ -991,11 +1103,11 @@ mod tests {
         assert!(!meta.contains("\x1b[48;2;0;0;0m"));
 
         cfg.theme_surface = ThemeSurface::TransparentBorderless;
-        let transparent_meta = render_stock_composer_meta_row(&p, &cfg, 120, 1, 15, true);
+        let transparent_meta = render_stock_composer_meta_row(&p, &cfg, wide.box_w, 1, 15, true);
         assert!(!transparent_meta.contains("\x1b[48;5;235m"));
-        assert!(transparent_meta.contains("[^X leader]"));
+        assert!(transparent_meta.contains("[^X]"));
 
-        let footer = render_stock_footer_line(&p, Path::new("."), &cfg, 100);
+        let footer = render_stock_footer_line(&p, Path::new("."), &cfg, wide.box_w);
         assert!(footer.contains("shift+tab"));
         assert!(footer.contains("ctrl+p"));
         assert!(footer.contains("/model"));
