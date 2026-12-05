@@ -482,6 +482,7 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
     let mode_badge = match ctx.agent_mode {
         AgentMode::Plan => p.amber("[PLAN]"),
         AgentMode::Build => p.emerald("[BUILD]"),
+        AgentMode::SystemDesign => p.steel_bold("[SYSTEM DESIGN]"),
     };
     format!(
         "{}  {} {}:{}  {}  ui:{}  {}  ecc:{}  mcp:{}  rpm:{}/{}  {}",
@@ -496,7 +497,7 @@ pub fn render_footer_bar(p: &Palette, theme: &UiThemeSpec, ctx: &StatusBarContex
         ctx.mcp_count,
         ctx.rpm_used,
         ctx.rpm_limit,
-        p.slate("[/plan /build /ui /model /connect /mcp]")
+        p.slate("[/plan /build /system-design /ui /model /connect /mcp]")
     )
 }
 

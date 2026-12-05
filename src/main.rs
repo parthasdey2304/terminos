@@ -138,6 +138,21 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        "/system-design" => {
+            let mut cwd = cwd_init;
+            let mut session = AgentSession::new();
+            let session_log = context::read_terminal_session_context();
+            let _ = commands::run_system_design_workflow(
+                &palette,
+                &mut cfg,
+                &mut store,
+                &mut session,
+                &mut cwd,
+                &session_log,
+                &rest,
+            );
+            ExitCode::SUCCESS
+        }
         "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
         "/status" => {
             commands::handle_status_multi(&palette, &cfg, &store, &db_path, &cwd_init);
@@ -574,6 +589,19 @@ fn run_interactive(
                         ) {
                             scrollback.push_line(l);
                         }
+                    }
+                }
+                "/system-design" => {
+                    for l in commands::run_system_design_workflow(
+                        p,
+                        cfg,
+                        store,
+                        &mut agent_session,
+                        &mut session_cwd,
+                        &session_log,
+                        arg,
+                    ) {
+                        scrollback.push_line(l);
                     }
                 }
                 "/access" => {

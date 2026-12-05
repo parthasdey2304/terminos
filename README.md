@@ -97,10 +97,11 @@ Switch models across providers or register any custom OpenAI-compatible endpoint
 
 ---
 
-## Planning, Build Mode & Execution Safety (`/plan`, `/build`, `/access`)
+## Planning, System Design, Build Mode & Execution Safety (`/plan`, `/system-design`, `/build`, `/access`)
 
+- **`/system-design [idea]` (System Design Expert Mode)**: Acts like a Senior Software Engineer—first asks what you are planning to build (if not provided), runs `/security-scan` automatically, actively uses codebase/skill/subagent/MCP tools, generates a cost-, RAM-, storage-, and CPU-optimized System Design + Implementation Plan + **System Design Fundamentals Graph** (explaining *which* fundamentals & tools were used and *why*), saves `docs/SYSTEM_DESIGN.md`, and pauses at **Gate 1** (`[y/N]`) before switching to `BUILD`.
 - **`/plan [task]` (Read-Only Planning)**: Restricts the agent to read-only inspection (`read_file`, `glob`, `grep`, `todo_write`), generates a step-by-step plan, and pauses at **Gate 1** (`[y/N]`) before switching to `BUILD` mode.
-- **`/build [task]` (Implementation Mode)**: Enables file writes, exact-match diffs (`edit_file`), and command execution. Press **`Ctrl+P`** anytime in interactive mode to toggle `PLAN` / `BUILD`.
+- **`/build [task]` (Implementation Mode)**: Enables file writes, exact-match diffs (`edit_file`), and command execution. Press **`Ctrl+P`** anytime in interactive mode to cycle `PLAN` → `BUILD` → `SYSTEM DESIGN`.
 - **`/access` (Permission Modes)**:
   1. **Ask (`Y/N`)** *(default)* — Prompts `[y/N]` before high-risk/privileged commands or writes outside the workspace.
   2. **Auto Pilot** — Executes generated commands directly without `[y/N]` prompts.

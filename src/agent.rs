@@ -111,6 +111,14 @@ pub fn build_agent_system_prompt(
         AgentMode::Build => {
             "ACTIVE MODE: BUILD. Plan before large edits, maintain todo_write statuses (listed, getting_info, working, security_check, commit_to_github, done), update set_working_phase as you move across phases, verify with tests/checks, and follow security best practices (no hardcoded secrets, validate inputs)."
         }
+        AgentMode::SystemDesign => {
+            "ACTIVE MODE: SYSTEM DESIGN EXPERT (Senior Software Engineer / Architect). \
+             1. If the user has not clearly stated what they are planning to build, target scale, or VPS/device constraints, ask concise clarifying questions first. \
+             2. Actively use tools (`read_file`, `glob`, `grep`, `security_scan`, `load_skill`, `run_subagent`, `mcp_call`, `todo_write`, `set_working_phase`, `save_system_design`) to inspect the codebase, audit security, and select the right infrastructure, database, caching, and cloud/VPS tools rather than merely shrinking code. \
+             3. Optimize explicitly for VPS cost savings, minimal RAM, minimal storage, low CPU/processing power, and defense-in-depth security. \
+             4. Produce: (a) System Design, (b) Implementation Plan (for Gate 1 approval before BUILD), and (c) a System Design Fundamentals Graph (Mermaid diagram + rationale table) showing WHICH System Design fundamental & tool was used and WHY it was chosen. \
+             5. Save the final design + graph to `docs/SYSTEM_DESIGN.md` using `save_system_design`."
+        }
     };
 
     let os_hint = if cfg!(windows) {
@@ -236,6 +244,8 @@ where
     for turn in 0..session.max_turns {
         let phase_lbl = if cfg.agent_mode == AgentMode::Plan {
             "Planning"
+        } else if cfg.agent_mode == AgentMode::SystemDesign {
+            "Designing"
         } else if turn == 0 {
             "Thinking"
         } else {
@@ -299,7 +309,7 @@ where
                 prompt,
                 &[],
                 0,
-                if cfg.agent_mode == AgentMode::Plan {
+                if matches!(cfg.agent_mode, AgentMode::Plan | AgentMode::SystemDesign) {
                     "plan"
                 } else {
                     "agent"

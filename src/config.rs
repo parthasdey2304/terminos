@@ -74,6 +74,7 @@ pub enum AgentMode {
     Plan,
     #[default]
     Build,
+    SystemDesign,
 }
 
 impl AgentMode {
@@ -81,13 +82,15 @@ impl AgentMode {
         match self {
             AgentMode::Plan => "PLAN",
             AgentMode::Build => "BUILD",
+            AgentMode::SystemDesign => "SYSTEM DESIGN",
         }
     }
 
     pub fn toggle(self) -> Self {
         match self {
             AgentMode::Plan => AgentMode::Build,
-            AgentMode::Build => AgentMode::Plan,
+            AgentMode::Build => AgentMode::SystemDesign,
+            AgentMode::SystemDesign => AgentMode::Plan,
         }
     }
 }
@@ -572,6 +575,11 @@ mod tests {
         assert_eq!(UiMode::from_str_loose("minimal"), Some(UiMode::Minimal));
         assert_eq!(UiMode::from_str_loose("split"), Some(UiMode::Split));
         assert_eq!(UiMode::from_str_loose("custom"), Some(UiMode::Custom));
+
+        assert_eq!(AgentMode::Plan.toggle(), AgentMode::Build);
+        assert_eq!(AgentMode::Build.toggle(), AgentMode::SystemDesign);
+        assert_eq!(AgentMode::SystemDesign.toggle(), AgentMode::Plan);
+        assert_eq!(AgentMode::SystemDesign.display_name(), "SYSTEM DESIGN");
 
         let legacy = r#"{"active_model":"gemini-3.8-flash","model_limits":{}}"#;
         let mut parsed: Config = serde_json::from_str(legacy).unwrap();

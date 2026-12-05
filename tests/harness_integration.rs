@@ -291,3 +291,86 @@ fn test_ecc_discovery_mcp_security_scan_and_eval_commands() {
     let mcp_list = ws.cmd().args(["/mcp", "list"]).output().unwrap();
     assert!(String::from_utf8_lossy(&mcp_list.stdout).contains("docs"));
 }
+
+#[test]
+fn test_system_design_workflow_asks_and_generates_design_with_security_scan_and_graph() {
+    let ws = HarnessWorkspace::new("sys_design");
+    fs::write(ws.cwd.join("main.rs"), "fn main() { println!(\"ok\"); }\n").unwrap();
+
+    // 1. Without an idea in non-TTY, it asks what we are planning to build
+    let ask_out = ws.cmd().arg("/system-design").output().unwrap();
+    assert!(ask_out.status.success());
+    let ask_txt = String::from_utf8_lossy(&ask_out.stdout);
+    assert!(ask_txt.contains("What are you planning to build?"));
+
+    // 2. With an idea + mock LLM, it runs /security-scan, uses security_scan & save_system_design, and outputs Fundamentals Graph
+    let server = MockAgentServer::start(vec![
+        json!({
+            "choices": [{
+                "finish_reason": "tool_calls",
+                "message": {
+                    "content": null,
+                    "tool_calls": [
+                        {
+                            "id": "call_sec",
+                            "type": "function",
+                            "function": {
+                                "name": "security_scan",
+                                "arguments": "{}"
+                            }
+                        },
+                        {
+                            "id": "call_save",
+                            "type": "function",
+                            "function": {
+                                "name": "save_system_design",
+                                "arguments": "{\"filename\":\"SYSTEM_DESIGN.md\",\"content\":\"# System Design\\n\\n## System Design Fundamentals Graph\\n```mermaid\\nflowchart LR\\n  Rust[Low-RAM Rust Core] --> Cost[Saves VPS RAM & Cost]\\n```\\n\"}"
+                            }
+                        }
+                    ]
+                }
+            }],
+            "usage": { "total_tokens": 210 }
+        }),
+        json!({
+            "choices": [{
+                "finish_reason": "stop",
+                "message": {
+                    "content": "System Design & Fundamentals Graph saved to docs/SYSTEM_DESIGN.md."
+                }
+            }],
+            "usage": { "total_tokens": 80 }
+        }),
+    ]);
+
+    assert!(ws
+        .cmd()
+        .args(["/connect", "custom_ai test-key-1234"])
+        .output()
+        .unwrap()
+        .status
+        .success());
+    assert!(ws
+        .cmd()
+        .args([
+            "/model",
+            &format!("add custom_ai sd-model {}", server.base_url)
+        ])
+        .output()
+        .unwrap()
+        .status
+        .success());
+
+    let sd_out = ws
+        .cmd()
+        .args(["/system-design", "Low-RAM URL shortener on a 512MB VPS"])
+        .output()
+        .unwrap();
+    assert!(sd_out.status.success());
+    let sd_txt = String::from_utf8_lossy(&sd_out.stdout);
+    assert!(sd_txt.contains("Zero-Skip Security Audit (/security-scan)"));
+    assert!(sd_txt.contains("SYSTEM_DESIGN.md"));
+    assert!(ws.cwd.join("docs").join("SYSTEM_DESIGN.md").is_file());
+    let saved = fs::read_to_string(ws.cwd.join("docs").join("SYSTEM_DESIGN.md")).unwrap();
+    assert!(saved.contains("System Design Fundamentals Graph"));
+}

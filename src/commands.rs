@@ -307,11 +307,16 @@ pub fn run_harness_agent(
         observer.captured_lines.push(msg);
     }
 
-    // Gate 1: In PLAN mode, ask user whether to switch to BUILD and execute
-    if cfg.agent_mode == AgentMode::Plan && io::stdin().is_terminal() {
+    // Gate 1: In PLAN or SYSTEM DESIGN mode, ask user whether to switch to BUILD and execute
+    if matches!(cfg.agent_mode, AgentMode::Plan | AgentMode::SystemDesign)
+        && io::stdin().is_terminal()
+    {
+        let from_lbl = cfg.agent_mode.display_name();
         eprint!(
             "{}",
-            p.amber("[GATE 1] Switch from PLAN to BUILD mode and execute this plan? [y/N]: ")
+            p.amber(&format!(
+                "[GATE 1] Switch from {from_lbl} to BUILD mode and execute this plan? [y/N]: "
+            ))
         );
         let _ = io::stderr().flush();
         let mut ans = String::new();
@@ -1193,6 +1198,76 @@ pub fn run_build_fix_quick(p: &Palette, cwd: &Path) -> Vec<String> {
     out
 }
 
+pub fn run_system_design_workflow(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &mut MemoryStore,
+    session: &mut AgentSession,
+    cwd: &mut PathBuf,
+    session_log: &str,
+    raw_idea: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    cfg.agent_mode = AgentMode::SystemDesign;
+    let _ = save_config(cfg);
+
+    let mode_notice = p.steel_bold(
+        "✓ Agent mode: SYSTEM DESIGN (Senior System Design Expert — low-cost, low-RAM, secure)",
+    );
+    println!("{mode_notice}");
+    out.push(mode_notice);
+
+    let mut idea = raw_idea.trim().to_string();
+    if idea.is_empty() {
+        let ask_q = p.cyan_cmd(
+            "? What are you planning to build? (Describe your app, target users, and VPS/device constraints):",
+        );
+        println!("{ask_q}");
+        out.push(ask_q);
+        if io::stdin().is_terminal() {
+            eprint!("  {} ", p.silver("›"));
+            let _ = io::stderr().flush();
+            let mut line = String::new();
+            if io::stdin().lock().read_line(&mut line).is_ok() {
+                idea = line.trim().to_string();
+            }
+        }
+    }
+
+    if idea.is_empty() {
+        let tip = p.amber(
+            "  Provide your project idea (e.g. `/system-design multi-tenant SaaS API on a 1GB VPS`) to run the security scan and generate the System Design + Fundamentals Graph.",
+        );
+        println!("{tip}");
+        out.push(tip);
+        return out;
+    }
+
+    // Run zero-skip security scan first so findings feed directly into the system design
+    let sec_lines = handle_security_scan_cmd(p, cwd);
+    let sec_summary = sec_lines.join("\n");
+    out.extend(sec_lines);
+
+    let design_prompt = format!(
+        "[SYSTEM DESIGN EXPERT WORKFLOW]\n\
+         Project to build: {idea}\n\n\
+         PRE-DESIGN SECURITY SCAN (/security-scan):\n{sec_summary}\n\n\
+         INSTRUCTIONS:\n\
+         1. Use `todo_write` and `set_working_phase` to track your design steps.\n\
+         2. Actively use tools (`glob`, `grep`, `read_file`, `security_scan`, `load_skill`, `run_subagent`, `mcp_call`) to inspect the workspace, consult relevant skills/MCPs, and select the right tools/databases/caching/cloud primitives (not just shrinking code).\n\
+         3. Design a production-grade System Design + Implementation Plan optimized for:\n\
+            - Minimal VPS / device cost\n\
+            - Minimal RAM, Storage, and CPU/Processing Power\n\
+            - Defense-in-depth Security (mitigating any `/security-scan` findings)\n\
+         4. Include a **System Design Fundamentals Graph** (Mermaid `flowchart` + rationale table) explicitly showing WHICH System Design fundamentals & tools were used and WHY each was chosen.\n\
+         5. Save the complete document to `docs/SYSTEM_DESIGN.md` using `save_system_design`."
+    );
+
+    let agent_lines = run_harness_agent(p, cfg, store, session, cwd, session_log, &design_prompt);
+    out.extend(agent_lines);
+    out
+}
+
 pub fn print_help_multi(p: &Palette) {
     let title = if cfg!(windows) {
         "terminOS — Low-RAM Rust Agentic Harness (Windows Native)"
@@ -1202,7 +1277,10 @@ pub fn print_help_multi(p: &Palette) {
     println!("{}", p.steel_bold(title));
     println!("Modes & UI:");
     println!("  /plan [task]          Switch to PLAN mode (read-only + Gate 1 approval)");
-    println!("  /build [task]         Switch to BUILD mode (Ctrl+P toggles PLAN/BUILD)");
+    println!(
+        "  /build [task]         Switch to BUILD mode (Ctrl+P cycles PLAN/BUILD/SYSTEM DESIGN)"
+    );
+    println!("  /system-design [idea] System Design Expert: intake -> /security-scan -> low-cost/RAM design + graph");
     println!("  /ui [mode|template]   Switch UI: opencode | minimal | split | custom | template");
     println!("  /model [choice|add]   Choose or add models (Gemini, Anthropic, OpenAI, Custom)");
     println!("  /connect [provider]   Save per-provider API key securely (chmod 600)");
