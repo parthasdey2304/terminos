@@ -539,8 +539,9 @@ pub fn compute_dock_geometry(
     let input_h = visible_input_rows.clamp(1, 6);
     let pad_top = if rows >= 10 { 1 } else { 0 };
     let pad_mid = if rows >= 14 { 1 } else { 0 };
+    let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
     let pad_below = if rows >= 14 { 1 } else { 0 };
-    let dock_h = pad_top + input_h + pad_mid + 1 + pad_below + 1; // + meta bar + bottom footer bar
+    let dock_h = pad_top + input_h + pad_mid + 1 + pad_box_bottom + pad_below + 1; // + meta bar + bottom footer bar
     let scroll_bottom = rows.saturating_sub(dock_h).max(2);
     let composer_top = scroll_bottom + 1;
     (pad_top, input_h, scroll_bottom, composer_top)
@@ -2123,8 +2124,10 @@ fn redraw_stock_dock_screen(
     }
 
     let pad_mid = if rows >= 14 { 1 } else { 0 };
+    let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
     let pad_below = if rows >= 14 { 1 } else { 0 };
-    let meta_row = (input_first_row + input_h + pad_mid).min(rows.saturating_sub(1 + pad_below));
+    let meta_row = (input_first_row + input_h + pad_mid)
+        .min(rows.saturating_sub(1 + pad_box_bottom + pad_below));
     for r in (input_first_row + input_h)..meta_row {
         let spaces = " ".repeat(box_w.saturating_sub(1));
         out.push_str(&format!(
@@ -2136,7 +2139,14 @@ fn redraw_stock_dock_screen(
     out.push_str(&format!(
         "\x1b[{meta_row};1H\x1b[2K\x1b[{meta_row};{left_col}H{meta_rendered}"
     ));
-    for r in (meta_row + 1)..rows {
+    let box_end_row = (meta_row + pad_box_bottom).min(rows.saturating_sub(1));
+    for r in (meta_row + 1)..=box_end_row {
+        let spaces = " ".repeat(box_w.saturating_sub(1));
+        out.push_str(&format!(
+            "\x1b[{r};1H\x1b[2K\x1b[{r};{left_col}H{bg}{bar}{spaces}{rst}"
+        ));
+    }
+    for r in (box_end_row + 1)..rows {
         out.push_str(&format!("\x1b[{r};1H\x1b[2K"));
     }
 
@@ -3072,7 +3082,7 @@ mod tests {
         assert_eq!(pad_top, 1);
         assert_eq!(input_h, 2);
         assert_eq!(scroll_bottom + 1, composer_top);
-        assert_eq!(composer_top, 29);
+        assert_eq!(composer_top, 28);
 
         let (box_top, shown) = compute_upward_overlay_rows(composer_top, 12);
         assert!(box_top >= 1);
