@@ -1,7 +1,7 @@
 {
   "Cargo.toml": {
-    "mtime": 1796624608.0094852,
-    "seen": 1796624679.9032793,
+    "mtime": 1796624741.1591542,
+    "seen": 1796625179.7092152,
     "ast_hash": "7da7560f6da180aefbe864a0e5cb05cf",
     "semantic_hash": ""
   },
@@ -36,8 +36,8 @@
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796624081.2198534,
-    "seen": 1796624679.9033105,
+    "mtime": 1796624741.1828356,
+    "seen": 1796625179.7092562,
     "ast_hash": "56373769af5065a028c372e1073db997",
     "semantic_hash": ""
   },
@@ -66,8 +66,8 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796624081.381904,
-    "seen": 1796624679.9033296,
+    "mtime": 1796624741.1926236,
+    "seen": 1796625179.7092772,
     "ast_hash": "aa9a8077ed2f796eeac71af76926cdcc",
     "semantic_hash": ""
   },
@@ -78,8 +78,8 @@
     "semantic_hash": "b5d184b89143ae3d33a10fe659a40d32"
   },
   "tests/cli_integration.rs": {
-    "mtime": 1796624269.1163652,
-    "seen": 1796624679.9033327,
+    "mtime": 1796624741.19491,
+    "seen": 1796625179.709281,
     "ast_hash": "1d8031179ceee95654354ea0ecbaeb1a",
     "semantic_hash": ""
   },
@@ -96,15 +96,15 @@
     "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796624081.9481435,
-    "seen": 1796624679.9033287,
+    "mtime": 1796624741.1908736,
+    "seen": 1796625179.7092762,
     "ast_hash": "dc4ae5202129d8ddb68ad0619740ba07",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796133489.481644,
-    "seen": 1796474987.6862648,
-    "ast_hash": "6b6fd3d823279c08fb827a5524cc094a",
+    "mtime": 1796625039.214432,
+    "seen": 1796625179.7092059,
+    "ast_hash": "01ad941fed2203ba17d57f7adbf0a9dd",
     "semantic_hash": ""
   },
   "packaging/apt/add-repo.sh": {
@@ -193,8 +193,8 @@
     "semantic_hash": ""
   },
   "src/commands.rs": {
-    "mtime": 1796624081.572866,
-    "seen": 1796624679.9032993,
+    "mtime": 1796624741.180661,
+    "seen": 1796625179.7092435,
     "ast_hash": "13df92427edd46273603cafa80dcc509",
     "semantic_hash": ""
   },
@@ -241,8 +241,8 @@
     "semantic_hash": ""
   },
   "src/theme.rs": {
-    "mtime": 1796624081.7510426,
-    "seen": 1796624679.9033265,
+    "mtime": 1796624741.1879475,
+    "seen": 1796625179.7092738,
     "ast_hash": "bf7f3b6e3e1cc145c6e7b70f6f1caed8",
     "semantic_hash": ""
   },
@@ -253,8 +253,8 @@
     "semantic_hash": ""
   },
   "tests/harness_integration.rs": {
-    "mtime": 1796624315.576517,
-    "seen": 1796624679.9033337,
+    "mtime": 1796624741.1960034,
+    "seen": 1796625179.7092824,
     "ast_hash": "dbbd29a1fbd22073d0f7bae28fbfeb82",
     "semantic_hash": ""
   },
@@ -265,15 +265,15 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796033794.333546,
-    "seen": 1796474987.6862648,
-    "ast_hash": "c99ed070d2a058bf68a6cbaf67f5b059",
+    "mtime": 1796625010.9009066,
+    "seen": 1796625179.7092865,
+    "ast_hash": "0afc0ae5ff871a4cac1d63d6eec6cb49",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796476574.4343524,
-    "seen": 1796478916.0072155,
-    "ast_hash": "6ac01cda57d0b9d01b0a579d88da7fe3",
+    "mtime": 1796625011.1238725,
+    "seen": 1796625179.7092876,
+    "ast_hash": "6967f5c730103084dc09f7bd5b6811bc",
     "semantic_hash": ""
   },
   "packaging/apt/README.md": {
@@ -307,9 +307,27 @@
     "semantic_hash": ""
   },
   "src/markdown.rs": {
-    "mtime": 1796624210.6086402,
-    "seen": 1796624679.9033122,
+    "mtime": 1796624741.185046,
+    "seen": 1796625179.7092574,
     "ast_hash": "9cd892133182b720f1a4eef4b3796980",
+    "semantic_hash": ""
+  },
+  "pages-site/styles.css": {
+    "mtime": 1796625038.50094,
+    "seen": 1796625179.70924,
+    "ast_hash": "37c926a139b6e9b67159ba58242dd09f",
+    "semantic_hash": ""
+  },
+  "pages-site/index.html": {
+    "mtime": 1796625038.72554,
+    "seen": 1796625179.7092927,
+    "ast_hash": "5bc67c61f418282603d08c8c0adda2ba",
+    "semantic_hash": ""
+  },
+  "pages-site/releases.html": {
+    "mtime": 1796625038.9988446,
+    "seen": 1796625179.7092938,
+    "ast_hash": "7ac4293721307d3e1cbced06f5f6c536",
     "semantic_hash": ""
   }
 }
