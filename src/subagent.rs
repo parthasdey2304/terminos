@@ -4,9 +4,10 @@ use crate::ecc::load_ecc_item_body;
 use crate::executor;
 use crate::memory::MemoryStore;
 use crate::models::{resolve_model_choice_with_custom, ResolvedModel};
-use crate::provider::ToolSpec;
+use crate::provider::{ChatMessage, ToolSpec};
 use crate::tools::{execute_builtin_tool, AgentProgress, ToolOutcome};
 use serde_json::{json, Value};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -31,13 +32,17 @@ pub struct SubagentTab {
     pub id: usize,
     pub name: String,
     pub role: String,
+    pub model_id: String,
     pub model_name: String,
+    pub allow_writes: bool,
     pub parent_name: Option<String>,
     pub status: SubagentStatus,
     pub rpm_used: u32,
     pub rpm_limit: u32,
     pub lines: Vec<String>,
     pub scroll_offset: usize,
+    pub pending_inputs: VecDeque<String>,
+    pub session_messages: Vec<ChatMessage>,
 }
 
 impl SubagentTab {
@@ -122,6 +127,13 @@ pub struct SubagentHub {
     pub pane_open: bool,
     pub split_pct: u16,
     pub dragging_divider: bool,
+    pub right_input_focused: bool,
+    pub right_input_buf: String,
+    pub right_input_cursor: usize,
+    pub right_input_rows: Option<(usize, usize)>,
+    pub left_composer_rows: Option<(usize, usize)>,
+    pub left_draft_carry: String,
+    pub queued_left_prompts: VecDeque<String>,
     pub tab_hitboxes: Vec<(usize, usize, usize)>,
     pub close_hitbox: Option<(usize, usize)>,
     pub next_seq: usize,
@@ -136,6 +148,13 @@ impl Default for SubagentHub {
             pane_open: false,
             split_pct: 50,
             dragging_divider: false,
+            right_input_focused: false,
+            right_input_buf: String::new(),
+            right_input_cursor: 0,
+            right_input_rows: None,
+            left_composer_rows: None,
+            left_draft_carry: String::new(),
+            queued_left_prompts: VecDeque::new(),
             tab_hitboxes: Vec::new(),
             close_hitbox: None,
             next_seq: 0,
@@ -168,11 +187,14 @@ impl SubagentHub {
         })
     }
 
-    pub fn spawn_tab(
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_tab_with_model(
         &mut self,
         requested_name: Option<&str>,
         role: &str,
+        model_id: &str,
         model_name: &str,
+        allow_writes: bool,
         parent_name: Option<&str>,
         rpm_limit: u32,
         task: &str,
@@ -206,13 +228,17 @@ impl SubagentHub {
             id,
             name: name.clone(),
             role: role.to_string(),
+            model_id: model_id.to_string(),
             model_name: model_name.to_string(),
+            allow_writes,
             parent_name: parent_name.map(|s| s.to_string()),
             status: SubagentStatus::Running,
             rpm_used: 0,
             rpm_limit,
             lines: Vec::new(),
             scroll_offset: 0,
+            pending_inputs: VecDeque::new(),
+            session_messages: Vec::new(),
         };
         if let Some(p) = parent_name {
             tab.push_line(format!("↳ Spawned by [{p}] · model: {model_name}"));
@@ -232,6 +258,74 @@ impl SubagentHub {
         self.pane_open = true;
         self.version += 1;
         (id, name)
+    }
+
+    #[cfg(test)]
+    pub fn spawn_tab(
+        &mut self,
+        requested_name: Option<&str>,
+        role: &str,
+        model_name: &str,
+        parent_name: Option<&str>,
+        rpm_limit: u32,
+        task: &str,
+    ) -> (usize, String) {
+        self.spawn_tab_with_model(
+            requested_name,
+            role,
+            "",
+            model_name,
+            false,
+            parent_name,
+            rpm_limit,
+            task,
+        )
+    }
+
+    pub fn submit_right_input(&mut self) -> Option<(usize, String, String, bool)> {
+        let msg = self.right_input_buf.trim().to_string();
+        if msg.is_empty() {
+            return None;
+        }
+        self.right_input_buf.clear();
+        self.right_input_cursor = 0;
+        let tab = self.tabs.get_mut(self.active_tab)?;
+        let tab_id = tab.id;
+        let tab_name = tab.name.clone();
+        let is_running = matches!(
+            tab.status,
+            SubagentStatus::Running | SubagentStatus::WaitingLimit { .. }
+        );
+        tab.push_line(String::new());
+        tab.push_line(format!("you> {msg}"));
+        if is_running {
+            tab.pending_inputs.push_back(msg.clone());
+        }
+        self.version += 1;
+        Some((tab_id, tab_name, msg, is_running))
+    }
+
+    pub fn running_summary(&self) -> Vec<(String, String, u32, u32)> {
+        self.tabs
+            .iter()
+            .filter(|t| {
+                matches!(
+                    t.status,
+                    SubagentStatus::Running | SubagentStatus::WaitingLimit { .. }
+                )
+            })
+            .map(|t| {
+                let st = match &t.status {
+                    SubagentStatus::WaitingLimit {
+                        rpm_used,
+                        rpm_limit,
+                        wait_secs,
+                    } => format!("waiting {wait_secs}s ({rpm_used}/{rpm_limit} RPM)"),
+                    _ => format!("{} ({})", t.role, t.model_name),
+                };
+                (t.name.clone(), st, t.rpm_used, t.rpm_limit)
+            })
+            .collect()
     }
 
     pub fn append_line_by_id(&mut self, id: usize, line: &str) {
@@ -398,6 +492,7 @@ impl SubagentHub {
                     if col >= c0 && col <= c1 {
                         self.pane_open = false;
                         self.dragging_divider = false;
+                        self.right_input_focused = false;
                         self.version += 1;
                         return MouseSplitAction::Redraw;
                     }
@@ -410,6 +505,23 @@ impl SubagentHub {
                             return MouseSplitAction::Redraw;
                         }
                         return MouseSplitAction::None;
+                    }
+                }
+            }
+            if col >= layout.right_start_col {
+                if let Some((r0, r1)) = self.right_input_rows {
+                    if row >= r0 && row <= r1 {
+                        self.right_input_focused = true;
+                        self.version += 1;
+                        return MouseSplitAction::Redraw;
+                    }
+                }
+            } else if col <= layout.left_cols {
+                if let Some((r0, r1)) = self.left_composer_rows {
+                    if row >= r0 && row <= r1 && self.right_input_focused {
+                        self.right_input_focused = false;
+                        self.version += 1;
+                        return MouseSplitAction::Redraw;
                     }
                 }
             }
@@ -466,6 +578,19 @@ struct HubSubagentObserver {
 }
 
 impl AgentObserver for HubSubagentObserver {
+    fn take_followups(&mut self) -> Vec<String> {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tab) = h.tabs.iter_mut().find(|t| t.id == self.tab_id) {
+            let drained: Vec<String> = tab.pending_inputs.drain(..).collect();
+            if !drained.is_empty() {
+                h.version += 1;
+            }
+            drained
+        } else {
+            Vec::new()
+        }
+    }
+
     fn on_event(&mut self, event: AgentEvent<'_>, _progress: &AgentProgress) {
         let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
         match event {
@@ -627,6 +752,133 @@ pub fn run_subagent_task(
     run_subagent_task_nested(&req, parent_cfg, model, store, cwd, None, 0)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn execute_subagent_tool(
+    name: &str,
+    args: &Value,
+    cur_cwd: &Path,
+    progress: &mut AgentProgress,
+    tab_id: usize,
+    tab_name: &str,
+    depth: usize,
+    sub_cfg: &Config,
+    sub_model: &ResolvedModel,
+    db_path: &Path,
+) -> Option<ToolOutcome> {
+    match name {
+        "load_skill" => {
+            let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("skill");
+            let item_name = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            match open_subagent_store(db_path) {
+                Ok(ro) => match load_ecc_item_body(&ro, kind, item_name)
+                    .or_else(|_| load_ecc_item_body(&ro, "workflow", item_name))
+                    .or_else(|_| load_ecc_item_body(&ro, "rule", item_name))
+                    .or_else(|_| load_ecc_item_body(&ro, "agent", item_name))
+                {
+                    Ok(body) => Some(ToolOutcome::ok(body)),
+                    Err(e) => Some(ToolOutcome::err(e)),
+                },
+                Err(e) => Some(ToolOutcome::err(e)),
+            }
+        }
+        "run_command" => {
+            let cmd = args.get("command").and_then(|v| v.as_str()).unwrap_or("");
+            if sub_cfg.agent_mode == AgentMode::Plan {
+                return Some(ToolOutcome::err(
+                    "PLAN mode (read-only): run_command is disabled.",
+                ));
+            }
+            if let crate::safety::RiskLevel::HighRisk(reasons) =
+                crate::safety::assess_command(cmd, cur_cwd)
+            {
+                return Some(ToolOutcome::err(format!(
+                    "Subagent blocked high-risk command ({}) without interactive approval.",
+                    reasons.join("; ")
+                )));
+            }
+            match executor::run_command_silent_captured(cmd, cur_cwd) {
+                Ok(er) => {
+                    let mut combined = er.stdout;
+                    if !er.stderr.trim().is_empty() {
+                        if !combined.is_empty() {
+                            combined.push('\n');
+                        }
+                        combined.push_str(&er.stderr);
+                    }
+                    if combined.trim().is_empty() {
+                        combined = format!("(exit code {})", er.exit_code);
+                    }
+                    Some(ToolOutcome {
+                        output: combined,
+                        is_error: er.exit_code != 0,
+                        diff_lines: Vec::new(),
+                        touched_file: None,
+                    })
+                }
+                Err(e) => Some(ToolOutcome::err(format!("spawn failed: {e}"))),
+            }
+        }
+        "run_subagent" if depth < MAX_SUBAGENT_DEPTH => {
+            let child_req = parse_subagent_req(args);
+            let child_label = child_req
+                .name
+                .clone()
+                .unwrap_or_else(|| child_req.role.clone());
+            {
+                let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                h.append_line_by_id(
+                    tab_id,
+                    &format!(
+                        "↳ Firing child subagent [{child_label}]: {}",
+                        child_req.task
+                    ),
+                );
+            }
+            match open_subagent_store(db_path) {
+                Ok(mut child_store) => {
+                    let mut child_cwd = cur_cwd.to_path_buf();
+                    match run_subagent_task_nested(
+                        &child_req,
+                        sub_cfg,
+                        sub_model,
+                        &mut child_store,
+                        &mut child_cwd,
+                        Some(tab_name),
+                        depth + 1,
+                    ) {
+                        Ok(out) => Some(ToolOutcome::ok(out)),
+                        Err(e) => Some(ToolOutcome::err(e)),
+                    }
+                }
+                Err(e) => Some(ToolOutcome::err(e)),
+            }
+        }
+        "spawn_subagents" if depth < MAX_SUBAGENT_DEPTH => {
+            let reqs = parse_subagent_batch(args);
+            if reqs.is_empty() {
+                return Some(ToolOutcome::err("agents array cannot be empty."));
+            }
+            {
+                let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                h.append_line_by_id(
+                    tab_id,
+                    &format!("↳ Firing {} child subagents in parallel...", reqs.len()),
+                );
+            }
+            let reports = spawn_subagents_parallel(
+                &reqs,
+                sub_cfg,
+                sub_model,
+                cur_cwd,
+                Some(tab_name),
+                depth + 1,
+            );
+            Some(ToolOutcome::ok(format_batch_reports(&reports)))
+        }
+        _ => Some(execute_builtin_tool(name, args, cur_cwd, sub_cfg, progress)),
+    }
+}
+
 pub fn run_subagent_task_nested(
     req: &SubagentRequest,
     parent_cfg: &Config,
@@ -654,10 +906,12 @@ pub fn run_subagent_task_nested(
     let limits = parent_cfg.effective_subagent_limits(&sub_model.id);
     let (tab_id, tab_name) = {
         let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
-        h.spawn_tab(
+        h.spawn_tab_with_model(
             req.name.as_deref(),
             &req.role,
+            &sub_model.id,
             &sub_model.display_name,
+            sub_cfg.agent_mode != AgentMode::Plan,
             parent_name,
             limits.rpm,
             &req.task,
@@ -703,126 +957,129 @@ pub fn run_subagent_task_nested(
          cur_cwd: &mut PathBuf,
          progress: &mut AgentProgress|
          -> Option<ToolOutcome> {
-            match name {
-                "load_skill" => {
-                    let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("skill");
-                    let item_name = args.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                    match open_subagent_store(&db_path) {
-                        Ok(ro) => match load_ecc_item_body(&ro, kind, item_name)
-                            .or_else(|_| load_ecc_item_body(&ro, "workflow", item_name))
-                            .or_else(|_| load_ecc_item_body(&ro, "rule", item_name))
-                            .or_else(|_| load_ecc_item_body(&ro, "agent", item_name))
-                        {
-                            Ok(body) => Some(ToolOutcome::ok(body)),
-                            Err(e) => Some(ToolOutcome::err(e)),
-                        },
-                        Err(e) => Some(ToolOutcome::err(e)),
-                    }
-                }
-                "run_command" => {
-                    let cmd = args.get("command").and_then(|v| v.as_str()).unwrap_or("");
-                    if cfg_clone.agent_mode == AgentMode::Plan {
-                        return Some(ToolOutcome::err(
-                            "PLAN mode (read-only): run_command is disabled.",
-                        ));
-                    }
-                    if let crate::safety::RiskLevel::HighRisk(reasons) =
-                        crate::safety::assess_command(cmd, cur_cwd)
-                    {
-                        return Some(ToolOutcome::err(format!(
-                            "Subagent blocked high-risk command ({}) without interactive approval.",
-                            reasons.join("; ")
-                        )));
-                    }
-                    match executor::run_command_silent_captured(cmd, cur_cwd) {
-                        Ok(er) => {
-                            let mut combined = er.stdout;
-                            if !er.stderr.trim().is_empty() {
-                                if !combined.is_empty() {
-                                    combined.push('\n');
-                                }
-                                combined.push_str(&er.stderr);
-                            }
-                            if combined.trim().is_empty() {
-                                combined = format!("(exit code {})", er.exit_code);
-                            }
-                            Some(ToolOutcome {
-                                output: combined,
-                                is_error: er.exit_code != 0,
-                                diff_lines: Vec::new(),
-                                touched_file: None,
-                            })
-                        }
-                        Err(e) => Some(ToolOutcome::err(format!("spawn failed: {e}"))),
-                    }
-                }
-                "run_subagent" if depth < MAX_SUBAGENT_DEPTH => {
-                    let child_req = parse_subagent_req(args);
-                    let child_label = child_req
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| child_req.role.clone());
-                    {
-                        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
-                        h.append_line_by_id(
-                            tab_id,
-                            &format!(
-                                "↳ Firing child subagent [{child_label}]: {}",
-                                child_req.task
-                            ),
-                        );
-                    }
-                    match open_subagent_store(&db_path) {
-                        Ok(mut child_store) => {
-                            let mut child_cwd = cur_cwd.clone();
-                            match run_subagent_task_nested(
-                                &child_req,
-                                &cfg_clone,
-                                &model_clone,
-                                &mut child_store,
-                                &mut child_cwd,
-                                Some(&name_clone),
-                                depth + 1,
-                            ) {
-                                Ok(out) => Some(ToolOutcome::ok(out)),
-                                Err(e) => Some(ToolOutcome::err(e)),
-                            }
-                        }
-                        Err(e) => Some(ToolOutcome::err(e)),
-                    }
-                }
-                "spawn_subagents" if depth < MAX_SUBAGENT_DEPTH => {
-                    let reqs = parse_subagent_batch(args);
-                    if reqs.is_empty() {
-                        return Some(ToolOutcome::err("agents array cannot be empty."));
-                    }
-                    {
-                        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
-                        h.append_line_by_id(
-                            tab_id,
-                            &format!("↳ Firing {} child subagents in parallel...", reqs.len()),
-                        );
-                    }
-                    let reports = spawn_subagents_parallel(
-                        &reqs,
-                        &cfg_clone,
-                        &model_clone,
-                        cur_cwd,
-                        Some(&name_clone),
-                        depth + 1,
-                    );
-                    Some(ToolOutcome::ok(format_batch_reports(&reports)))
-                }
-                _ => Some(execute_builtin_tool(
-                    name, args, cur_cwd, &cfg_clone, progress,
-                )),
-            }
+            execute_subagent_tool(
+                name,
+                args,
+                cur_cwd,
+                progress,
+                tab_id,
+                &name_clone,
+                depth,
+                &cfg_clone,
+                &model_clone,
+                &db_path,
+            )
         },
         &mut obs,
         &scoped_prompt,
     );
 
     let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(tab) = h.tabs.iter_mut().find(|t| t.id == tab_id) {
+        tab.session_messages = sub_session.messages;
+    }
+    match &res {
+        Ok(_) => h.set_status_by_id(tab_id, SubagentStatus::Done),
+        Err(err) => {
+            h.append_line_by_id(tab_id, &format!("[failed] {err}"));
+            h.set_status_by_id(tab_id, SubagentStatus::Failed);
+        }
+    }
+    res
+}
+
+pub fn continue_subagent_tab(
+    tab_idx: usize,
+    followup: &str,
+    parent_cfg: &Config,
+    fallback_model: &ResolvedModel,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+) -> Result<String, String> {
+    let (tab_id, tab_name, role, model_id, allow_writes, saved_msgs) = {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        let data = {
+            let Some(tab) = h.tabs.get_mut(tab_idx) else {
+                return Err("Subagent tab not found".to_string());
+            };
+            tab.status = SubagentStatus::Running;
+            (
+                tab.id,
+                tab.name.clone(),
+                tab.role.clone(),
+                tab.model_id.clone(),
+                tab.allow_writes,
+                tab.session_messages.clone(),
+            )
+        };
+        h.version += 1;
+        data
+    };
+
+    let sub_model = if !model_id.is_empty() {
+        resolve_model_choice_with_custom(&model_id, &parent_cfg.custom_models)
+            .unwrap_or_else(|| fallback_model.clone())
+    } else {
+        fallback_model.clone()
+    };
+
+    let mut sub_cfg = parent_cfg.clone();
+    sub_cfg.active_model = sub_model.id.clone();
+    sub_cfg.active_provider = sub_model.provider_id.clone();
+    sub_cfg.agent_mode = if allow_writes && parent_cfg.agent_mode != AgentMode::Plan {
+        AgentMode::Build
+    } else {
+        AgentMode::Plan
+    };
+
+    let limits = parent_cfg.effective_subagent_limits(&sub_model.id);
+    let mut sub_session = AgentSession::new();
+    sub_session.messages = saved_msgs;
+    sub_session.max_turns = 8;
+    sub_session.max_history_chars = 16_000;
+    let mut obs = HubSubagentObserver { tab_id };
+    let extra = subagent_extra_tools(0);
+    let cfg_clone = sub_cfg.clone();
+    let model_clone = sub_model.clone();
+    let name_clone = tab_name.clone();
+    let db_path = memory_db_path();
+
+    let res = run_agent_prompt_with_limits(
+        &mut sub_session,
+        &sub_cfg,
+        &sub_model,
+        Some(limits),
+        store,
+        cwd,
+        "",
+        "",
+        &extra,
+        |name: &str,
+         args: &Value,
+         cur_cwd: &mut PathBuf,
+         progress: &mut AgentProgress|
+         -> Option<ToolOutcome> {
+            execute_subagent_tool(
+                name,
+                args,
+                cur_cwd,
+                progress,
+                tab_id,
+                &name_clone,
+                0,
+                &cfg_clone,
+                &model_clone,
+                &db_path,
+            )
+        },
+        &mut obs,
+        &format!("[SUBAGENT {tab_name} ({role}) FOLLOW-UP]\n{followup}"),
+    );
+
+    let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(tab) = h.tabs.iter_mut().find(|t| t.id == tab_id) {
+        tab.session_messages = sub_session.messages;
+    }
     match &res {
         Ok(_) => h.set_status_by_id(tab_id, SubagentStatus::Done),
         Err(err) => {

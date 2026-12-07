@@ -1133,6 +1133,20 @@ fn run_interactive(
                     }
                     l
                 }
+                tui::PromptOutcome::SubagentFollowup { tab_idx, message } => {
+                    has_conversation = true;
+                    for l in commands::handle_subagent_followup(
+                        p,
+                        cfg,
+                        store,
+                        &mut session_cwd,
+                        tab_idx,
+                        &message,
+                    ) {
+                        scrollback.push_line(l);
+                    }
+                    continue;
+                }
                 tui::PromptOutcome::ToggleMode => {
                     cfg.agent_mode = cfg.agent_mode.toggle();
                     let _ = save_config(cfg);
@@ -1244,7 +1258,9 @@ fn run_interactive(
         if history.last().map(|s| s.as_str()) != Some(trimmed) {
             history.push(trimmed.to_string());
         }
-        scrollback.push_line(format!("{prompt_prefix} {trimmed}"));
+        if !(is_tty && cfg.ui_mode == UiMode::Terminos) {
+            scrollback.push_line(format!("{prompt_prefix} {trimmed}"));
+        }
 
         if trimmed.starts_with('/') && !shell_detect::is_terminal_statement(trimmed, &session_cwd) {
             let mut parts = trimmed.splitn(2, char::is_whitespace);

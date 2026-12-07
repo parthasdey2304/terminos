@@ -339,7 +339,10 @@ impl Scrollback {
         let wrap_w = cols.max(1);
         let mut total_visual = 0usize;
         for line in &self.lines {
-            total_visual += crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+            total_visual +=
+                crate::ui::expand_scrollback_line(&Palette { enabled: false }, line, wrap_w, "")
+                    .len()
+                    .max(1);
         }
         if total_visual <= avail {
             return 0;
@@ -349,7 +352,10 @@ impl Scrollback {
         let mut used = 0usize;
         let mut top_count = 0usize;
         for line in &self.lines {
-            let h = crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+            let h =
+                crate::ui::expand_scrollback_line(&Palette { enabled: false }, line, wrap_w, "")
+                    .len()
+                    .max(1);
             if used + h > top_budget && top_count > 0 {
                 break;
             }
@@ -388,7 +394,10 @@ impl Scrollback {
         let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
         let mut used_rows = 0usize;
         for line in self.lines.iter().take(end_idx).rev() {
-            let h = crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+            let h =
+                crate::ui::expand_scrollback_line(&Palette { enabled: false }, line, wrap_w, "")
+                    .len()
+                    .max(1);
             if used_rows + h > avail && used_rows > 0 {
                 break;
             }
@@ -408,6 +417,7 @@ impl Scrollback {
         scroll_bottom: usize,
         cols: usize,
         partial_width: bool,
+        accent_ansi: &str,
     ) {
         let avail_rows = scroll_bottom.max(1);
         let wrap_w = cols.max(1);
@@ -415,7 +425,7 @@ impl Scrollback {
         let mut chosen_wrapped: Vec<Vec<String>> = Vec::new();
         let mut used_rows = 0usize;
         for line in self.lines.iter().take(end_idx).rev() {
-            let wrapped = crate::markdown::wrap_ansi_line(line, wrap_w);
+            let wrapped = crate::ui::expand_scrollback_line(p, line, wrap_w, accent_ansi);
             let h = wrapped.len().max(1);
             if used_rows + h > avail_rows && !chosen_wrapped.is_empty() {
                 break;
@@ -582,6 +592,7 @@ impl Scrollback {
 
 pub enum PromptOutcome {
     Line(String),
+    SubagentFollowup { tab_idx: usize, message: String },
     ToggleMode,
     CycleRecentModel { reverse: bool },
     LeaderCmd(String),
@@ -1141,10 +1152,30 @@ pub fn read_prompt_tty(
             return read_prompt_tty_docked(p, scrollback, history, numbered_history, cwd, cfg, ctx);
         }
     }
+    if let Some(queued) = hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .queued_left_prompts
+        .pop_front()
+    {
+        if !queued.trim().is_empty() {
+            scrollback.push_line(format!(
+                "{}{}",
+                crate::ui::USER_BUBBLE_MARKER,
+                queued.trim()
+            ));
+            scrollback.push_line(String::new());
+        }
+        return PromptOutcome::Line(queued);
+    }
+
     let _guard = enter_raw();
 
-    let mut buf = String::new();
-    let mut cursor = 0usize; // char index
+    let mut buf = {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut h.left_draft_carry)
+    };
+    let mut cursor = buf.chars().count(); // char index
     let mut hist_idx: Option<usize> = None;
     let mut saved_draft = String::new();
     let mut suggest_idx = 0usize;
@@ -2239,12 +2270,15 @@ pub fn render_right_subagent_pane(
     out: &mut String,
     layout: SplitPaneLayout,
     rows: usize,
-) {
+) -> Option<(usize, usize)> {
     let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
     let right_w = layout.right_cols;
     let right_col = layout.right_start_col;
     let div_col = layout.div_col;
     let dragging = h.dragging_divider;
+    let right_focused = h.right_input_focused;
+    let right_buf = h.right_input_buf.clone();
+    let right_cur = h.right_input_cursor;
 
     // Draggable vertical divider across the entire height of the split view
     let div_ch = if dragging { '┃' } else { '│' };
@@ -2342,14 +2376,15 @@ pub fn render_right_subagent_pane(
         out.push_str(rst);
     }
 
-    let Some(active) = h.tabs.get(active_idx) else {
+    let Some(active) = h.tabs.get(active_idx).cloned() else {
+        h.right_input_rows = None;
         for r in 2..=rows {
             out.push_str(&format!(
                 "\x1b[{r};{right_col}H{blk}{}{rst}",
                 " ".repeat(right_w)
             ));
         }
-        return;
+        return None;
     };
 
     // Row 2: Active subagent status, model, parent link, RPM meter
@@ -2395,9 +2430,15 @@ pub fn render_right_subagent_pane(
         }
     }
 
-    // Rows 4..=(rows - 1): Live subagent output lines wrapped cleanly inside right_cols
+    // Reserve rows (rows - 2)..=rows when rows >= 8 for right-pane subagent input box + hint bar
+    let has_sub_input = rows >= 8;
     let body_start = 4usize;
-    let body_end = rows.saturating_sub(1).max(body_start.saturating_sub(1));
+    let body_end = if has_sub_input {
+        rows.saturating_sub(3)
+    } else {
+        rows.saturating_sub(1)
+    }
+    .max(body_start.saturating_sub(1));
     let avail_rows = body_end.saturating_sub(body_start - 1);
     if avail_rows > 0 {
         let wrap_w = right_w.saturating_sub(2).max(12);
@@ -2465,9 +2506,76 @@ pub fn render_right_subagent_pane(
         }
     }
 
+    let mut right_cursor_pos = None;
+    if has_sub_input {
+        let sep_row = rows - 2;
+        let inp_row = rows - 1;
+        h.right_input_rows = Some((sep_row, inp_row));
+
+        let sep = "─".repeat(right_w);
+        if p.enabled {
+            out.push_str(&format!(
+                "\x1b[{sep_row};{right_col}H{blk}\x1b[38;5;238m{sep}{rst}"
+            ));
+        } else {
+            out.push_str(&format!("\x1b[{sep_row};{right_col}H{sep}"));
+        }
+
+        let prompt_tag: String = format!(" {}> ", active.name.chars().take(14).collect::<String>());
+        let prompt_len = prompt_tag.chars().count();
+        let avail_inp = right_w.saturating_sub(prompt_len + 1).max(4);
+        let inp_bg = if p.enabled {
+            if right_focused {
+                "\x1b[48;5;236m"
+            } else {
+                "\x1b[48;5;234m"
+            }
+        } else {
+            ""
+        };
+        let prompt_fg = if p.enabled {
+            if right_focused {
+                "\x1b[1;38;5;44m"
+            } else {
+                "\x1b[38;5;244m"
+            }
+        } else {
+            ""
+        };
+
+        let (shown_txt, shown_cursor_off) = if right_buf.is_empty() {
+            let ph = format!("Message {}... (click or Ctrl+G)", active.name);
+            (ph.chars().take(avail_inp).collect::<String>(), 0usize)
+        } else {
+            let chars: Vec<char> = right_buf.chars().collect();
+            let cpos = right_cur.min(chars.len());
+            let start = cpos.saturating_sub(avail_inp.saturating_sub(1));
+            let slice: String = chars.iter().skip(start).take(avail_inp).collect();
+            (slice, cpos.saturating_sub(start))
+        };
+        let pad = right_w.saturating_sub(prompt_len + shown_txt.chars().count());
+        let txt_fg = if !p.enabled {
+            ""
+        } else if right_buf.is_empty() {
+            "\x1b[38;5;243m"
+        } else {
+            "\x1b[38;5;255m"
+        };
+        out.push_str(&format!(
+            "\x1b[{inp_row};{right_col}H{inp_bg}{prompt_fg}{prompt_tag}\x1b[0m{inp_bg}{txt_fg}{shown_txt}{}{rst}",
+            " ".repeat(pad)
+        ));
+        if right_focused {
+            right_cursor_pos = Some((inp_row, right_col + prompt_len + shown_cursor_off));
+        }
+    } else {
+        h.right_input_rows = None;
+    }
+
     // Final row: Right pane interactive hint bar
     if rows >= 4 {
-        let hint_raw = " drag │ resize · click tab · wheel scroll · Ctrl+] tab · Ctrl+\\ hide";
+        let hint_raw =
+            " drag │ resize · click tab/input · Ctrl+G focus · Ctrl+] tab · Ctrl+\\ hide";
         let hint_clip: String = hint_raw.chars().take(right_w).collect();
         let pad = right_w.saturating_sub(hint_clip.chars().count());
         if p.enabled {
@@ -2482,157 +2590,28 @@ pub fn render_right_subagent_pane(
             ));
         }
     }
-}
 
-pub fn render_live_split_frame(
-    p: &Palette,
-    left_lines: &[String],
-    left_scroll: usize,
-    cfg: &Config,
-    cwd: &Path,
-) {
-    let (rows, cols) = terminal_size();
-    let mut sb = Scrollback::new(left_lines.to_vec());
-    sb.scroll_offset = left_scroll.min(left_lines.len());
-    let mut out = String::with_capacity(8192);
-    out.push_str("\x1b[?2026h\x1b[?25l");
-
-    if let Some(layout) = crate::subagent::current_split_layout(cols) {
-        let left_w = layout.left_cols;
-        let scroll_bottom = rows.saturating_sub(1).max(2);
-        sb.render_stock_region_into(&mut out, p, scroll_bottom, left_w, true);
-        let footer = render_stock_footer_line(p, cwd, cfg, left_w.saturating_sub(1).max(16));
-        let f_vis = visible_char_len(&footer).min(left_w);
-        let f_pad = left_w.saturating_sub(f_vis);
-        out.push_str(&format!(
-            "\x1b[{rows};1H{footer}\x1b[0m{}",
-            " ".repeat(f_pad)
-        ));
-        render_right_subagent_pane(p, &mut out, layout, rows);
-    } else {
-        let scroll_bottom = rows.saturating_sub(1).max(2);
-        sb.render_stock_region_into(&mut out, p, scroll_bottom, cols, false);
-        let footer = render_stock_footer_line(p, cwd, cfg, cols.saturating_sub(2).max(20));
-        out.push_str(&format!("\x1b[{rows};1H\x1b[2K{footer}"));
-    }
-
-    out.push_str("\x1b[?25h\x1b[?2026l");
-    let mut stdout = io::stdout().lock();
-    let _ = stdout.write_all(out.as_bytes());
-    let _ = stdout.flush();
-}
-
-pub fn monitor_live_split_until(
-    p: &Palette,
-    left_lines: &Arc<Mutex<Vec<String>>>,
-    cfg: &Config,
-    cwd: &Path,
-    done: &AtomicBool,
-) {
-    let _guard = enter_raw();
-    let mut left_scroll = 0usize;
-    let mut last_ver = u64::MAX;
-    let mut last_left_len = usize::MAX;
-    let mut last_size = (0usize, 0usize);
-
-    loop {
-        let cur_size = terminal_size();
-        let cur_ver = hub_version();
-        let snapshot_left = left_lines.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if cur_ver != last_ver || snapshot_left.len() != last_left_len || cur_size != last_size {
-            last_ver = cur_ver;
-            last_left_len = snapshot_left.len();
-            last_size = cur_size;
-            render_live_split_frame(p, &snapshot_left, left_scroll, cfg, cwd);
-        }
-
-        if done.load(Ordering::Acquire) {
-            break;
-        }
-
-        match poll_raw_byte_timeout(50) {
-            PollByte::Byte(0x1c) => {
-                let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
-                if !h.tabs.is_empty() {
-                    h.pane_open = !h.pane_open;
-                    h.version += 1;
-                }
-            }
-            PollByte::Byte(0x1d) => {
-                hub().lock().unwrap_or_else(|e| e.into_inner()).next_tab();
-            }
-            PollByte::Byte(0x1b) => {
-                if let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(20)) {
-                    if let Some((btn, col, row, is_release)) = parse_sgr_mouse_fields(&seq) {
-                        let (rows, cols) = terminal_size();
-                        let right_vis = rows.saturating_sub(4).max(1);
-                        let action = hub()
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .handle_mouse_sgr(btn, col, row, is_release, cols, right_vis);
-                        match action {
-                            MouseSplitAction::Redraw => {
-                                last_ver = u64::MAX;
-                            }
-                            MouseSplitAction::ScrollLeftUp => {
-                                let sb = Scrollback::new(snapshot_left.clone());
-                                let vis = rows.saturating_sub(1).max(2);
-                                let max_off = sb.max_scroll_offset(vis, cols);
-                                left_scroll = (left_scroll + 3).min(max_off);
-                                last_ver = u64::MAX;
-                            }
-                            MouseSplitAction::ScrollLeftDown => {
-                                left_scroll = left_scroll.saturating_sub(3);
-                                last_ver = u64::MAX;
-                            }
-                            MouseSplitAction::None => {}
-                        }
-                    } else if seq == b"[1;3D" || seq == b"[1;5D" {
-                        hub()
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .adjust_split_pct(-4);
-                    } else if seq == b"[1;3C" || seq == b"[1;5C" {
-                        hub()
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .adjust_split_pct(4);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    let snapshot_left = left_lines.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    render_live_split_frame(p, &snapshot_left, left_scroll, cfg, cwd);
+    right_cursor_pos
 }
 
 #[allow(clippy::too_many_arguments)]
-fn redraw_stock_dock_screen_with_overlay(
+fn draw_left_composer_and_footer(
+    out: &mut String,
     p: &Palette,
-    scrollback: &Scrollback,
     buf: &str,
     cursor_chars: usize,
     cwd: &Path,
     cfg: &Config,
-    ctx: &StockDockContext<'_>,
-    suggest_idx: usize,
-    palette_open: bool,
-    palette_query: &str,
+    rpm_used: u32,
+    rpm_limit: u32,
     leader_pending: bool,
-    refresh_region: bool,
-    custom_overlay: Option<OverlaySpec<'_>>,
-) {
-    let (rows, cols) = terminal_size();
-    let split = crate::subagent::current_split_layout(cols);
-    let left_w = split.map(|s| s.left_cols).unwrap_or(cols);
-    let partial = split.is_some();
-
+    rows: usize,
+    left_w: usize,
+    partial: bool,
+) -> (usize, usize, usize, usize) {
     let geo = compute_stock_box_geometry(left_w);
     let box_w = geo.box_w.min(left_w);
     let left_col = geo.left_col;
-
     let max_input_w = box_w.saturating_sub(3).max(12);
     let comp_layout = compute_composer_lines(buf, cursor_chars, max_input_w);
     let (pad_top, input_h, scroll_bottom, composer_top) =
@@ -2646,33 +2625,8 @@ fn redraw_stock_dock_screen_with_overlay(
         }
     };
 
-    let mut out = String::with_capacity(8192);
-    out.push_str("\x1b[?2026h");
-    if !partial {
-        out.push_str(&format!("\x1b[1;{scroll_bottom}r"));
-    } else {
-        out.push_str("\x1b[r");
-    }
-
     for gap_r in (scroll_bottom + 1)..composer_top {
-        clear_row_prefix(&mut out, gap_r);
-    }
-
-    if refresh_region && !ctx.has_conversation && scrollback.is_empty() && !scrollback.is_scrolled()
-    {
-        let hero = render_centered_hero(p, scroll_bottom, left_w, &ctx.hero_info);
-        for (idx, line) in hero.iter().enumerate() {
-            let r = idx + 1;
-            if partial {
-                let vis = visible_char_len(line).min(left_w);
-                let pad = left_w.saturating_sub(vis);
-                out.push_str(&format!("\x1b[{r};1H{line}\x1b[0m{}", " ".repeat(pad)));
-            } else {
-                out.push_str(&format!("\x1b[{r};1H\x1b[2K{line}"));
-            }
-        }
-    } else if refresh_region {
-        scrollback.render_stock_region_into(&mut out, p, scroll_bottom, left_w, partial);
+        clear_row_prefix(out, gap_r);
     }
 
     let bg = if p.enabled {
@@ -2689,7 +2643,7 @@ fn redraw_stock_dock_screen_with_overlay(
 
     if pad_top > 0 {
         let spaces = " ".repeat(box_w.saturating_sub(1));
-        clear_row_prefix(&mut out, composer_top);
+        clear_row_prefix(out, composer_top);
         out.push_str(&format!(
             "\x1b[{composer_top};{left_col}H{bg}{bar}{spaces}{rst}"
         ));
@@ -2708,7 +2662,7 @@ fn redraw_stock_dock_screen_with_overlay(
             .get(win_start + slot)
             .map(|s| s.as_str())
             .unwrap_or("");
-        clear_row_prefix(&mut out, r);
+        clear_row_prefix(out, r);
         if buf.is_empty() && slot == 0 {
             let ph = "Ask anything... \"Fix broken tests\" or type /";
             let clipped_ph: String = ph.chars().take(box_w.saturating_sub(3)).collect();
@@ -2738,26 +2692,429 @@ fn redraw_stock_dock_screen_with_overlay(
         .min(rows.saturating_sub(1 + pad_box_bottom + pad_below));
     for r in (input_first_row + input_h)..meta_row {
         let spaces = " ".repeat(box_w.saturating_sub(1));
-        clear_row_prefix(&mut out, r);
+        clear_row_prefix(out, r);
         out.push_str(&format!("\x1b[{r};{left_col}H{bg}{bar}{spaces}{rst}"));
     }
     let meta_rendered =
-        render_stock_composer_meta_row(p, cfg, box_w, ctx.rpm_used, ctx.rpm_limit, leader_pending);
-    clear_row_prefix(&mut out, meta_row);
+        render_stock_composer_meta_row(p, cfg, box_w, rpm_used, rpm_limit, leader_pending);
+    clear_row_prefix(out, meta_row);
     out.push_str(&format!("\x1b[{meta_row};{left_col}H{meta_rendered}"));
     let box_end_row = (meta_row + pad_box_bottom).min(rows.saturating_sub(1));
     for r in (meta_row + 1)..=box_end_row {
         let spaces = " ".repeat(box_w.saturating_sub(1));
-        clear_row_prefix(&mut out, r);
+        clear_row_prefix(out, r);
         out.push_str(&format!("\x1b[{r};{left_col}H{bg}{bar}{spaces}{rst}"));
     }
     for r in (box_end_row + 1)..rows {
-        clear_row_prefix(&mut out, r);
+        clear_row_prefix(out, r);
+    }
+
+    {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        h.left_composer_rows = Some((composer_top, box_end_row));
     }
 
     let footer_rendered = render_stock_footer_line(p, cwd, cfg, box_w);
-    clear_row_prefix(&mut out, rows);
+    clear_row_prefix(out, rows);
     out.push_str(&format!("\x1b[{rows};{left_col}H{footer_rendered}"));
+
+    let vis_row = comp_layout.cursor_row.saturating_sub(win_start);
+    let term_cursor_row = input_first_row + vis_row;
+    let term_cursor_col =
+        (left_col + 2 + comp_layout.cursor_col).min(left_col + box_w.saturating_sub(1));
+    (
+        scroll_bottom,
+        composer_top,
+        term_cursor_row,
+        term_cursor_col,
+    )
+}
+
+fn edit_text_buffer(buf: &mut String, cursor: &mut usize, b: u8) -> bool {
+    match b {
+        0x7f | 0x08 => {
+            if *cursor > 0 {
+                let b0 = char_to_byte_idx(buf, *cursor - 1);
+                let b1 = char_to_byte_idx(buf, *cursor);
+                buf.replace_range(b0..b1, "");
+                *cursor -= 1;
+                return true;
+            }
+            false
+        }
+        0x15 => {
+            if !buf.is_empty() {
+                buf.clear();
+                *cursor = 0;
+                return true;
+            }
+            false
+        }
+        0x01 => {
+            *cursor = 0;
+            true
+        }
+        0x05 => {
+            *cursor = buf.chars().count();
+            true
+        }
+        _ if b >= 0x20 => {
+            if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
+                let byte_idx = char_to_byte_idx(buf, *cursor);
+                buf.insert(byte_idx, ch);
+                *cursor += 1;
+                return true;
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+pub fn render_live_split_frame_with_draft(
+    p: &Palette,
+    left_lines: &[String],
+    left_scroll: usize,
+    left_draft: &str,
+    left_cursor: usize,
+    cfg: &Config,
+    cwd: &Path,
+) {
+    let (rows, cols) = terminal_size();
+    let split = crate::subagent::current_split_layout(cols);
+    let left_w = split.map(|s| s.left_cols).unwrap_or(cols);
+    let partial = split.is_some();
+
+    let mut display_lines = left_lines.to_vec();
+    let running = hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .running_summary();
+    if !running.is_empty() {
+        let items: Vec<String> = running
+            .iter()
+            .map(|(n, desc, used, lim)| format!("[{n}: {desc} · {used}/{lim} RPM]"))
+            .collect();
+        display_lines.push(p.emerald(&format!(
+            "◆ [Working] Subagent activity: {}",
+            items.join(" ")
+        )));
+    }
+
+    let mut sb = Scrollback::new(display_lines);
+    sb.scroll_offset = left_scroll.min(sb.lines.len());
+    let mut out = String::with_capacity(8192);
+    out.push_str("\x1b[?2026h\x1b[?25l");
+    if partial {
+        out.push_str("\x1b[r");
+    }
+
+    let lim = cfg.limits_for(&cfg.active_resolved_model().id);
+    let (scroll_bottom, _composer_top, left_cur_row, left_cur_col) = draw_left_composer_and_footer(
+        &mut out,
+        p,
+        left_draft,
+        left_cursor,
+        cwd,
+        cfg,
+        0,
+        lim.rpm,
+        false,
+        rows,
+        left_w,
+        partial,
+    );
+    sb.render_stock_region_into(
+        &mut out,
+        p,
+        scroll_bottom,
+        left_w,
+        partial,
+        cfg.agent_mode.accent_ansi(),
+    );
+
+    let right_cur = split.and_then(|layout| render_right_subagent_pane(p, &mut out, layout, rows));
+    let (cur_r, cur_c) = right_cur.unwrap_or((left_cur_row, left_cur_col));
+    out.push_str(&format!("\x1b[{cur_r};{cur_c}H\x1b[?25h\x1b[?2026l"));
+    let mut stdout = io::stdout().lock();
+    let _ = stdout.write_all(out.as_bytes());
+    let _ = stdout.flush();
+}
+
+pub fn monitor_live_split_until(
+    p: &Palette,
+    left_lines: &Arc<Mutex<Vec<String>>>,
+    cfg: &Config,
+    cwd: &Path,
+    done: &AtomicBool,
+) {
+    let _guard = enter_raw();
+    let mut left_scroll = 0usize;
+    let mut left_draft = {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut h.left_draft_carry)
+    };
+    let mut left_cursor = left_draft.chars().count();
+    let mut last_ver = u64::MAX;
+    let mut last_left_len = usize::MAX;
+    let mut last_size = (0usize, 0usize);
+
+    loop {
+        let cur_size = terminal_size();
+        let cur_ver = hub_version();
+        let snapshot_left = left_lines.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if cur_ver != last_ver || snapshot_left.len() != last_left_len || cur_size != last_size {
+            last_ver = cur_ver;
+            last_left_len = snapshot_left.len();
+            last_size = cur_size;
+            render_live_split_frame_with_draft(
+                p,
+                &snapshot_left,
+                left_scroll,
+                &left_draft,
+                left_cursor,
+                cfg,
+                cwd,
+            );
+        }
+
+        if done.load(Ordering::Acquire) {
+            break;
+        }
+
+        match poll_raw_byte_timeout(50) {
+            PollByte::Byte(0x07) => {
+                // Ctrl+G toggles keyboard focus between Left Composer and Right Subagent Input
+                let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                h.right_input_focused = !h.right_input_focused;
+                h.version += 1;
+            }
+            PollByte::Byte(0x1c) => {
+                let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                if !h.tabs.is_empty() {
+                    h.pane_open = !h.pane_open;
+                    if !h.pane_open {
+                        h.right_input_focused = false;
+                    }
+                    h.version += 1;
+                }
+            }
+            PollByte::Byte(0x1d) => {
+                hub().lock().unwrap_or_else(|e| e.into_inner()).next_tab();
+            }
+            PollByte::Byte(0x1b) => {
+                if let Some(seq) = read_escape_sequence(|| read_raw_byte_timeout(20)) {
+                    if let Some((btn, col, row, is_release)) = parse_sgr_mouse_fields(&seq) {
+                        let (rows, cols) = terminal_size();
+                        let right_vis = rows.saturating_sub(6).max(1);
+                        let action = hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .handle_mouse_sgr(btn, col, row, is_release, cols, right_vis);
+                        match action {
+                            MouseSplitAction::Redraw => {
+                                last_ver = u64::MAX;
+                            }
+                            MouseSplitAction::ScrollLeftUp => {
+                                let sb = Scrollback::new(snapshot_left.clone());
+                                let vis = rows.saturating_sub(6).max(2);
+                                let max_off = sb.max_scroll_offset(vis, cols);
+                                left_scroll = (left_scroll + 3).min(max_off);
+                                last_ver = u64::MAX;
+                            }
+                            MouseSplitAction::ScrollLeftDown => {
+                                left_scroll = left_scroll.saturating_sub(3);
+                                last_ver = u64::MAX;
+                            }
+                            MouseSplitAction::None => {}
+                        }
+                    } else if seq == b"[1;3D" || seq == b"[1;5D" {
+                        hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .adjust_split_pct(-4);
+                    } else if seq == b"[1;3C" || seq == b"[1;5C" {
+                        hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .adjust_split_pct(4);
+                    } else if seq == b"[C" {
+                        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                        if h.right_input_focused {
+                            let len = h.right_input_buf.chars().count();
+                            if h.right_input_cursor < len {
+                                h.right_input_cursor += 1;
+                                h.version += 1;
+                            }
+                        } else if left_cursor < left_draft.chars().count() {
+                            left_cursor += 1;
+                            last_ver = u64::MAX;
+                        }
+                    } else if seq == b"[D" {
+                        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                        if h.right_input_focused {
+                            if h.right_input_cursor > 0 {
+                                h.right_input_cursor -= 1;
+                                h.version += 1;
+                            }
+                        } else if left_cursor > 0 {
+                            left_cursor -= 1;
+                            last_ver = u64::MAX;
+                        }
+                    }
+                }
+            }
+            PollByte::Byte(b'\r') | PollByte::Byte(b'\n') => {
+                let is_right = hub()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .right_input_focused;
+                if is_right {
+                    let submitted = hub()
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .submit_right_input();
+                    if let Some((_tid, tname, msg, _was_running)) = submitted {
+                        let mut guard = left_lines.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.push(p.cyan_cmd(&format!("↳ Sent to [{tname}]: {msg}")));
+                        last_ver = u64::MAX;
+                    }
+                } else {
+                    let trimmed = left_draft.trim().to_string();
+                    if !trimmed.is_empty() {
+                        left_draft.clear();
+                        left_cursor = 0;
+                        hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .queued_left_prompts
+                            .push_back(trimmed.clone());
+                        left_lines
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push(p.slate(&format!("↳ Queued left prompt: {trimmed}")));
+                        last_ver = u64::MAX;
+                    }
+                }
+            }
+            PollByte::Byte(b) => {
+                let is_right = hub()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .right_input_focused;
+                if is_right {
+                    let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                    let mut c = h.right_input_cursor;
+                    let mut tmp = std::mem::take(&mut h.right_input_buf);
+                    let changed = edit_text_buffer(&mut tmp, &mut c, b);
+                    h.right_input_buf = tmp;
+                    h.right_input_cursor = c;
+                    if changed {
+                        h.version += 1;
+                    }
+                } else if edit_text_buffer(&mut left_draft, &mut left_cursor, b) {
+                    last_ver = u64::MAX;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if !left_draft.is_empty() {
+        hub()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .left_draft_carry = left_draft.clone();
+    }
+    let snapshot_left = left_lines.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    render_live_split_frame_with_draft(
+        p,
+        &snapshot_left,
+        left_scroll,
+        &left_draft,
+        left_cursor,
+        cfg,
+        cwd,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn redraw_stock_dock_screen_with_overlay(
+    p: &Palette,
+    scrollback: &Scrollback,
+    buf: &str,
+    cursor_chars: usize,
+    cwd: &Path,
+    cfg: &Config,
+    ctx: &StockDockContext<'_>,
+    suggest_idx: usize,
+    palette_open: bool,
+    palette_query: &str,
+    leader_pending: bool,
+    refresh_region: bool,
+    custom_overlay: Option<OverlaySpec<'_>>,
+) {
+    let (rows, cols) = terminal_size();
+    let split = crate::subagent::current_split_layout(cols);
+    let left_w = split.map(|s| s.left_cols).unwrap_or(cols);
+    let partial = split.is_some();
+
+    let geo = compute_stock_box_geometry(left_w);
+    let box_w = geo.box_w.min(left_w);
+    let left_col = geo.left_col;
+
+    let mut out = String::with_capacity(8192);
+    out.push_str("\x1b[?2026h");
+    if !partial {
+        let (_, _, sb, _) = compute_dock_geometry(
+            rows,
+            compute_composer_lines(buf, cursor_chars, box_w.saturating_sub(3).max(12))
+                .lines
+                .len(),
+        );
+        out.push_str(&format!("\x1b[1;{sb}r"));
+    } else {
+        out.push_str("\x1b[r");
+    }
+
+    let (scroll_bottom, composer_top, left_cur_row, left_cur_col) = draw_left_composer_and_footer(
+        &mut out,
+        p,
+        buf,
+        cursor_chars,
+        cwd,
+        cfg,
+        ctx.rpm_used,
+        ctx.rpm_limit,
+        leader_pending,
+        rows,
+        left_w,
+        partial,
+    );
+
+    if refresh_region && !ctx.has_conversation && scrollback.is_empty() && !scrollback.is_scrolled()
+    {
+        let hero = render_centered_hero(p, scroll_bottom, left_w, &ctx.hero_info);
+        for (idx, line) in hero.iter().enumerate() {
+            let r = idx + 1;
+            if partial {
+                let vis = visible_char_len(line).min(left_w);
+                let pad = left_w.saturating_sub(vis);
+                out.push_str(&format!("\x1b[{r};1H{line}\x1b[0m{}", " ".repeat(pad)));
+            } else {
+                out.push_str(&format!("\x1b[{r};1H\x1b[2K{line}"));
+            }
+        }
+    } else if refresh_region {
+        scrollback.render_stock_region_into(
+            &mut out,
+            p,
+            scroll_bottom,
+            left_w,
+            partial,
+            cfg.agent_mode.accent_ansi(),
+        );
+    }
 
     if let Some((ov_title, ov_items, ov_sel)) = custom_overlay {
         if !ov_items.is_empty() {
@@ -2805,17 +3162,9 @@ fn redraw_stock_dock_screen_with_overlay(
         }
     }
 
-    if let Some(layout) = split {
-        render_right_subagent_pane(p, &mut out, layout, rows);
-    }
-
-    let vis_row = comp_layout.cursor_row.saturating_sub(win_start);
-    let term_cursor_row = input_first_row + vis_row;
-    let term_cursor_col =
-        (left_col + 2 + comp_layout.cursor_col).min(left_col + box_w.saturating_sub(1));
-    out.push_str(&format!(
-        "\x1b[{term_cursor_row};{term_cursor_col}H\x1b[?2026l"
-    ));
+    let right_cur = split.and_then(|layout| render_right_subagent_pane(p, &mut out, layout, rows));
+    let (cur_r, cur_c) = right_cur.unwrap_or((left_cur_row, left_cur_col));
+    out.push_str(&format!("\x1b[{cur_r};{cur_c}H\x1b[?2026l"));
 
     let mut stdout = io::stdout().lock();
     let _ = stdout.write_all(out.as_bytes());
@@ -2832,10 +3181,30 @@ fn read_prompt_tty_docked(
     cfg: &Config,
     ctx: &StockDockContext<'_>,
 ) -> PromptOutcome {
+    if let Some(queued) = hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .queued_left_prompts
+        .pop_front()
+    {
+        if !queued.trim().is_empty() {
+            scrollback.push_line(format!(
+                "{}{}",
+                crate::ui::USER_BUBBLE_MARKER,
+                queued.trim()
+            ));
+            scrollback.push_line(String::new());
+        }
+        return PromptOutcome::Line(queued);
+    }
+
     let _guard = enter_raw();
 
-    let mut buf = String::new();
-    let mut cursor = 0usize;
+    let mut buf = {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut h.left_draft_carry)
+    };
+    let mut cursor = buf.chars().count();
     let mut hist_idx: Option<usize> = None;
     let mut saved_draft = String::new();
     let mut suggest_idx = 0usize;
@@ -3088,7 +3457,41 @@ fn read_prompt_tty_docked(
             0x0c => {
                 redraw_dock!(true);
             }
+            // Ctrl+G -> switch focus between Left Composer and Right Subagent Input
+            0x07 => {
+                let changed = {
+                    let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                    if !h.tabs.is_empty() && h.pane_open {
+                        h.right_input_focused = !h.right_input_focused;
+                        h.version += 1;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if changed {
+                    redraw_dock!(false);
+                }
+            }
             b'\r' => {
+                let is_right_focused = {
+                    let h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                    h.right_input_focused && h.pane_open && !h.tabs.is_empty()
+                };
+                if is_right_focused {
+                    let (tab_idx, submitted) = {
+                        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                        (h.active_tab, h.submit_right_input())
+                    };
+                    if let Some((_tid, _tname, msg, _)) = submitted {
+                        return PromptOutcome::SubagentFollowup {
+                            tab_idx,
+                            message: msg,
+                        };
+                    }
+                    redraw_dock!(false);
+                    continue;
+                }
                 let matches = matching_slash_commands(&buf);
                 let out_line = if buf.starts_with('/')
                     && !buf.contains(char::is_whitespace)
@@ -3108,21 +3511,23 @@ fn read_prompt_tty_docked(
                 let comp = compute_composer_lines(&out_line, 0, max_input_w);
                 transition_to_stream(scrollback, comp.lines.len());
                 if !out_line.trim().is_empty() {
-                    let bubble_lines = crate::ui::format_user_message_right(
-                        p,
-                        out_line.trim(),
-                        left_cols,
-                        cfg.agent_mode.accent_ansi(),
-                    );
-                    for bl in bubble_lines {
-                        if left_cols == cols {
+                    if left_cols == cols {
+                        let bubble_lines = crate::ui::format_user_message_right(
+                            p,
+                            out_line.trim(),
+                            left_cols,
+                            cfg.agent_mode.accent_ansi(),
+                        );
+                        for bl in bubble_lines {
                             println!("{bl}");
                         }
-                        scrollback.push_line(bl);
-                    }
-                    if left_cols == cols {
                         println!();
                     }
+                    scrollback.push_line(format!(
+                        "{}{}",
+                        crate::ui::USER_BUBBLE_MARKER,
+                        out_line.trim()
+                    ));
                     scrollback.push_line(String::new());
                 }
                 return PromptOutcome::Line(out_line);
@@ -3159,6 +3564,26 @@ fn read_prompt_tty_docked(
                 }
             }
             0x7f | 0x08 => {
+                let right_focused = hub()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .right_input_focused;
+                if right_focused {
+                    let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                    let mut c = h.right_input_cursor;
+                    let mut tmp = std::mem::take(&mut h.right_input_buf);
+                    let changed = edit_text_buffer(&mut tmp, &mut c, b);
+                    h.right_input_buf = tmp;
+                    h.right_input_cursor = c;
+                    if changed {
+                        h.version += 1;
+                    }
+                    drop(h);
+                    if changed {
+                        redraw_dock!(false);
+                    }
+                    continue;
+                }
                 if cursor > 0 {
                     let prev_slash_count = matching_slash_commands(&buf).len();
                     let b0 = char_to_byte_idx(&buf, cursor - 1);
@@ -3216,7 +3641,7 @@ fn read_prompt_tty_docked(
                     if let Some((btn, col, row, is_release)) = parse_sgr_mouse_fields(&seq) {
                         let (rows, cols) = terminal_size();
                         let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
-                        let right_vis = rows.saturating_sub(4).max(1);
+                        let right_vis = rows.saturating_sub(6).max(1);
                         let action = hub()
                             .lock()
                             .unwrap_or_else(|e| e.into_inner())
@@ -3337,7 +3762,20 @@ fn read_prompt_tty_docked(
                         }
                     }
                     b"[C" => {
-                        if cursor < buf.chars().count() {
+                        let right_focused = hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .right_input_focused;
+                        if right_focused {
+                            let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                            let len = h.right_input_buf.chars().count();
+                            if h.right_input_cursor < len {
+                                h.right_input_cursor += 1;
+                                h.version += 1;
+                            }
+                            drop(h);
+                            redraw_dock!(false);
+                        } else if cursor < buf.chars().count() {
                             cursor += 1;
                             redraw_dock!(false);
                         } else if let Some(full) = matching_history_suggestion(&buf, history) {
@@ -3347,7 +3785,19 @@ fn read_prompt_tty_docked(
                         }
                     }
                     b"[D" => {
-                        if cursor > 0 {
+                        let right_focused = hub()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .right_input_focused;
+                        if right_focused {
+                            let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                            if h.right_input_cursor > 0 {
+                                h.right_input_cursor -= 1;
+                                h.version += 1;
+                            }
+                            drop(h);
+                            redraw_dock!(false);
+                        } else if cursor > 0 {
                             cursor -= 1;
                             redraw_dock!(false);
                         }
@@ -3389,6 +3839,26 @@ fn read_prompt_tty_docked(
                 }
             }
             _ if b >= 0x20 => {
+                let right_focused = hub()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .right_input_focused;
+                if right_focused {
+                    let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+                    let mut c = h.right_input_cursor;
+                    let mut tmp = std::mem::take(&mut h.right_input_buf);
+                    let changed = edit_text_buffer(&mut tmp, &mut c, b);
+                    h.right_input_buf = tmp;
+                    h.right_input_cursor = c;
+                    if changed {
+                        h.version += 1;
+                    }
+                    drop(h);
+                    if changed {
+                        redraw_dock!(false);
+                    }
+                    continue;
+                }
                 if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
                     let prev_slash_count = matching_slash_commands(&buf).len();
                     let byte_idx = char_to_byte_idx(&buf, cursor);
@@ -4052,9 +4522,10 @@ mod tests {
         let layout = crate::subagent::current_split_layout(120).expect("split layout");
         let p = Palette { enabled: true };
         let mut out = String::new();
-        render_right_subagent_pane(&p, &mut out, layout, 28);
+        let _ = render_right_subagent_pane(&p, &mut out, layout, 28);
         assert!(out.contains("deep-coder-0"));
         assert!(out.contains("explorer-1"));
+        assert!(out.contains("Message "));
         assert!(out.contains("\x1b[48;5;232m"));
 
         let hitboxes = {
