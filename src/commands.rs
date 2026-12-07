@@ -1304,7 +1304,7 @@ pub fn handle_status_multi(
     store: &MemoryStore,
     db_path: &Path,
     cwd: &Path,
-) {
+) -> Vec<String> {
     let active = cfg.active_resolved_model();
     let lim = cfg.limits_for(&active.id);
     let rate_key = format!("{}:{}", active.provider_id, active.id);
@@ -1316,44 +1316,50 @@ pub fn handle_status_multi(
     let ecc = store.ecc_counts();
     let mcps = load_all_mcp_servers(cwd).len();
 
-    println!("{}", p.steel_bold("terminOS Status"));
-    println!(
-        "  provider   : {} ({})",
-        p.cyan_cmd(&active.provider_id),
-        active.base_url
-    );
-    println!(
-        "  model      : {} ({})",
-        p.cyan_cmd(&active.display_name),
-        active.id
-    );
-    println!(
-        "  agent mode : {}  |  ui: {}  |  access: {}",
-        p.cyan_cmd(cfg.agent_mode.display_name()),
-        cfg.ui_mode.display_name(),
-        p.amber(cfg.access_mode.display_name())
-    );
-    println!(
-        "  rate limit : {}/{} RPM · {}/{} TPM (60s window)",
-        rpm_used, lim.rpm, tpm_used, lim.tpm
-    );
-    println!("  api key    : {}", masked_key);
-    println!(
-        "  ecc index  : {} plugins, {} skills, {} rules, {} agents, {} workflows",
-        ecc.plugins, ecc.skills, ecc.rules, ecc.agents, ecc.workflows
-    );
-    println!("  mcp servers: {}", mcps);
-    println!("  config     : {}", config_path().display());
-    println!("  credentials: {}", credentials_path().display());
+    let mut out = vec![
+        p.steel_bold("terminOS Status"),
+        format!(
+            "  provider   : {} ({})",
+            p.cyan_cmd(&active.provider_id),
+            active.base_url
+        ),
+        format!(
+            "  model      : {} ({})",
+            p.cyan_cmd(&active.display_name),
+            active.id
+        ),
+        format!(
+            "  agent mode : {}  |  ui: {}  |  access: {}",
+            p.cyan_cmd(cfg.agent_mode.display_name()),
+            cfg.ui_mode.display_name(),
+            p.amber(cfg.access_mode.display_name())
+        ),
+        format!(
+            "  rate limit : {}/{} RPM · {}/{} TPM (60s window)",
+            rpm_used, lim.rpm, tpm_used, lim.tpm
+        ),
+        format!("  api key    : {}", masked_key),
+        format!(
+            "  ecc index  : {} plugins, {} skills, {} rules, {} agents, {} workflows",
+            ecc.plugins, ecc.skills, ecc.rules, ecc.agents, ecc.workflows
+        ),
+        format!("  mcp servers: {}", mcps),
+        format!("  config     : {}", config_path().display()),
+        format!("  credentials: {}", credentials_path().display()),
+    ];
     if let Some(s) = stats {
-        println!(
+        out.push(format!(
             "  memory     : {} episodes, {} tiny chunks ({} bytes) at {}",
             s.episode_count,
             s.chunk_count,
             s.db_bytes,
             db_path.display()
-        );
+        ));
     }
+    for l in &out {
+        println!("{l}");
+    }
+    out
 }
 
 pub fn run_build_fix_quick(p: &Palette, cwd: &Path) -> Vec<String> {
@@ -2088,60 +2094,58 @@ pub fn handle_diff_cmd(
     vec![p.slate("[diff] closed diff viewer.")]
 }
 
-pub fn print_help_multi(p: &Palette) {
+pub fn print_help_multi(p: &Palette) -> Vec<String> {
     let title = if cfg!(windows) {
         "terminOS — Low-RAM Rust Agentic Harness (Windows Native)"
     } else {
         "terminOS — Low-RAM Rust Agentic Harness (Linux/POSIX)"
     };
-    println!("{}", p.steel_bold(title));
-    println!("Modes, Keybinds & UI:");
-    println!("  Shift+Tab / Ctrl+X a  Cycle agent mode (Plan -> Build -> System Design)");
-    println!("  Ctrl+P / `/`          Open Command Palette or upward slash suggestions");
-    println!("  Ctrl+X <key>          Leader chords: m(model) n(new) l(sessions) u(undo) r(redo) d(diff) e(editor) c(compact) s(stats) t(themes) y(copy)");
-    println!("  F2 / Shift+F2         Cycle recently used models | Ctrl+J / Shift+Enter newline | Ctrl+S stash");
-    println!("  /settings             Open interactive Settings (UI, mode, model, keys, access)");
-    println!("  /plan [task]          Switch to PLAN mode (read-only + Gate 1 approval)");
-    println!("  /build [task]         Switch to BUILD mode (read/write/exec)");
-    println!("  /system-design [idea] System Design Expert: intake -> /security-scan -> low-cost/RAM design + graph");
-    println!(
-        "  /ui [mode|template]   Switch UI: terminos (stock) | opencode | minimal | split | custom"
-    );
-    println!("  /themes [preset]      Switch surface theme: stock | stock-transparent | opencode-slate | nord | emerald-steel");
-    println!("  /model [choice|add]   Choose or add models (Gemini, Anthropic, OpenAI, Custom)");
-    println!("  /connect [provider]   Save per-provider API key securely (chmod 600)");
-    println!("  /access [1|2]         Switch between Ask (Y/N) and Auto Pilot");
-    println!("Sessions, Checkpoints & Tools:");
-    println!(
-        "  /new  /session [...]  Start, list, resume, fork, rename, export, or import sessions"
-    );
-    println!("  /undo  /redo  /diff   Revert or reapply turn edits and view diffs");
-    println!("  /editor  /btw  /copy  Open $EDITOR, ask side-question, or copy last reply");
-    println!("  /stats  /timeline     Token, RPM/TPM, live RAM stats & session timeline");
-    println!("  /init                 Scaffold AGENTS.md in workspace");
-    println!("Plugins, Skills & MCP:");
-    println!("  /plugin [list|add|..] Manage plugins");
-    println!("  /skill  /rule  /agent /workflow   Search, load, add, or toggle harness components");
-    println!("  /hooks [list|enable|disable]      Inspect/toggle lifecycle hooks");
-    println!("  /mcp [list|add|test|enable|..]    Manage stdio/HTTP MCP servers");
-    println!("Verification, Security & Release:");
-    println!(
-        "  /orch-add-feature <task>  Run Research -> Plan -> TDD -> Review -> Security pipeline"
-    );
-    println!("  /tdd <task>               Run Test-Driven Development workflow");
-    println!("  /build-fix                Run build verification");
-    println!("  /code-review              Review current workspace changes");
-    println!("  /security-scan            Run zero-skip security audit");
-    println!("  /a11y-audit               Run WCAG 2.2 AA accessibility audit");
-    println!("  /eval [init|run|list]     Run capability/regression evals (pass@k / pass^k)");
-    println!("  /pr                       Run security check + GitHub PR flow");
-    println!("  /compact /status /memory /history /stash /clear /clear-memory /help /exit");
-    println!("Subagents & Split Panes:");
-    println!("  /subagent [...]       Open split pane, spawn parallel subagents, or switch tabs");
-    println!("  /rate-limit [N]       Show or set subagent shared RPM cap (default 10 RPM)");
-    println!(
-        "  Ctrl+\\ / Ctrl+]       Toggle right subagent split pane / cycle tabs | Drag │ to resize"
-    );
+    let lines = vec![
+        p.steel_bold(title),
+        "Modes, Keybinds & UI:".to_string(),
+        "  Shift+Tab / Ctrl+X a  Cycle agent mode (Plan -> Build -> System Design)".to_string(),
+        "  Ctrl+P / `/`          Open Command Palette or upward slash suggestions".to_string(),
+        "  Ctrl+X <key>          Leader chords: m(model) n(new) l(sessions) u(undo) r(redo) d(diff) e(editor) c(compact) s(stats) t(themes) y(copy)".to_string(),
+        "  F2 / Shift+F2         Cycle recently used models | Ctrl+J / Shift+Enter newline | Ctrl+S stash".to_string(),
+        "  /settings             Open interactive Settings (UI, mode, model, keys, access)".to_string(),
+        "  /plan [task]          Switch to PLAN mode (read-only + Gate 1 approval)".to_string(),
+        "  /build [task]         Switch to BUILD mode (read/write/exec)".to_string(),
+        "  /system-design [idea] System Design Expert: intake -> /security-scan -> low-cost/RAM design + graph".to_string(),
+        "  /ui [mode|template]   Switch UI: terminos (stock) | opencode | minimal | split | custom".to_string(),
+        "  /themes [preset]      Switch surface theme: stock | stock-transparent | opencode-slate | nord | emerald-steel".to_string(),
+        "  /model [choice|add]   Choose or add models (Gemini, Anthropic, OpenAI, Custom)".to_string(),
+        "  /connect [provider]   Save per-provider API key securely (chmod 600)".to_string(),
+        "  /access [1|2]         Switch between Ask (Y/N) and Auto Pilot".to_string(),
+        "Sessions, Checkpoints & Tools:".to_string(),
+        "  /new  /session [...]  Start, list, resume, fork, rename, export, or import sessions".to_string(),
+        "  /undo  /redo  /diff   Revert or reapply turn edits and view diffs".to_string(),
+        "  /editor  /btw  /copy  Open $EDITOR, ask side-question, or copy last reply".to_string(),
+        "  /stats  /timeline     Token, RPM/TPM, live RAM stats & session timeline".to_string(),
+        "  /init                 Scaffold AGENTS.md in workspace".to_string(),
+        "Plugins, Skills & MCP:".to_string(),
+        "  /plugin [list|add|..] Manage plugins".to_string(),
+        "  /skill  /rule  /agent /workflow   Search, load, add, or toggle harness components".to_string(),
+        "  /hooks [list|enable|disable]      Inspect/toggle lifecycle hooks".to_string(),
+        "  /mcp [list|add|test|enable|..]    Manage stdio/HTTP MCP servers".to_string(),
+        "Verification, Security & Release:".to_string(),
+        "  /orch-add-feature <task>  Run Research -> Plan -> TDD -> Review -> Security pipeline".to_string(),
+        "  /tdd <task>               Run Test-Driven Development workflow".to_string(),
+        "  /build-fix                Run build verification".to_string(),
+        "  /code-review              Review current workspace changes".to_string(),
+        "  /security-scan            Run zero-skip security audit".to_string(),
+        "  /a11y-audit               Run WCAG 2.2 AA accessibility audit".to_string(),
+        "  /eval [init|run|list]     Run capability/regression evals (pass@k / pass^k)".to_string(),
+        "  /pr                       Run security check + GitHub PR flow".to_string(),
+        "  /compact /status /memory /history /stash /clear /clear-memory /help /exit".to_string(),
+        "Subagents & Split Panes:".to_string(),
+        "  /subagent [...]       Open split pane, spawn parallel subagents, or switch tabs".to_string(),
+        "  /rate-limit [N]       Show or set subagent shared RPM cap (default 10 RPM)".to_string(),
+        "  Ctrl+\\ / Ctrl+] / Ctrl+G   Toggle split pane / cycle tabs / focus subagent input | Drag │ resize".to_string(),
+    ];
+    for l in &lines {
+        println!("{l}");
+    }
+    lines
 }
 
 pub fn handle_rate_limit_cmd(
