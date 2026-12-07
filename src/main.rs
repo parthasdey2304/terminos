@@ -8,6 +8,7 @@ mod executor;
 mod gemini;
 mod hooks;
 mod hover_docs;
+mod markdown;
 mod mcp;
 mod memory;
 mod models;

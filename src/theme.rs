@@ -721,9 +721,9 @@ pub fn render_stock_mode_bar_plain(
 ) -> (String, String) {
     let resolved = cfg.active_resolved_model();
     let mode_group = match cfg.agent_mode {
-        AgentMode::Plan => "[*Plan | Build | System Design]",
-        AgentMode::Build => "[Plan | *Build | System Design]",
-        AgentMode::SystemDesign => "[Plan | Build | *System Design]",
+        AgentMode::Plan | AgentMode::Build | AgentMode::SystemDesign => {
+            "[Plan | Build | System Design]"
+        }
     };
     let left = format!(
         "{mode_group} · {} : {}",

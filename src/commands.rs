@@ -104,8 +104,9 @@ impl<'a> AgentObserver for TuiAgentObserver<'a> {
             }
             AgentEvent::AssistantReply { text } => {
                 if !text.trim().is_empty() {
-                    for line in text.lines() {
-                        self.emit(self.palette.steel_bold(line));
+                    let (_, cols) = crate::tui::terminal_size();
+                    for line in crate::markdown::render_markdown_lines(self.palette, text, cols) {
+                        self.emit(line);
                     }
                 }
             }

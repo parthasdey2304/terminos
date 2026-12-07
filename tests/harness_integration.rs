@@ -246,7 +246,8 @@ fn test_ui_modes_connect_custom_model_and_agent_tool_loop() {
     let stdout = String::from_utf8_lossy(&agent_out.stdout);
     assert!(stdout.contains("{getting info}"));
     assert!(stdout.contains("{security check}"));
-    assert!(stdout.contains("README.md contains `# Test App`"));
+    assert!(stdout.contains("README.md contains") && stdout.contains("# Test App"));
+    assert!(!stdout.contains("`# Test App`"));
     assert_eq!(server.received.lock().unwrap().len(), 2);
 }
 
