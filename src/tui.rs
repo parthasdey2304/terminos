@@ -261,13 +261,48 @@ impl Scrollback {
         self.scroll_offset = 0;
     }
 
-    pub fn scroll_up(&mut self, delta: usize, visible_rows: usize) {
-        let max_off = self.lines.len().saturating_sub(visible_rows.max(1));
-        self.scroll_offset = (self.scroll_offset + delta).min(max_off);
+    pub fn max_scroll_offset(&self, visible_rows: usize, cols: usize) -> usize {
+        let avail = visible_rows.max(1);
+        let wrap_w = cols.max(1);
+        let mut total_visual = 0usize;
+        for line in &self.lines {
+            total_visual += crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+        }
+        if total_visual <= avail {
+            return 0;
+        }
+        // Count how many leading logical lines fill the top viewport (leaving 1 row for badge)
+        let top_budget = avail.saturating_sub(1).max(1);
+        let mut used = 0usize;
+        let mut top_count = 0usize;
+        for line in &self.lines {
+            let h = crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+            if used + h > top_budget && top_count > 0 {
+                break;
+            }
+            used += h;
+            top_count += 1;
+            if used >= top_budget {
+                break;
+            }
+        }
+        self.lines.len().saturating_sub(top_count.max(1))
     }
 
-    pub fn scroll_down(&mut self, delta: usize) {
-        self.scroll_offset = self.scroll_offset.saturating_sub(delta);
+    pub fn scroll_up(&mut self, delta: usize, visible_rows: usize) -> bool {
+        let cols = terminal_size().1;
+        let max_off = self.max_scroll_offset(visible_rows, cols);
+        let next = (self.scroll_offset + delta).min(max_off);
+        let changed = next != self.scroll_offset;
+        self.scroll_offset = next;
+        changed
+    }
+
+    pub fn scroll_down(&mut self, delta: usize) -> bool {
+        let next = self.scroll_offset.saturating_sub(delta);
+        let changed = next != self.scroll_offset;
+        self.scroll_offset = next;
+        changed
     }
 
     pub fn is_scrolled(&self) -> bool {
@@ -315,25 +350,31 @@ impl Scrollback {
         let visual_lines: Vec<String> = chosen_wrapped.into_iter().flatten().collect();
 
         let mut out = String::with_capacity(4096);
+        out.push_str("\x1b[?2026h");
         let top_gap = if self.scroll_offset > 0 { 1 } else { 0 };
-        for r in 1..=scroll_bottom {
-            out.push_str(&format!("\x1b[{r};1H\x1b[2K"));
-        }
-        out.push_str("\x1b[1;1H");
-        if self.scroll_offset > 0 {
+        let max_lines = avail_rows.saturating_sub(top_gap);
+        let skip = visual_lines.len().saturating_sub(max_lines);
+        let mut row = 1usize;
+        if self.scroll_offset > 0 && row <= scroll_bottom {
             let badge = p.amber(&format!(
                 "[scrolled +{} lines — trackpad/wheel down to resume]",
                 self.scroll_offset
             ));
-            out.push_str(&badge);
-            out.push_str("\r\n");
+            out.push_str(&format!("\x1b[{row};1H\x1b[2K{badge}"));
+            row += 1;
         }
-        let max_lines = avail_rows.saturating_sub(top_gap);
-        let skip = visual_lines.len().saturating_sub(max_lines);
         for l in visual_lines.iter().skip(skip) {
-            out.push_str(l);
-            out.push_str("\r\n");
+            if row > scroll_bottom {
+                break;
+            }
+            out.push_str(&format!("\x1b[{row};1H\x1b[2K{l}"));
+            row += 1;
         }
+        while row <= scroll_bottom {
+            out.push_str(&format!("\x1b[{row};1H\x1b[2K"));
+            row += 1;
+        }
+        out.push_str("\x1b[?2026l");
         let mut stdout = io::stdout().lock();
         let _ = stdout.write_all(out.as_bytes());
         let _ = stdout.flush();
@@ -1238,15 +1279,17 @@ pub fn read_prompt_tty(
                         match decode_wheel_direction(btn) {
                             Some(WheelDirection::Up) => {
                                 active_tooltip = None;
-                                scrollback.scroll_up(3, rows.saturating_sub(1));
-                                scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                                render_state = PromptRenderState::default();
+                                if scrollback.scroll_up(3, rows.saturating_sub(1)) {
+                                    scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                                    render_state = PromptRenderState::default();
+                                }
                             }
                             Some(WheelDirection::Down) => {
                                 active_tooltip = None;
-                                scrollback.scroll_down(3);
-                                scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                                render_state = PromptRenderState::default();
+                                if scrollback.scroll_down(3) {
+                                    scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                                    render_state = PromptRenderState::default();
+                                }
                             }
                             None => match btn {
                                 Some(66) | Some(67) => {}
@@ -1337,16 +1380,16 @@ pub fn read_prompt_tty(
                     let (rows, _) = terminal_size();
                     match decode_wheel_direction(Some(btn)) {
                         Some(WheelDirection::Up) => {
-                            scrollback.scroll_up(3, rows.saturating_sub(1));
+                            if scrollback.scroll_up(3, rows.saturating_sub(1)) {
+                                scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                                render_state = PromptRenderState::default();
+                            }
+                        }
+                        Some(WheelDirection::Down) if scrollback.scroll_down(3) => {
                             scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
                             render_state = PromptRenderState::default();
                         }
-                        Some(WheelDirection::Down) => {
-                            scrollback.scroll_down(3);
-                            scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                            render_state = PromptRenderState::default();
-                        }
-                        None => {}
+                        _ => {}
                     }
                     continue;
                 }
@@ -1354,15 +1397,19 @@ pub fn read_prompt_tty(
                 match seq.as_slice() {
                     b"[5~" => {
                         let (rows, _) = terminal_size();
-                        scrollback.scroll_up(rows.saturating_sub(3).max(3), rows.saturating_sub(1));
-                        scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                        render_state = PromptRenderState::default();
+                        if scrollback
+                            .scroll_up(rows.saturating_sub(3).max(3), rows.saturating_sub(1))
+                        {
+                            scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                            render_state = PromptRenderState::default();
+                        }
                     }
                     b"[6~" => {
                         let (rows, _) = terminal_size();
-                        scrollback.scroll_down(rows.saturating_sub(3).max(3));
-                        scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
-                        render_state = PromptRenderState::default();
+                        if scrollback.scroll_down(rows.saturating_sub(3).max(3)) {
+                            scrollback.render_viewport(p, prompt_prefix, &buf, cursor);
+                            render_state = PromptRenderState::default();
+                        }
                     }
                     b"[Z" => {
                         let matches = matching_slash_commands(&buf);
@@ -2616,14 +2663,14 @@ fn read_prompt_tty_docked(
                         let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
                         match decode_wheel_direction(btn) {
                             Some(WheelDirection::Up) => {
-                                scrollback.scroll_up(3, scroll_bottom);
+                                if scrollback.scroll_up(3, scroll_bottom) {
+                                    redraw_dock!(true);
+                                }
+                            }
+                            Some(WheelDirection::Down) if scrollback.scroll_down(3) => {
                                 redraw_dock!(true);
                             }
-                            Some(WheelDirection::Down) => {
-                                scrollback.scroll_down(3);
-                                redraw_dock!(true);
-                            }
-                            None => {}
+                            _ => {}
                         }
                     }
                     continue;
@@ -2635,14 +2682,14 @@ fn read_prompt_tty_docked(
                     let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
                     match decode_wheel_direction(Some(btn)) {
                         Some(WheelDirection::Up) => {
-                            scrollback.scroll_up(3, scroll_bottom);
+                            if scrollback.scroll_up(3, scroll_bottom) {
+                                redraw_dock!(true);
+                            }
+                        }
+                        Some(WheelDirection::Down) if scrollback.scroll_down(3) => {
                             redraw_dock!(true);
                         }
-                        Some(WheelDirection::Down) => {
-                            scrollback.scroll_down(3);
-                            redraw_dock!(true);
-                        }
-                        None => {}
+                        _ => {}
                     }
                     continue;
                 }
@@ -2676,14 +2723,18 @@ fn read_prompt_tty_docked(
                     b"[5~" => {
                         let (rows, _) = terminal_size();
                         let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
-                        scrollback.scroll_up(scroll_bottom.saturating_sub(2).max(2), scroll_bottom);
-                        redraw_dock!(true);
+                        if scrollback
+                            .scroll_up(scroll_bottom.saturating_sub(2).max(2), scroll_bottom)
+                        {
+                            redraw_dock!(true);
+                        }
                     }
                     b"[6~" => {
                         let (rows, _) = terminal_size();
                         let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, 1);
-                        scrollback.scroll_down(scroll_bottom.saturating_sub(2).max(2));
-                        redraw_dock!(true);
+                        if scrollback.scroll_down(scroll_bottom.saturating_sub(2).max(2)) {
+                            redraw_dock!(true);
+                        }
                     }
                     b"[A" => {
                         let matches = matching_slash_commands(&buf);
@@ -3205,14 +3256,16 @@ mod tests {
         let initial: Vec<String> = (0..50).map(|i| format!("line {i}")).collect();
         let mut sb = Scrollback::new(initial);
         assert_eq!(sb.scroll_offset, 0);
-        sb.scroll_up(6, 20);
+        assert!(sb.scroll_up(6, 20));
         assert_eq!(sb.scroll_offset, 6);
-        sb.scroll_up(100, 20);
-        assert_eq!(sb.scroll_offset, 30);
-        sb.scroll_down(5);
-        assert_eq!(sb.scroll_offset, 25);
+        assert!(sb.scroll_up(100, 20));
+        assert_eq!(sb.scroll_offset, 31);
+        assert!(!sb.scroll_up(3, 20), "scrolling past top must be a no-op");
+        assert!(sb.scroll_down(5));
+        assert_eq!(sb.scroll_offset, 26);
         sb.push_line("new output");
         assert_eq!(sb.scroll_offset, 0);
+        assert!(!sb.scroll_down(3), "scrolling past bottom must be a no-op");
     }
 
     #[test]
