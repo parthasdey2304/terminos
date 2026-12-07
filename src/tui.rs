@@ -1974,6 +1974,13 @@ fn render_upward_overlay(
     let header_render = if p.enabled { header_line } else { header_plain };
     out.push_str(&format!("\x1b[{top_row};{left_col}H{header_render}"));
 
+    let col_w = items
+        .iter()
+        .map(|(c, _)| c.chars().count())
+        .max()
+        .unwrap_or(16)
+        .clamp(14, (inner_w / 2).max(16));
+
     for (offset, (cmd, desc)) in items.iter().skip(start).take(shown).enumerate() {
         let row = top_row + 1 + offset;
         let idx = start + offset;
@@ -1987,7 +1994,8 @@ fn render_upward_overlay(
         } else {
             ""
         };
-        let content_raw = format!("{:<16} - {desc}", cmd);
+        let cmd_clipped: String = cmd.chars().take(col_w).collect();
+        let content_raw = format!("{:<w$} - {desc}", cmd_clipped, w = col_w);
         let max_content = inner_w.saturating_sub(3);
         let clipped: String = if content_raw.chars().count() > max_content {
             let take = max_content.saturating_sub(3);
@@ -2003,8 +2011,8 @@ fn render_upward_overlay(
             } else {
                 " "
             };
-            let cmd_part = format!("{:<16}", cmd);
-            let rest = clipped.chars().skip(16).collect::<String>();
+            let cmd_part = format!("{:<w$}", cmd_clipped, w = col_w);
+            let rest = clipped.chars().skip(col_w).collect::<String>();
             let text_style = if is_sel {
                 "\x1b[1;38;5;255m"
             } else {
@@ -2044,6 +2052,41 @@ fn redraw_stock_dock_screen(
     palette_query: &str,
     leader_pending: bool,
     refresh_region: bool,
+) {
+    redraw_stock_dock_screen_with_overlay(
+        p,
+        scrollback,
+        buf,
+        cursor_chars,
+        cwd,
+        cfg,
+        ctx,
+        suggest_idx,
+        palette_open,
+        palette_query,
+        leader_pending,
+        refresh_region,
+        None,
+    );
+}
+
+type OverlaySpec<'a> = (&'a str, &'a [(&'a str, &'a str)], usize);
+
+#[allow(clippy::too_many_arguments)]
+fn redraw_stock_dock_screen_with_overlay(
+    p: &Palette,
+    scrollback: &Scrollback,
+    buf: &str,
+    cursor_chars: usize,
+    cwd: &Path,
+    cfg: &Config,
+    ctx: &StockDockContext<'_>,
+    suggest_idx: usize,
+    palette_open: bool,
+    palette_query: &str,
+    leader_pending: bool,
+    refresh_region: bool,
+    custom_overlay: Option<OverlaySpec<'_>>,
 ) {
     let (rows, cols) = terminal_size();
     let geo = compute_stock_box_geometry(cols);
@@ -2155,7 +2198,20 @@ fn redraw_stock_dock_screen(
         "\x1b[{rows};1H\x1b[2K\x1b[{rows};{left_col}H{footer_rendered}"
     ));
 
-    if palette_open {
+    if let Some((ov_title, ov_items, ov_sel)) = custom_overlay {
+        if !ov_items.is_empty() {
+            render_upward_overlay(
+                p,
+                &mut out,
+                composer_top,
+                left_col,
+                box_w,
+                ov_title,
+                ov_items,
+                ov_sel,
+            );
+        }
+    } else if palette_open {
         let items = matching_palette_commands(palette_query);
         let title = if palette_query.is_empty() {
             "COMMAND PALETTE".to_string()
@@ -2710,6 +2766,215 @@ fn read_prompt_tty_docked(
                     let is_slash = !matching_slash_commands(&buf).is_empty();
                     had_overlay = is_slash;
                     redraw_dock!(was_slash && !is_slash);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Interactive upward picker rendered inside the Stock: Terminos UI without dropping
+/// out to a raw top-level line prompt. Supports ↑/↓ navigation, live text filtering
+/// inside the composer bar, Enter to select, and Esc/Ctrl+C to cancel.
+#[allow(clippy::too_many_arguments)]
+pub fn pick_stock_overlay(
+    p: &Palette,
+    cfg: &Config,
+    cwd: &Path,
+    scrollback: &Scrollback,
+    ctx: &StockDockContext<'_>,
+    title: &str,
+    items: &[(String, String)],
+    initial_selected: usize,
+) -> Option<usize> {
+    if items.is_empty() || !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        return None;
+    }
+    let _guard = enter_raw();
+    let mut filter = String::new();
+    let mut sel_idx = initial_selected.min(items.len().saturating_sub(1));
+
+    let filtered_indices = |q: &str| -> Vec<usize> {
+        let ql = q.trim().to_ascii_lowercase();
+        if ql.is_empty() {
+            return (0..items.len()).collect();
+        }
+        items
+            .iter()
+            .enumerate()
+            .filter(|(_, (l, d))| {
+                l.to_ascii_lowercase().contains(&ql) || d.to_ascii_lowercase().contains(&ql)
+            })
+            .map(|(i, _)| i)
+            .collect()
+    };
+
+    loop {
+        let matched = filtered_indices(&filter);
+        if matched.is_empty() {
+            sel_idx = 0;
+        } else if sel_idx >= matched.len() {
+            sel_idx = matched.len() - 1;
+        }
+        let overlay_pairs: Vec<(&str, &str)> = if matched.is_empty() {
+            vec![("(no match)", "Backspace to clear filter or Esc to cancel")]
+        } else {
+            matched
+                .iter()
+                .map(|&i| (items[i].0.as_str(), items[i].1.as_str()))
+                .collect()
+        };
+        let display_buf = if filter.is_empty() {
+            format!("Filter {title}...")
+        } else {
+            filter.clone()
+        };
+        let cursor_pos = if filter.is_empty() {
+            0
+        } else {
+            display_buf.chars().count()
+        };
+        redraw_stock_dock_screen_with_overlay(
+            p,
+            scrollback,
+            &display_buf,
+            cursor_pos,
+            cwd,
+            cfg,
+            ctx,
+            0,
+            false,
+            "",
+            false,
+            true,
+            Some((title, &overlay_pairs, sel_idx)),
+        );
+
+        let b = match poll_raw_byte_timeout(120) {
+            PollByte::Byte(byte) => byte,
+            PollByte::Timeout => continue,
+            PollByte::Eof => return None,
+        };
+        match b {
+            0x03 => return None,
+            0x08 | 0x7f => {
+                filter.pop();
+                sel_idx = 0;
+            }
+            b'\r' | b'\n' => {
+                if let Some(&orig) = matched.get(sel_idx) {
+                    return Some(orig);
+                }
+                return None;
+            }
+            0x1b => {
+                let seq = read_escape_sequence(|| read_raw_byte_timeout(25))?;
+                if seq.is_empty() {
+                    return None;
+                }
+                if seq == b"[A" || seq == b"OA" {
+                    if !matched.is_empty() {
+                        sel_idx = if sel_idx == 0 {
+                            matched.len() - 1
+                        } else {
+                            sel_idx - 1
+                        };
+                    }
+                } else if (seq == b"[B" || seq == b"OB" || seq == b"[Z") && !matched.is_empty() {
+                    sel_idx = (sel_idx + 1) % matched.len();
+                } else if seq.starts_with(b"[<") {
+                    let btn = seq[2..]
+                        .split(|&c| c == b';')
+                        .next()
+                        .and_then(|s| std::str::from_utf8(s).ok())
+                        .and_then(|s| s.parse::<u32>().ok());
+                    match decode_wheel_direction(btn) {
+                        Some(WheelDirection::Up) if !matched.is_empty() => {
+                            sel_idx = if sel_idx == 0 {
+                                matched.len() - 1
+                            } else {
+                                sel_idx - 1
+                            };
+                        }
+                        Some(WheelDirection::Down) if !matched.is_empty() => {
+                            sel_idx = (sel_idx + 1) % matched.len();
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ if b >= 0x20 => {
+                if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
+                    filter.push(ch);
+                    sel_idx = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Prompt for a single-line or masked secret value inside the Stock: Terminos bottom
+/// composer bar without dropping out of the UI.
+pub fn prompt_stock_inline_input(
+    p: &Palette,
+    cfg: &Config,
+    cwd: &Path,
+    scrollback: &Scrollback,
+    ctx: &StockDockContext<'_>,
+    prompt_label: &str,
+    masked: bool,
+) -> Option<String> {
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        return None;
+    }
+    let _guard = enter_raw();
+    let mut val = String::new();
+    let mut cursor = 0usize;
+
+    loop {
+        let shown = if val.is_empty() {
+            prompt_label.to_string()
+        } else if masked {
+            "•".repeat(val.chars().count())
+        } else {
+            val.clone()
+        };
+        let cpos = if val.is_empty() {
+            0
+        } else {
+            shown.chars().count()
+        };
+        redraw_stock_dock_screen_with_overlay(
+            p, scrollback, &shown, cpos, cwd, cfg, ctx, 0, false, "", false, true, None,
+        );
+
+        let b = match poll_raw_byte_timeout(120) {
+            PollByte::Byte(byte) => byte,
+            PollByte::Timeout => continue,
+            PollByte::Eof => return None,
+        };
+        match b {
+            0x03 => return None,
+            0x08 | 0x7f => {
+                if cursor > 0 {
+                    cursor -= 1;
+                    let idx = char_to_byte_idx(&val, cursor);
+                    val.remove(idx);
+                }
+            }
+            b'\r' | b'\n' => return Some(val.trim().to_string()),
+            0x1b => {
+                let seq = read_escape_sequence(|| read_raw_byte_timeout(25))?;
+                if seq.is_empty() {
+                    return None;
+                }
+            }
+            _ if b >= 0x20 => {
+                if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
+                    let idx = char_to_byte_idx(&val, cursor);
+                    val.insert(idx, ch);
+                    cursor += 1;
                 }
             }
             _ => {}
