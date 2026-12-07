@@ -617,8 +617,8 @@ fn test_direct_shell_skips_gemini_and_reply_prints_in_blue() {
     assert!(out.status.success());
 
     let stdout = String::from_utf8_lossy(&out.stdout);
-    // Conversational reply is printed in blue (\x1b[1;38;5;33m) without any `echo "..."` command
-    assert!(stdout.contains("\x1b[1;38;5;33mHello! Doing great.\x1b[0m"));
+    // Conversational reply is rendered via the Markdown terminal formatter without any `echo "..."` command
+    assert!(stdout.contains("\x1b[38;5;252mHello! Doing great.\x1b[0m"));
     assert!(!stdout.contains("echo \"Hello"));
     assert!(stdout.contains("sample.txt"));
 

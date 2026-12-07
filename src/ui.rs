@@ -242,7 +242,8 @@ pub fn print_command_line(p: &Palette, cmd: &str) {
 }
 
 pub fn format_reply_blue(p: &Palette, reply: &str) -> String {
-    p.steel_bold(reply)
+    let (_, cols) = crate::tui::terminal_size();
+    crate::markdown::render_markdown(p, reply, cols)
 }
 
 pub fn print_reply_blue(p: &Palette, reply: &str) {

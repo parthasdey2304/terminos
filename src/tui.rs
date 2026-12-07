@@ -276,22 +276,24 @@ impl Scrollback {
 
     pub fn render_stock_region(&self, p: &Palette, scroll_bottom: usize, cols: usize) {
         let avail_rows = scroll_bottom.max(1);
+        let wrap_w = cols.max(1);
         let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
-        let mut chosen: Vec<&str> = Vec::new();
+        let mut chosen_wrapped: Vec<Vec<String>> = Vec::new();
         let mut used_rows = 0usize;
         for line in self.lines.iter().take(end_idx).rev() {
-            let vlen = visible_char_len(line);
-            let wrapped = (vlen.max(1)).div_ceil(cols.max(1));
-            if used_rows + wrapped > avail_rows && !chosen.is_empty() {
+            let wrapped = crate::markdown::wrap_ansi_line(line, wrap_w);
+            let h = wrapped.len().max(1);
+            if used_rows + h > avail_rows && !chosen_wrapped.is_empty() {
                 break;
             }
-            used_rows += wrapped;
-            chosen.push(line.as_str());
+            used_rows += h;
+            chosen_wrapped.push(wrapped);
             if used_rows >= avail_rows {
                 break;
             }
         }
-        chosen.reverse();
+        chosen_wrapped.reverse();
+        let visual_lines: Vec<String> = chosen_wrapped.into_iter().flatten().collect();
 
         let mut out = String::with_capacity(4096);
         let top_gap = if self.scroll_offset > 0 { 1 } else { 0 };
@@ -308,8 +310,8 @@ impl Scrollback {
             out.push_str("\r\n");
         }
         let max_lines = avail_rows.saturating_sub(top_gap);
-        let skip = chosen.len().saturating_sub(max_lines);
-        for l in chosen.iter().skip(skip) {
+        let skip = visual_lines.len().saturating_sub(max_lines);
+        for l in visual_lines.iter().skip(skip) {
             out.push_str(l);
             out.push_str("\r\n");
         }
@@ -327,28 +329,31 @@ impl Scrollback {
     ) {
         let (rows, cols) = terminal_size();
         let avail_rows = rows.saturating_sub(2).max(1);
+        let wrap_w = cols.max(1);
         let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
 
-        // Pick lines from end_idx backwards up to avail_rows visual rows
-        let mut chosen: Vec<&str> = Vec::new();
+        // Pick lines from end_idx backwards up to avail_rows visual rows, word-wrapped to `cols`
+        let mut chosen_wrapped: Vec<Vec<String>> = Vec::new();
         let mut used_rows = 0usize;
         for line in self.lines.iter().take(end_idx).rev() {
-            let vlen = visible_char_len(line);
-            let wrapped = (vlen.max(1)).div_ceil(cols.max(1));
-            if used_rows + wrapped > avail_rows && !chosen.is_empty() {
+            let wrapped = crate::markdown::wrap_ansi_line(line, wrap_w);
+            let h = wrapped.len().max(1);
+            if used_rows + h > avail_rows && !chosen_wrapped.is_empty() {
                 break;
             }
-            used_rows += wrapped;
-            chosen.push(line.as_str());
+            used_rows += h;
+            chosen_wrapped.push(wrapped);
             if used_rows >= avail_rows {
                 break;
             }
         }
-        chosen.reverse();
+        chosen_wrapped.reverse();
+        let visual_lines: Vec<String> = chosen_wrapped.into_iter().flatten().collect();
+        let skip = visual_lines.len().saturating_sub(avail_rows);
 
         let mut out = String::with_capacity(4096);
         out.push_str("\x1b[H\x1b[J");
-        for l in &chosen {
+        for l in visual_lines.iter().skip(skip) {
             out.push_str(l);
             out.push_str("\r\n");
         }
@@ -513,8 +518,10 @@ pub fn compute_dock_geometry(
     visible_input_rows: usize,
 ) -> (usize, usize, usize, usize) {
     let input_h = visible_input_rows.clamp(1, 6);
-    let pad_top = if rows >= 12 { 1 } else { 0 };
-    let dock_h = pad_top + input_h + 2; // meta bar + bottom footer bar
+    let pad_top = if rows >= 10 { 1 } else { 0 };
+    let pad_mid = if rows >= 14 { 1 } else { 0 };
+    let pad_below = if rows >= 14 { 1 } else { 0 };
+    let dock_h = pad_top + input_h + pad_mid + 1 + pad_below + 1; // + meta bar + bottom footer bar
     let scroll_bottom = rows.saturating_sub(dock_h).max(2);
     let composer_top = scroll_bottom + 1;
     (pad_top, input_h, scroll_bottom, composer_top)
@@ -2096,12 +2103,23 @@ fn redraw_stock_dock_screen(
         }
     }
 
-    let meta_row = rows.saturating_sub(1).max(input_first_row + input_h);
+    let pad_mid = if rows >= 14 { 1 } else { 0 };
+    let pad_below = if rows >= 14 { 1 } else { 0 };
+    let meta_row = (input_first_row + input_h + pad_mid).min(rows.saturating_sub(1 + pad_below));
+    for r in (input_first_row + input_h)..meta_row {
+        let spaces = " ".repeat(box_w.saturating_sub(1));
+        out.push_str(&format!(
+            "\x1b[{r};1H\x1b[2K\x1b[{r};{left_col}H{bg}{bar}{spaces}{rst}"
+        ));
+    }
     let meta_rendered =
         render_stock_composer_meta_row(p, cfg, box_w, ctx.rpm_used, ctx.rpm_limit, leader_pending);
     out.push_str(&format!(
         "\x1b[{meta_row};1H\x1b[2K\x1b[{meta_row};{left_col}H{meta_rendered}"
     ));
+    for r in (meta_row + 1)..rows {
+        out.push_str(&format!("\x1b[{r};1H\x1b[2K"));
+    }
 
     let footer_rendered = render_stock_footer_line(p, cwd, cfg, box_w);
     out.push_str(&format!(
@@ -3028,7 +3046,7 @@ mod tests {
         assert_eq!(pad_top, 1);
         assert_eq!(input_h, 2);
         assert_eq!(scroll_bottom + 1, composer_top);
-        assert_eq!(composer_top, 31);
+        assert_eq!(composer_top, 29);
 
         let (box_top, shown) = compute_upward_overlay_rows(composer_top, 12);
         assert!(box_top >= 1);
