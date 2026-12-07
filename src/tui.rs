@@ -580,7 +580,7 @@ pub fn compute_dock_geometry(
     let input_h = visible_input_rows.clamp(1, 6);
     let pad_top = if rows >= 10 { 1 } else { 0 };
     let pad_mid = if rows >= 14 { 1 } else { 0 };
-    let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
+    let pad_box_bottom = 0;
     // Minimal padding around the footer line (no extra blank row above footer)
     let pad_below = 0;
     // Keep 1 clean breathing row between chat scroll_bottom and composer_top so chat never touches Ask anything...
@@ -2220,7 +2220,7 @@ fn redraw_stock_dock_screen_with_overlay(
     }
 
     let pad_mid = if rows >= 14 { 1 } else { 0 };
-    let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
+    let pad_box_bottom = 0;
     let pad_below = 0;
     let meta_row = (input_first_row + input_h + pad_mid)
         .min(rows.saturating_sub(1 + pad_box_bottom + pad_below));
@@ -3412,7 +3412,7 @@ mod tests {
         assert_eq!(pad_top, 1);
         assert_eq!(input_h, 2);
         assert_eq!(scroll_bottom + 2, composer_top);
-        assert_eq!(composer_top, 29);
+        assert_eq!(composer_top, 30);
 
         let (box_top, shown) = compute_upward_overlay_rows(composer_top, 12);
         assert!(box_top >= 1);

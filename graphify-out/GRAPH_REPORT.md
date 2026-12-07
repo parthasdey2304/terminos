@@ -1,17 +1,17 @@
 # Graph Report - terminos  (2026-12-07)
 
 ## Corpus Check
-- 47 files · ~76,994 words
+- 47 files · ~76,974 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 13)
 
 ## Summary
-- 1077 nodes · 2916 edges · 44 communities (35 shown, 9 thin omitted)
+- 1077 nodes · 2915 edges · 44 communities (35 shown, 9 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 199 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `cda747ab`
+- Built from commit: `ec435852`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -60,7 +60,7 @@
 1. `Palette` - 99 edges
 2. `Config` - 86 edges
 3. `MemoryStore` - 79 edges
-4. `read_prompt_tty_docked()` - 38 edges
+4. `read_prompt_tty_docked()` - 37 edges
 5. `read_prompt_tty()` - 34 edges
 6. `run_agent_prompt()` - 31 edges
 7. `run_interactive()` - 27 edges
@@ -233,16 +233,16 @@ Nodes (12): append_bounded(), apply_color_env(), augmented_path(), ExecResult, M
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Palette` connect `Palette` to `tui.rs`, `commands.rs`, `markdown.rs`, `load_all_mcp_servers`, `gemini.rs`, `redraw_stock_dock_screen_with_overlay`, `enter_raw_mode`, `security_audit.rs`, `theme.rs`, `config.rs`, `super`, `read_prompt_tty_docked`, `super`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `Config` connect `Palette` to `tui.rs`, `commands.rs`, `tools.rs`, `gemini.rs`, `redraw_stock_dock_screen_with_overlay`, `agent.rs`, `security_audit.rs`, `theme.rs`, `config.rs`, `rate_limit.rs`, `read_prompt_tty_docked`, `session.rs`?**
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `read_prompt_tty_docked()` (e.g. with `complete_path_token()` and `replace_token_in_buf()`) actually correct?**
   _`read_prompt_tty_docked()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `terminos`, `ToggleMode`, `CycleRecentModel` to the rest of the system?**
   _53 weakly-connected nodes found - possible missing edges._
 - **Should `tui.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.08403361344537816 - nodes in this community are weakly interconnected._
-- **Why does `Config` connect `Palette` to `tui.rs`, `commands.rs`, `tools.rs`, `gemini.rs`, `redraw_stock_dock_screen_with_overlay`, `agent.rs`, `security_audit.rs`, `theme.rs`, `config.rs`, `rate_limit.rs`, `read_prompt_tty_docked`, `session.rs`?**
-  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+- **Why does `MemoryStore` connect `Palette` to `commands.rs`, `ecc.rs`, `agent.rs`, `config.rs`, `evals.rs`, `rate_limit.rs`, `session.rs`?**
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `read_prompt_tty()` (e.g. with `extract_token_at_col()` and `render_tooltip_overlay()`) actually correct?**
   _`read_prompt_tty()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Palette` be split into smaller, more focused modules?**

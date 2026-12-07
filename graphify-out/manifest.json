@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796633311.1795232,
-    "seen": 1796633440.965855,
-    "ast_hash": "426b4dc04fe0f872df1e64f73578c4d0",
+    "mtime": 1796634585.4691718,
+    "seen": 1796634672.3857324,
+    "ast_hash": "6dc74640b84bb3d994657d5af3f9b71e",
     "semantic_hash": ""
   },
   "install.sh": {
@@ -66,8 +66,8 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796633313.967345,
-    "seen": 1796633440.9658968,
+    "mtime": 1796633504.889964,
+    "seen": 1796634672.385778,
     "ast_hash": "0ac628ba7e75a75bb4f6dc4404192e53",
     "semantic_hash": ""
   },
@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796633310.8788667,
-    "seen": 1796633440.9658961,
-    "ast_hash": "8ed96f953b1e2667604e4e782d77a7c9",
+    "mtime": 1796634585.1718857,
+    "seen": 1796634672.385777,
+    "ast_hash": "c2fde6ab36fe019fb2de929782d8352c",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
