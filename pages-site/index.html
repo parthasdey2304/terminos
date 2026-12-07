@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>terminOS — Secure Low-RAM Terminal Agent</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-accent">TERMIN</span><span>OS</span>
+      </a>
+      <div class="nav-links">
+        <a class="active" href="./index.html">README</a>
+        <a href="./releases.html">Releases</a>
+        <a href="https://github.com/parthasdey2304/terminos" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <article id="readme-content" class="card markdown-body">
+      <p>Loading README.md...</p>
+    </article>
+  </main>
+
+  <script>
+    (async function () {
+      const target = document.getElementById("readme-content");
+      try {
+        const res = await fetch("./README.md", { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed to load README.md");
+        const md = await res.text();
+        if (window.marked) {
+          target.innerHTML = marked.parse(md, { gfm: true, breaks: false });
+        } else {
+          target.textContent = md;
+        }
+      } catch (err) {
+        target.innerHTML = "<p>Unable to load README.md. View it directly on <a href=\"https://github.com/parthasdey2304/terminos#readme\">GitHub</a>.</p>";
+      }
+    })();
+  </script>
+</body>
+</html>
