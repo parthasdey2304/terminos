@@ -55,6 +55,20 @@ body {
   color: var(--accent);
 }
 
+.brand-ascii {
+  margin: 0;
+  font-family: "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 6.5px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: 0;
+  background: linear-gradient(180deg, #0077ff 0%, #00b7ff 45%, #00e5ff 75%, #00afaf 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
