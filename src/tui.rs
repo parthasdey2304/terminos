@@ -274,6 +274,25 @@ impl Scrollback {
         self.scroll_offset > 0
     }
 
+    pub fn visual_row_count(&self, avail_rows: usize, cols: usize) -> usize {
+        let avail = avail_rows.max(1);
+        let wrap_w = cols.max(1);
+        let end_idx = self.lines.len().saturating_sub(self.scroll_offset);
+        let mut used_rows = 0usize;
+        for line in self.lines.iter().take(end_idx).rev() {
+            let h = crate::markdown::wrap_ansi_line(line, wrap_w).len().max(1);
+            if used_rows + h > avail && used_rows > 0 {
+                break;
+            }
+            used_rows += h;
+            if used_rows >= avail {
+                break;
+            }
+        }
+        let top_gap = if self.scroll_offset > 0 { 1 } else { 0 };
+        (used_rows + top_gap).min(avail)
+    }
+
     pub fn render_stock_region(&self, p: &Palette, scroll_bottom: usize, cols: usize) {
         let avail_rows = scroll_bottom.max(1);
         let wrap_w = cols.max(1);
@@ -2218,17 +2237,23 @@ fn read_prompt_tty_docked(
     }
 
     let clear_hero = !ctx.has_conversation && scrollback.is_empty();
-    let transition_to_stream = |buf_len_rows: usize| {
-        let (rows, _) = terminal_size();
+    let transition_to_stream = |sb: &Scrollback, buf_len_rows: usize| {
+        let (rows, cols) = terminal_size();
         let (_, _, scroll_bottom, _) = compute_dock_geometry(rows, buf_len_rows);
         let mut out = io::stdout().lock();
+        // Reset DECSTBM scroll region so streaming output flows naturally top-to-bottom
+        // right after the user's message without colliding with the bottom composer.
+        let _ = write!(out, "\x1b[r");
         if clear_hero {
-            for r in 1..=scroll_bottom {
-                let _ = write!(out, "\x1b[{r};1H\x1b[2K");
-            }
-            let _ = write!(out, "\x1b[1;1H");
+            let _ = write!(out, "\x1b[2J\x1b[1;1H");
         } else {
-            let _ = write!(out, "\x1b[{scroll_bottom};1H\r\n");
+            let used = sb.visual_row_count(scroll_bottom, cols);
+            if used < scroll_bottom {
+                let target_row = used + 1;
+                let _ = write!(out, "\x1b[{target_row};1H\x1b[J");
+            } else {
+                let _ = write!(out, "\x1b[{scroll_bottom};1H\x1b[J\r\n");
+            }
         }
         let _ = out.flush();
     };
@@ -2275,12 +2300,12 @@ fn read_prompt_tty_docked(
                     return PromptOutcome::ToggleMode;
                 }
                 b'e' => {
-                    transition_to_stream(1);
+                    transition_to_stream(scrollback, 1);
                     return PromptOutcome::OpenEditor(buf);
                 }
                 _ => {
                     if let Some(cmd) = decode_leader_key(b) {
-                        transition_to_stream(1);
+                        transition_to_stream(scrollback, 1);
                         return PromptOutcome::LeaderCmd(cmd.to_string());
                     }
                     redraw_dock!(false);
@@ -2350,7 +2375,7 @@ fn read_prompt_tty_docked(
                     palette_query.clear();
                     if !m.is_empty() {
                         let chosen = m[suggest_idx % m.len()].0.to_string();
-                        transition_to_stream(1);
+                        transition_to_stream(scrollback, 1);
                         return PromptOutcome::Line(chosen);
                     }
                     redraw_dock!(true);
@@ -2406,13 +2431,13 @@ fn read_prompt_tty_docked(
             }
             // Ctrl+O recent sessions
             0x0f => {
-                transition_to_stream(1);
+                transition_to_stream(scrollback, 1);
                 return PromptOutcome::LeaderCmd("/session list".to_string());
             }
             // Ctrl+S stash or pop draft
             0x13 => {
                 let draft = buf.clone();
-                transition_to_stream(1);
+                transition_to_stream(scrollback, 1);
                 return PromptOutcome::StashToggle(draft);
             }
             // Ctrl+J -> insert newline in composer
@@ -2437,9 +2462,10 @@ fn read_prompt_tty_docked(
                 } else {
                     buf.clone()
                 };
-                let comp =
-                    compute_composer_lines(&out_line, 0, terminal_size().1.saturating_sub(4));
-                transition_to_stream(comp.lines.len());
+                let box_w = compute_stock_box_geometry(terminal_size().1).box_w;
+                let max_input_w = box_w.saturating_sub(3).max(12);
+                let comp = compute_composer_lines(&out_line, 0, max_input_w);
+                transition_to_stream(scrollback, comp.lines.len());
                 if !out_line.trim().is_empty() {
                     let styled_user = format!(
                         "{} {}",
