@@ -2635,14 +2635,15 @@ fn read_prompt_tty_docked(
             }
             0x7f | 0x08 => {
                 if cursor > 0 {
-                    let was_slash = !matching_slash_commands(&buf).is_empty();
+                    let prev_slash_count = matching_slash_commands(&buf).len();
                     let b0 = char_to_byte_idx(&buf, cursor - 1);
                     let b1 = char_to_byte_idx(&buf, cursor);
                     buf.replace_range(b0..b1, "");
                     cursor -= 1;
                     suggest_idx = 0;
-                    let is_slash = !matching_slash_commands(&buf).is_empty();
-                    redraw_dock!(was_slash && !is_slash);
+                    let next_slash_count = matching_slash_commands(&buf).len();
+                    had_overlay = next_slash_count > 0;
+                    redraw_dock!(next_slash_count < prev_slash_count);
                 }
             }
             0x01 => {
@@ -2821,14 +2822,14 @@ fn read_prompt_tty_docked(
             }
             _ if b >= 0x20 => {
                 if let Some(ch) = decode_utf8_char(b, read_raw_byte) {
-                    let was_slash = !matching_slash_commands(&buf).is_empty();
+                    let prev_slash_count = matching_slash_commands(&buf).len();
                     let byte_idx = char_to_byte_idx(&buf, cursor);
                     buf.insert(byte_idx, ch);
                     cursor += 1;
                     suggest_idx = 0;
-                    let is_slash = !matching_slash_commands(&buf).is_empty();
-                    had_overlay = is_slash;
-                    redraw_dock!(was_slash && !is_slash);
+                    let next_slash_count = matching_slash_commands(&buf).len();
+                    had_overlay = next_slash_count > 0;
+                    redraw_dock!(next_slash_count < prev_slash_count);
                 }
             }
             _ => {}
