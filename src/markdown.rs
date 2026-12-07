@@ -527,44 +527,62 @@ fn render_code_block(
     out: &mut Vec<String>,
 ) {
     let lang_label = if lang.is_empty() { "code" } else { lang };
-    let box_bar_w = max_width.saturating_sub(4).clamp(16, 68);
+    let inner_max = max_width.saturating_sub(6).max(12);
+    let mut in_block_comment = false;
+    let mut rendered_rows: Vec<(usize, String)> = Vec::new();
+    let mut max_vis = lang_label.chars().count() + 4;
+
+    for raw_line in code_lines {
+        let (highlighted, next_comment) =
+            highlight_code_line(p, lang_label, raw_line, in_block_comment);
+        in_block_comment = next_comment;
+        let seg_max = inner_max.saturating_sub(2).max(8);
+        let wrapped = wrap_ansi_line(&highlighted, inner_max);
+        for (idx, seg) in wrapped.into_iter().enumerate() {
+            if idx == 0 {
+                max_vis = max_vis.max(visible_width(&seg));
+                rendered_rows.push((0, seg));
+            } else {
+                // Re-wrap continuation cleanly if needed for 2-space indent
+                for sub in wrap_ansi_line(&seg, seg_max) {
+                    max_vis = max_vis.max(2 + visible_width(&sub));
+                    rendered_rows.push((2, sub));
+                }
+            }
+        }
+    }
+
+    let content_w = max_vis.min(inner_max).max(lang_label.chars().count() + 4);
+    let border_inner = content_w + 2;
+
     if p.enabled {
-        let dash_fill = box_bar_w.saturating_sub(lang_label.chars().count() + 5);
+        let dash_fill = border_inner.saturating_sub(3 + lang_label.chars().count());
         out.push(format!(
-            "  \x1b[38;5;240m╭─ \x1b[1;38;5;81m{lang_label}\x1b[0m \x1b[38;5;240m{}\x1b[0m",
+            "  \x1b[38;5;240m╭─ \x1b[1;38;5;81m{lang_label}\x1b[0m \x1b[38;5;240m{}╮\x1b[0m",
             "─".repeat(dash_fill)
         ));
     } else {
         out.push(format!("  [{lang_label}]"));
     }
 
-    let inner_max = max_width.saturating_sub(4).max(12);
-    let mut in_block_comment = false;
-
-    for raw_line in code_lines {
-        let (highlighted, next_comment) =
-            highlight_code_line(p, lang_label, raw_line, in_block_comment);
-        in_block_comment = next_comment;
-        let wrapped = wrap_ansi_line(&highlighted, inner_max);
-        for (idx, seg) in wrapped.into_iter().enumerate() {
-            if p.enabled {
-                let prefix = if idx == 0 {
-                    "  \x1b[38;5;240m│\x1b[0m "
-                } else {
-                    "  \x1b[38;5;240m│\x1b[0m   "
-                };
-                out.push(format!("{prefix}{seg}"));
-            } else {
-                let prefix = if idx == 0 { "    " } else { "      " };
-                out.push(format!("{prefix}{seg}"));
-            }
+    for (cont_indent, seg) in rendered_rows {
+        let seg_vis = visible_width(&seg);
+        let pad = content_w.saturating_sub(cont_indent + seg_vis);
+        let indent_str = if cont_indent > 0 { "  " } else { "" };
+        if p.enabled {
+            out.push(format!(
+                "  \x1b[38;5;240m│\x1b[0m {indent_str}{seg}{} \x1b[38;5;240m│\x1b[0m",
+                " ".repeat(pad)
+            ));
+        } else {
+            out.push(format!("    {indent_str}{seg}"));
         }
     }
 
     if p.enabled {
         out.push(format!(
-            "  \x1b[38;5;240m╰{}\x1b[0m",
-            "─".repeat(box_bar_w.saturating_sub(1))
+            "  \x1b[38;5;240m╰{}╯\x1b[0m",
+            "─".repeat(border_inner)
         ));
     }
 }
@@ -1119,6 +1137,19 @@ public static void main(String[] args) {
         assert!(rendered.contains("\x1b[38;5;209m42\x1b[0m"));
         assert!(!strip_ansi(&rendered).contains("~~~"));
         assert!(!strip_ansi(&rendered).contains("```"));
+        let plain = strip_ansi(&rendered);
+        let box_lines: Vec<&str> = plain
+            .lines()
+            .filter(|l| l.contains('╭') || l.contains('│') || l.contains('╰'))
+            .collect();
+        assert!(box_lines.iter().any(|l| l.contains('╮')));
+        assert!(box_lines.iter().any(|l| l.contains('╯')));
+        for l in &box_lines {
+            assert!(
+                l.ends_with('╮') || l.ends_with('│') || l.ends_with('╯'),
+                "code box not closed on right: {l}"
+            );
+        }
     }
 
     #[test]
