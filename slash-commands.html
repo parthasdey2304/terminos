@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Slash Commands (WSL $HOME Reference) — terminOS</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner" style="max-width: 1200px;">
+      <a class="brand" href="./index.html" aria-label="terminOS">
+        <pre class="brand-ascii" aria-hidden="true"> ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗
+ ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝
+    ██║   █████╗  ██████╔╝██╔████╔██║██║██╔██╗ ██║██║   ██║███████╗
+    ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║██║╚██╗██║██║   ██║╚════██║
+    ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║
+    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝</pre>
+      </a>
+      <div class="nav-links">
+        <a href="./index.html">README</a>
+        <a class="active" href="./slash-commands.html">Slash Commands</a>
+        <a href="./releases.html">Releases</a>
+        <a href="https://github.com/parthasdey2304/terminos" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container container-wide">
+    <section class="card">
+      <h1 style="margin-top:0;">terminOS Slash Commands &mdash; WSL <code>$HOME</code> Reference</h1>
+      <p style="color:var(--muted); margin-bottom:0.65rem;">
+        Every command below is demonstrated directly inside the WSL <code>$HOME</code> route (<code>~</code> / <code>/home/partha</code>) with copyable invocations, real terminal output summaries, and high-resolution screenshots. Click any terminal thumbnail to inspect full resolution.
+      </p>
+
+      <div class="quick-nav-callout" style="margin-top:0.5rem;">
+        <div style="flex:1 1 320px;">
+          <strong>Ways to Open Slash Commands (WSL <code>$HOME</code> &amp; Web Navlink)</strong>
+          <ul style="margin:0.4rem 0 0; padding-left:1.2rem; color:var(--muted); font-size:0.88rem;">
+            <li><strong>Interactive Upward Palette:</strong> Run <code>cd ~ &amp;&amp; terminos</code>, then type <code>/</code> (or fuzzy match like <code>/clearm</code> &rarr; <code>/clear-memory</code>) or press <code>Ctrl+P</code>.</li>
+            <li><strong>CLI Help Overview:</strong> Run <code>cd ~ &amp;&amp; terminos /help</code> (or type <code>/help</code> inside the bottom composer).</li>
+            <li><strong>Web Navbar:</strong> Click <strong>Slash Commands</strong> in the sticky top bar (<a href="./slash-commands.html" style="color:var(--accent);"><code>slash-commands.html</code></a>) or from <a href="./releases.html" style="color:var(--accent);">Releases</a>.</li>
+          </ul>
+        </div>
+        <pre class="cmd-example" style="margin:0;"># Launch in WSL $HOME
+cd ~ &amp;&amp; terminos
+
+# Direct one-shot CLI help / status in WSL $HOME
+cd ~ &amp;&amp; terminos /help
+cd ~ &amp;&amp; terminos /status</pre>
+      </div>
+
+      <div class="filter-bar">
+        <input id="cmd-search" class="search-input" type="search" placeholder="Filter commands, shortcuts, or keywords (e.g. /subagent, /clear-memory, /diff, Ctrl+G)..." />
+        <button class="filter-pill active" data-cat="all">All (<span id="count-all">0</span>)</button>
+        <button class="filter-pill" data-cat="modes">Modes &amp; UI</button>
+        <button class="filter-pill" data-cat="subagents">Subagents &amp; Models</button>
+        <button class="filter-pill" data-cat="sessions">Sessions &amp; Diffs</button>
+        <button class="filter-pill" data-cat="ecc">Plugins, Skills &amp; MCP</button>
+        <button class="filter-pill" data-cat="verify">Security &amp; Evals</button>
+        <button class="filter-pill" data-cat="system">System &amp; Palette</button>
+      </div>
+    </section>
+
+    <section class="card" style="padding:1rem;">
+      <div style="overflow-x:auto;">
+        <table class="cmd-table" id="commands-table">
+          <thead>
+            <tr>
+              <th style="width:19%;">Command &amp; Shortcut</th>
+              <th style="width:24%;">Category &amp; Purpose</th>
+              <th style="width:27%;">WSL <code>$HOME</code> (<code>/home/partha</code>) Example</th>
+              <th style="width:30%;">Captured Output &amp; Screenshot</th>
+            </tr>
+          </thead>
+          <tbody id="commands-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="Screenshot preview" />
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+
+  <script>
+    const COMMANDS = [
+      {
+        cmd: "/ (Slash Palette) & fuzzy /clearm",
+        shortcut: "Type `/` or partial match e.g. `/clearm`",
+        cat: "system",
+        catLabel: "Palette & Discovery",
+        desc: "Opens the upward-growing SLASH COMMANDS box above the composer and supports subsequence fuzzy matching (e.g. `/clearm` matches `/clear-memory`).",
+        example: "cd ~ && terminos\n# Type `/` or `/clearm`, then Tab / Enter",
+        output: "Upward SLASH COMMANDS menu cleanly floats above bottom composer without layout shift.",
+        shot: "./docs/screenshots/03-slash-fuzzy-clearm.png",
+        shotAlt: "Fuzzy /clearm matching /clear-memory in WSL $HOME"
+      },
+      {
+        cmd: "Ctrl+P (Command Palette)",
+        shortcut: "Shortcut: Ctrl+P",
+        cat: "system",
+        catLabel: "Palette & Discovery",
+        desc: "Opens the interactive fuzzy Command Palette overlay to jump directly to settings, UI modes, sessions, models, or audit workflows.",
+        example: "cd ~ && terminos\n# Press Ctrl+P inside composer",
+        output: "Renders COMMAND PALETTE with arrow/Tab/Enter navigation above composer.",
+        shot: "./docs/screenshots/04-command-palette-ctrl-p.png",
+        shotAlt: "Ctrl+P interactive Command Palette"
+      },
+      {
+        cmd: "/settings",
+        shortcut: "Interactive menu · `/settings <1-7>`",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Opens interactive Settings for UI layout, agent mode, active model, API keys, Ask vs Auto Pilot access mode, High Contrast, and external hooks.",
+        example: "cd ~ && terminos\n/settings",
+        output: "Lists 7 interactive settings rows with live state in `/home/partha`.",
+        shot: "./docs/screenshots/10-settings-page.png",
+        shotAlt: "/settings interactive page"
+      },
+      {
+        cmd: "/ui [mode|template]",
+        shortcut: "Modes: terminos | opencode | minimal | split | custom",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Switches between all 5 built-in UI layouts (`Stock: Terminos`, `OpenCode`, `Minimal`, `Split Pane` sidebar, or user JSON themes) or scaffolds a custom template.",
+        example: "cd ~ && terminos\n/ui opencode\n/ui split\n/ui minimal\n/ui terminos",
+        output: "Immediately redraws the terminal workspace with top banner/sidebar or Stock composer.",
+        shot: "./docs/screenshots/08-ui-split-sidebar.png",
+        shotAlt: "/ui split layout view in WSL $HOME"
+      },
+      {
+        cmd: "/themes [preset]",
+        shortcut: "Keybind: Ctrl+X t",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Switches surface & border palettes (`stock`, `stock-transparent`, `opencode-slate`, `nord`, `emerald-steel`).",
+        example: "cd ~ && terminos\n/themes\n/themes stock-transparent",
+        output: "Interactive theme selector marks active preset with zero background bleed.",
+        shot: "./docs/screenshots/11-themes-page.png",
+        shotAlt: "/themes preset selector"
+      },
+      {
+        cmd: "/plan [task]",
+        shortcut: "Cycle: Shift+Tab or Ctrl+X a",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Switches to read-only PLAN mode (inspector tools only) and pauses at Gate 1 `[y/N]` before switching to BUILD.",
+        example: "cd ~ && terminos\n/plan Inspect SQLite pragmas cleanly",
+        output: "Prints `✓ Agent mode: PLAN (read-only + Gate 1 approval)` and asks Gate 1.",
+        shot: "./docs/screenshots/20-plan-build-btw.png",
+        shotAlt: "/plan and /build mode transitions"
+      },
+      {
+        cmd: "/build [task]",
+        shortcut: "Cycle: Shift+Tab or Ctrl+X a",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Switches to full BUILD mode enabling file edits (`edit_file`, `write_file`) and local shell/command execution (`run_command`).",
+        example: "cd ~ && terminos\n/build",
+        output: "Prints `✓ Agent mode: BUILD (read/write/exec)` and highlights Build in composer.",
+        shot: "./docs/screenshots/20-plan-build-btw.png",
+        shotAlt: "/build activation output"
+      },
+      {
+        cmd: "/system-design [idea]",
+        shortcut: "Cycle: Shift+Tab",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Senior System Design Expert mode: asks intake context if omitted, runs `/security-scan` first, designs low-cost/low-RAM architecture + System Design Fundamentals Graph (`docs/SYSTEM_DESIGN.md`), and gates execution.",
+        example: "cd ~/terminos-demo && terminos\n/system-design Low-RAM SQLite web service",
+        output: "Runs pre-design Zero-Skip Security Audit, generates architecture + fundamentals graph, waits at Gate 1.",
+        shot: "./docs/screenshots/14-system-design.png",
+        shotAlt: "/system-design output with security scan and fundamentals graph"
+      },
+      {
+        cmd: "/access [1|2]",
+        shortcut: "1 Ask (Y/N) · 2 Auto Pilot",
+        cat: "modes",
+        catLabel: "Modes & UI",
+        desc: "Configures execution approval policy: interactive confirmation (`[y/N]`) before high-risk/external actions vs autonomous Auto Pilot.",
+        example: "cd ~ && terminos\n/access\n# Or direct:\nterminos \"/access 1\"",
+        output: "Opens interactive Access Mode picker above composer.",
+        shot: "./docs/screenshots/19-access-page.png",
+        shotAlt: "/access mode picker"
+      },
+      {
+        cmd: "/subagent [spawn|parallel|list|tab|toggle|close]",
+        shortcut: "Ctrl+\\ split · Ctrl+] tab · Ctrl+G focus · Drag │",
+        cat: "subagents",
+        catLabel: "Subagents & Models",
+        desc: "Launches named or parallel isolated subagents in a live resizable black split pane with clickable tabs, shared 10 RPM cap, persistent left composer, and interactive right-pane follow-up box (`Ctrl+G`).",
+        example: "cd ~ && terminos\n/subagent parallel deep-coder@deep-coder-0:Inspect DB | explorer@explorer-1:Check pragmas",
+        output: "Dual-input split pane renders left bubble + composer alongside tabbed right subagent stream & input.",
+        shot: "./docs/screenshots/06-split-pane-subagents.png",
+        shotAlt: "Dual-input split-pane subagents with Ctrl+G input focus"
+      },
+      {
+        cmd: "/agent [list|add <name>|run <role> <task>]",
+        shortcut: "Part of ECC Subagent Registry",
+        cat: "subagents",
+        catLabel: "Subagents & Models",
+        desc: "Lists indexed specialized agents, registers a new custom agent definition, or executes an isolated read-only/scoped subagent task.",
+        example: "cd ~ && terminos\n/agent list\n/agent run explorer Summarize configs in ~",
+        output: "Lists indexed agents or runs scoped subagent report.",
+        shot: "./docs/screenshots/23-status-rule-agent-workflow.png",
+        shotAlt: "/agent list output alongside /status"
+      },
+      {
+        cmd: "/rate-limit [N]",
+        shortcut: "Alias: `/rpm`",
+        cat: "subagents",
+        catLabel: "Subagents & Models",
+        desc: "Views or updates the shared RPM sliding-window budget enforced across main agent and nested subagent tabs (default 10 RPM, `0` removes subagent cap).",
+        example: "cd ~ && terminos\n/rate-limit\n/rate-limit 10",
+        output: "Shows active model RPM/TPM limit and shared subagent budget.",
+        shot: "./docs/screenshots/20-plan-build-btw.png",
+        shotAlt: "/rate-limit output"
+      },
+      {
+        cmd: "/model [choice|add <provider> <id> [url]]",
+        shortcut: "F2 / Shift+F2 cycle · Ctrl+X m",
+        cat: "subagents",
+        catLabel: "Subagents & Models",
+        desc: "Switches across Gemini, Anthropic Claude, OpenAI, OpenRouter, Ollama, and custom OpenAI-compatible endpoints or registers custom models.",
+        example: "cd ~ && terminos\n/model\nterminos models",
+        output: "Opens scrollable multi-provider Select Model picker with RPM/TPM quotas.",
+        shot: "./docs/screenshots/12-model-page.png",
+        shotAlt: "/model multi-provider selector"
+      },
+      {
+        cmd: "/connect [provider] [api_key]",
+        shortcut: "chmod 0600 + symlink refusal",
+        cat: "subagents",
+        catLabel: "Subagents & Models",
+        desc: "Securely prompts (echo disabled) and persists per-provider credentials in `~/.config/terminos/credentials` with `0600` permissions.",
+        example: "cd ~ && terminos\n/connect gemini",
+        output: "Prompts cleanly with masked input and updates provider API key status.",
+        shot: "./docs/screenshots/10-settings-page.png",
+        shotAlt: "API key configuration integrated in Settings & /connect"
+      },
+      {
+        cmd: "/new [title]",
+        shortcut: "Keybind: Ctrl+X n",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Starts a clean persistent SQLite session while preserving older sessions in `memory.db`.",
+        example: "cd ~ && terminos\n/new Demo Session",
+        output: "Resets active conversation stream cleanly on a fresh session ID.",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/new and /session list in WSL $HOME"
+      },
+      {
+        cmd: "/session [list|resume|fork|rename|delete|export|import]",
+        shortcut: "Alias: `/sessions` · Ctrl+X l · Ctrl+O",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Manages persistent SQLite sessions: list, resume (`--continue` / `-s`), fork, rename, delete, JSON export, or import.",
+        example: "cd ~ && terminos\n/session list\nterminos --continue",
+        output: "Prints Saved Sessions with active session ID and turn counts.",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/session list output"
+      },
+      {
+        cmd: "/diff",
+        shortcut: "Keybind: Ctrl+X d · Pager: j/k ]/[ q",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Opens a scrollable colorized unified diff pager over uncommitted workspace edits and session file snapshots.",
+        example: "cd ~/terminos-demo && terminos\n/diff",
+        output: "Displays red `-` / green `+` diff hunks with vim navigation keys.",
+        shot: "./docs/screenshots/13-diff-viewer.png",
+        shotAlt: "/diff interactive viewer"
+      },
+      {
+        cmd: "/undo & /redo",
+        shortcut: "Keybind: Ctrl+X u / Ctrl+X r",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Reverts or reapplies exact pre-edit file byte snapshots captured automatically before tool edits in the current session.",
+        example: "cd ~/terminos-demo && terminos\n/undo\n/redo",
+        output: "Restores exact prior file contents and prints restored file list.",
+        shot: "./docs/screenshots/13-diff-viewer.png",
+        shotAlt: "Diff/snapshot state managed by /diff, /undo, and /redo"
+      },
+      {
+        cmd: "/stats",
+        shortcut: "Keybind: Ctrl+X s · CLI: `terminos stats`",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Displays active session ID, UI/mode, live OS RSS memory (`MB RAM`), session/message/checkpoint counts, total tokens, SQLite size, and per-model breakdown.",
+        example: "cd ~ && terminos\n/stats\nterminos stats",
+        output: "Reports real-time telemetry (`Process Memory: 11.0 MB RAM`, tokens, per-model calls).",
+        shot: "./docs/screenshots/18-status-stats-timeline.png",
+        shotAlt: "/stats, /history, and /timeline output"
+      },
+      {
+        cmd: "/timeline",
+        shortcut: "Keybind: Ctrl+X g",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Prints numbered `[USER]` and `[ASST]` turn timeline entries for quick navigation across the current session.",
+        example: "cd ~ && terminos\n/timeline",
+        output: "Lists chronological turn summary for active session.",
+        shot: "./docs/screenshots/18-status-stats-timeline.png",
+        shotAlt: "/timeline chronological session entries"
+      },
+      {
+        cmd: "/history & !N",
+        shortcut: "Recall entry: `!N` (e.g. `!1`)",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Shows numbered code commands (emerald) and AI prompts (steel) stored in SQLite; run any past entry instantly with `!N`.",
+        example: "cd ~ && terminos\n/history\n!1",
+        output: "Numbers every historical command and prompt cleanly.",
+        shot: "./docs/screenshots/18-status-stats-timeline.png",
+        shotAlt: "/history numbered log"
+      },
+      {
+        cmd: "/stash [push|pop|list]",
+        shortcut: "Keybind: Ctrl+S",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Saves current composer draft into a named/LIFO stash and restores it later without losing in-progress edits.",
+        example: "cd ~ && terminos\n/stash push check pragma settings\n/stash pop",
+        output: "Confirms `✓ Stashed prompt draft.` above composer.",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/stash push output"
+      },
+      {
+        cmd: "/editor, /btw, /copy, /init",
+        shortcut: "Keybind: Ctrl+X e (/editor), Ctrl+X y (/copy)",
+        cat: "sessions",
+        catLabel: "Sessions & Diffs",
+        desc: "Compose long prompts in `$EDITOR`, ask context-free side questions (`/btw`) without mutating session history, copy last reply (`OSC 52` + system clipboard), or scaffold `AGENTS.md` (`/init`).",
+        example: "cd ~ && terminos\n/btw Does SQLite busy_timeout help concurrent readers?",
+        output: "Answers side question concisely while keeping main conversation clean.",
+        shot: "./docs/screenshots/20-plan-build-btw.png",
+        shotAlt: "/btw side question output"
+      },
+      {
+        cmd: "/plugin [list|sync|add|enable|disable]",
+        shortcut: "Progressive Disclosure Index",
+        cat: "ecc",
+        catLabel: "Plugins, Skills & MCP",
+        desc: "Installs, syncs, lists, or toggles external plugin directories & Git repositories with YAML frontmatter indexing.",
+        example: "cd ~ && terminos\n/plugin list\nterminos plugin list",
+        output: "Lists discovered ECC & Antigravity plugins.",
+        shot: "./docs/screenshots/17-ecc-mcp-hooks.png",
+        shotAlt: "/plugin list alongside /mcp and /hooks"
+      },
+      {
+        cmd: "/skill [list|search|load|add|enable|disable]",
+        shortcut: "Tool: `load_skill` on demand",
+        cat: "ecc",
+        catLabel: "Plugins, Skills & MCP",
+        desc: "Indexes skills across `.agents/`, `.claude/`, `.gemini/`, and `~/.config/terminos/` keeping RAM low until loaded on demand.",
+        example: "cd ~ && terminos\n/skill list\n/skill search sqlite",
+        output: "Displays indexed skill badges (`[on|project]`, `[on|global]`) and summaries.",
+        shot: "./docs/screenshots/17-ecc-mcp-hooks.png",
+        shotAlt: "/skill list indexed skills"
+      },
+      {
+        cmd: "/rule & /workflow",
+        shortcut: "Subcmds: list | add | enable | disable | run",
+        cat: "ecc",
+        catLabel: "Plugins, Skills & MCP",
+        desc: "Manages engineering rules (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) and invokes or adds custom agent workflows.",
+        example: "cd ~ && terminos\n/rule list\n/workflow list",
+        output: "Prints active rules and workflows registered for workspace/user.",
+        shot: "./docs/screenshots/23-status-rule-agent-workflow.png",
+        shotAlt: "/rule list and /workflow list output"
+      },
+      {
+        cmd: "/mcp [list|add|test|enable|disable|remove]",
+        shortcut: "Pure-Rust JSON-RPC 2.0 (stdio / HTTP)",
+        cat: "ecc",
+        catLabel: "Plugins, Skills & MCP",
+        desc: "Configures and lazily invokes local stdio or remote HTTP/SSE MCP servers (`0 MB` idle RAM overhead).",
+        example: "cd ~ && terminos\n/mcp list\n/mcp test filesystem",
+        output: "Lists active `[active|stdio|terminos]` & `[active|http|terminos]` MCP endpoints.",
+        shot: "./docs/screenshots/17-ecc-mcp-hooks.png",
+        shotAlt: "/mcp list configured servers"
+      },
+      {
+        cmd: "/hooks [list|enable|disable]",
+        shortcut: "PreToolUse · PostToolUse · Stop",
+        cat: "ecc",
+        catLabel: "Plugins, Skills & MCP",
+        desc: "Inspects built-in 0-MB Rust safety/secret/post-edit hooks and toggles the optional external `hooks.json` bridge.",
+        example: "cd ~ && terminos\n/hooks list",
+        output: "Shows built-in `secret-guard`, `safety-guard`, `post-edit-check`, and external hook count.",
+        shot: "./docs/screenshots/17-ecc-mcp-hooks.png",
+        shotAlt: "/hooks list output"
+      },
+      {
+        cmd: "/security-scan",
+        shortcut: "CLI: `terminos /security-scan`",
+        cat: "verify",
+        catLabel: "Security, Audit & Evals",
+        desc: "Runs zero-skip static security audit scanning source files for hardcoded secrets, `.env` gitignore gaps, SQL interpolation, and unsafe `eval`/HTML.",
+        example: "cd ~/terminos-demo && terminos\n/security-scan",
+        output: "Prints file count, severity findings (`[CRITICAL]`/`[HIGH]`/`[PASS]`), and gate verdict.",
+        shot: "./docs/screenshots/15-security-and-a11y.png",
+        shotAlt: "/security-scan and /a11y-audit PASS output"
+      },
+      {
+        cmd: "/a11y-audit",
+        shortcut: "CLI: `terminos /a11y-audit`",
+        cat: "verify",
+        catLabel: "Security, Audit & Evals",
+        desc: "Audits UI and web/TUI templates against WCAG 2.2 AA accessibility heuristics (clickable `div` checks, alt attributes, labels).",
+        example: "cd ~/terminos-demo && terminos\n/a11y-audit",
+        output: "Reports WCAG 2.2 AA scan count and pass/finding status.",
+        shot: "./docs/screenshots/15-security-and-a11y.png",
+        shotAlt: "/a11y-audit WCAG 2.2 AA output"
+      },
+      {
+        cmd: "/eval [init|run|list]",
+        shortcut: "Metrics: pass@1 · pass@k · pass^k",
+        cat: "verify",
+        catLabel: "Security, Audit & Evals",
+        desc: "Scaffolds and runs deterministic capability/regression eval suites over `k` trials and records `pass@1`, `pass@k`, and `pass^k` in SQLite.",
+        example: "cd ~/terminos-demo && terminos\n/eval init baseline\n/eval run baseline",
+        output: "Outputs `EVAL REPORT: baseline` (`passed: 3/3 | pass@1: 100% | pass@k: 100% | pass^k: 100%`).",
+        shot: "./docs/screenshots/16-eval-harness.png",
+        shotAlt: "/eval init and /eval run pass@k report"
+      },
+      {
+        cmd: "/orch-add-feature, /tdd, /build-fix, /code-review, /pr",
+        shortcut: "Engineering Automation Workflows",
+        cat: "verify",
+        catLabel: "Security, Audit & Evals",
+        desc: "Runs opinionated engineering pipelines: Research -> Plan -> TDD (`/orch-add-feature`), red-green-refactor (`/tdd`), auto build check (`/build-fix`), multi-angle review (`/code-review`), and GitHub PR automation (`/pr`).",
+        example: "cd ~/terminos-demo && terminos\n/build-fix\n/code-review",
+        output: "Executes targeted build/test checks and multi-angle diff review.",
+        shot: "./docs/screenshots/14-system-design.png",
+        shotAlt: "Agent verification & Gate 1 workflow"
+      },
+      {
+        cmd: "/status",
+        shortcut: "CLI: `terminos /status`",
+        cat: "system",
+        catLabel: "System & Runtime",
+        desc: "Displays active provider, model, agent/UI/access modes, RPM/TPM usage, masked API key, ECC index counts, MCP servers, config/credentials paths, and SQLite memory size.",
+        example: "cd ~ && terminos\n/status",
+        output: "Now persists directly in Stock scrollback showing complete environment diagnostics.",
+        shot: "./docs/screenshots/23-status-rule-agent-workflow.png",
+        shotAlt: "/status output in WSL $HOME"
+      },
+      {
+        cmd: "/memory [query]",
+        shortcut: "FTS5 Chunked Recall",
+        cat: "system",
+        catLabel: "System & Runtime",
+        desc: "Inspects recent SQLite FTS5 memory chunks or searches stored episodes/observations cleanly without filling prompt context.",
+        example: "cd ~ && terminos\n/memory\n/memory sqlite wal",
+        output: "Lists stored memory chunks or empty-state indicator cleanly in scrollback.",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/memory and /clear-memory output"
+      },
+      {
+        cmd: "/clear & /clear-memory",
+        shortcut: "Fuzzy: `/clearm` matches `/clear-memory`",
+        cat: "system",
+        catLabel: "System & Runtime",
+        desc: "`/clear` resets screen buffer and re-centers the `TERMINOS` hero; `/clear-memory` purges stored FTS5 memory chunks in SQLite.",
+        example: "cd ~ && terminos\n/clear-memory\n/clear",
+        output: "Prints `✓ Memory chunks cleared.` or restores centered landing hero.",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/clear-memory confirmation in scrollback"
+      },
+      {
+        cmd: "/compact",
+        shortcut: "Keybind: Ctrl+X c",
+        cat: "system",
+        catLabel: "System & Runtime",
+        desc: "Summarizes older conversation turns to keep prompt tokens and memory consumption well below terminOS's `< 50 MB` RAM ceiling.",
+        example: "cd ~ && terminos\n/compact",
+        output: "Condenses long history or reports `Conversation history is already compact.`",
+        shot: "./docs/screenshots/21-session-memory-stash.png",
+        shotAlt: "/compact output"
+      },
+      {
+        cmd: "/help, /exit, /quit",
+        shortcut: "CLI: `terminos /help`",
+        cat: "system",
+        catLabel: "System & Runtime",
+        desc: "`/help` displays the complete command & keybinding reference directly inside Stock scrollback; `/exit` and `/quit` cleanly exit alt-screen and restore terminal scroll mode.",
+        example: "cd ~ && terminos\n/help\n/exit",
+        output: "Displays complete keybinds, UI/agent/model commands, MCP/ECC tools, evals, and split-pane shortcuts.",
+        shot: "./docs/screenshots/22-help-overview.png",
+        shotAlt: "/help full output inside Stock: Terminos"
+      }
+    ];
+
+    const tbody = document.getElementById("commands-tbody");
+    const searchInput = document.getElementById("cmd-search");
+    const pills = Array.from(document.querySelectorAll(".filter-pill"));
+    let activeCat = "all";
+
+    document.getElementById("count-all").textContent = COMMANDS.length;
+
+    function esc(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function renderRows() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = COMMANDS.filter((item) => {
+        if (activeCat !== "all" && item.cat !== activeCat) return false;
+        if (!q) return true;
+        return (
+          item.cmd.toLowerCase().includes(q) ||
+          item.shortcut.toLowerCase().includes(q) ||
+          item.catLabel.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          item.example.toLowerCase().includes(q) ||
+          item.output.toLowerCase().includes(q)
+        );
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:1.5rem;">No matching slash commands found. Clear search or select All.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((item) => `
+        <tr>
+          <td>
+            <span class="cmd-name">${esc(item.cmd)}</span>
+            <span class="cmd-shortcut">${esc(item.shortcut)}</span>
+          </td>
+          <td>
+            <span class="badge" style="margin-bottom:0.4rem;display:inline-block;">${esc(item.catLabel)}</span>
+            <div style="color:var(--text);font-size:0.86rem;">${esc(item.desc)}</div>
+          </td>
+          <td>
+            <pre class="cmd-example">${esc(item.example)}</pre>
+          </td>
+          <td>
+            <p class="cmd-output-snippet">${esc(item.output)}</p>
+            <img class="shot-thumb" src="${esc(item.shot)}" alt="${esc(item.shotAlt)}" loading="lazy" onclick="openLightbox('${esc(item.shot)}', '${esc(item.cmd + ' — ' + item.shotAlt)}')" />
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openLightbox(src, caption) {
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("lightbox-caption").textContent = caption;
+      document.getElementById("lightbox").classList.add("open");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.remove("open");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLightbox();
+    });
+
+    searchInput.addEventListener("input", renderRows);
+    pills.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pills.forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        renderRows();
+      });
+    });
+
+    renderRows();
+  </script>
+</body>
+</html>
