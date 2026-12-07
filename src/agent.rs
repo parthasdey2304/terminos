@@ -52,6 +52,9 @@ pub enum AgentEvent<'a> {
 
 pub trait AgentObserver {
     fn on_event(&mut self, event: AgentEvent<'_>, progress: &AgentProgress);
+    fn take_followups(&mut self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 pub struct AgentSession {
@@ -427,6 +430,14 @@ where
                 AgentEvent::AssistantReply { text: &final_reply },
                 &session.progress,
             );
+            let followups = observer.take_followups();
+            if !followups.is_empty() {
+                for fu in followups {
+                    session.messages.push(ChatMessage::user(&fu));
+                }
+                session.compact_if_needed();
+                continue;
+            }
             let _ = store.record_episode(
                 &cwd_str,
                 prompt,
@@ -526,6 +537,9 @@ where
             ));
         }
 
+        for fu in observer.take_followups() {
+            session.messages.push(ChatMessage::user(&fu));
+        }
         session.compact_if_needed();
     }
 

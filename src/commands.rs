@@ -26,8 +26,8 @@ use crate::security_audit::{run_accessibility_audit, run_zero_skip_security_scan
 use crate::session;
 use crate::snapshot;
 use crate::subagent::{
-    format_batch_reports, hub, parse_subagent_batch, parse_subagent_req, run_subagent_task_nested,
-    spawn_subagents_parallel, SubagentRequest, SubagentStatus,
+    continue_subagent_tab, format_batch_reports, hub, parse_subagent_batch, parse_subagent_req,
+    run_subagent_task_nested, spawn_subagents_parallel, SubagentRequest, SubagentStatus,
 };
 use crate::theme::{
     custom_ui_builder_guide, format_rss_badge, list_custom_themes, render_footer_bar,
@@ -50,35 +50,36 @@ pub struct TuiAgentObserver<'a> {
     pub theme: &'a UiThemeSpec,
     pub cfg: &'a Config,
     pub cwd: &'a Path,
-    pub captured_lines: Arc<Mutex<Vec<String>>>,
+    pub live_left: Arc<Mutex<Vec<String>>>,
+    pub captured_lines: Vec<String>,
 }
 
 impl<'a> TuiAgentObserver<'a> {
-    pub fn new(
+    pub fn new_with_seed(
         palette: &'a Palette,
         theme: &'a UiThemeSpec,
         cfg: &'a Config,
         cwd: &'a Path,
+        seed_lines: Vec<String>,
     ) -> Self {
         Self {
             palette,
             theme,
             cfg,
             cwd,
-            captured_lines: Arc::new(Mutex::new(Vec::new())),
+            live_left: Arc::new(Mutex::new(seed_lines)),
+            captured_lines: Vec::new(),
         }
     }
 
     fn emit(&mut self, line: String) {
+        self.captured_lines.push(line.clone());
         let cols = tui::terminal_size().1;
         let split_live = io::stdout().is_terminal()
             && self.cfg.ui_mode == UiMode::Terminos
             && crate::subagent::is_split_open(cols);
         let snapshot = {
-            let mut guard = self
-                .captured_lines
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut guard = self.live_left.lock().unwrap_or_else(|e| e.into_inner());
             guard.push(line.clone());
             if split_live {
                 Some(guard.clone())
@@ -87,7 +88,21 @@ impl<'a> TuiAgentObserver<'a> {
             }
         };
         if let Some(lines) = snapshot {
-            tui::render_live_split_frame(self.palette, &lines, 0, self.cfg, self.cwd);
+            let draft = hub()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .left_draft_carry
+                .clone();
+            let dcur = draft.chars().count();
+            tui::render_live_split_frame_with_draft(
+                self.palette,
+                &lines,
+                0,
+                &draft,
+                dcur,
+                self.cfg,
+                self.cwd,
+            );
         } else {
             println!("{line}");
         }
@@ -298,8 +313,20 @@ pub fn run_harness_agent(
 
     let cfg_snapshot = cfg.clone();
     let cwd_snapshot = cwd.clone();
-    let mut observer = TuiAgentObserver::new(p, &theme, &cfg_snapshot, &cwd_snapshot);
-    let live_left = Arc::clone(&observer.captured_lines);
+    let seed = if io::stdout().is_terminal()
+        && cfg_snapshot.ui_mode == UiMode::Terminos
+        && !prompt.trim().is_empty()
+    {
+        vec![
+            format!("{}{}", crate::ui::USER_BUBBLE_MARKER, prompt.trim()),
+            String::new(),
+        ]
+    } else {
+        Vec::new()
+    };
+    let mut observer =
+        TuiAgentObserver::new_with_seed(p, &theme, &cfg_snapshot, &cwd_snapshot, seed);
+    let live_left = Arc::clone(&observer.live_left);
     let db_path = crate::config::memory_db_path();
     let res = run_agent_prompt(
         session,
@@ -461,11 +488,7 @@ pub fn run_harness_agent(
         prompt,
     );
 
-    let mut captured = observer
-        .captured_lines
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
+    let mut captured = std::mem::take(&mut observer.captured_lines);
 
     if let Some(stop_note) = run_stop_hooks(&cfg_snapshot, cwd) {
         let line = p.slate(&format!("[stop-hook] {stop_note}"));
@@ -2416,6 +2439,66 @@ pub fn handle_subagent_cmd(
             let msg = p.crimson(&format!("[subagent] {e}"));
             eprintln!("{msg}");
             out.push(msg);
+        }
+    }
+    out
+}
+
+pub fn handle_subagent_followup(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+    tab_idx: usize,
+    followup: &str,
+) -> Vec<String> {
+    let model = cfg.active_resolved_model();
+    let tab_name = {
+        let h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        h.tabs
+            .get(tab_idx)
+            .map(|t| t.name.clone())
+            .unwrap_or_else(|| "subagent".to_string())
+    };
+    let mut out = vec![p.cyan_cmd(&format!("↳ Follow-up -> [{tab_name}]: {followup}"))];
+    let res = if io::stdout().is_terminal() && cfg.ui_mode == UiMode::Terminos {
+        let left_feed = Arc::new(Mutex::new(out.clone()));
+        let done = AtomicBool::new(false);
+        let cfg_c = cfg.clone();
+        let db_path = crate::config::memory_db_path();
+        let mut sub_cwd = cwd.clone();
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                let r = match MemoryStore::open_at(&db_path) {
+                    Ok(mut sub_store) => continue_subagent_tab(
+                        tab_idx,
+                        followup,
+                        &cfg_c,
+                        &model,
+                        &mut sub_store,
+                        &mut sub_cwd,
+                    ),
+                    Err(e) => Err(format!("Failed opening subagent store: {e}")),
+                };
+                done.store(true, Ordering::Release);
+                r
+            });
+            tui::monitor_live_split_until(p, &left_feed, &cfg_c, cwd, &done);
+            worker
+                .join()
+                .unwrap_or_else(|_| Err("Subagent worker panicked".to_string()))
+        })
+    } else {
+        continue_subagent_tab(tab_idx, followup, cfg, &model, store, cwd)
+    };
+    match res {
+        Ok(rep) => {
+            for l in rep.lines() {
+                out.push(p.steel_bold(l));
+            }
+        }
+        Err(e) => {
+            out.push(p.crimson(&format!("[subagent] {e}")));
         }
     }
     out

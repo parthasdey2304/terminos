@@ -252,8 +252,10 @@ pub fn format_reply_blue(p: &Palette, reply: &str) -> String {
     crate::markdown::render_markdown(p, reply, cols)
 }
 
-/// Format a user chat message as a right-aligned slate bubble on the right side of the
-/// terminal (Antigravity Desktop style), leaving AI replies and tool work on the left.
+pub const USER_BUBBLE_MARKER: &str = "\x1eTERMINOS_USER\x1e";
+
+/// Format a user chat message as a right-aligned slate bubble flush against the right edge
+/// of `cols` (Antigravity Desktop style), leaving AI replies and tool work on the left.
 pub fn format_user_message_right(
     p: &Palette,
     msg: &str,
@@ -265,14 +267,28 @@ pub fn format_user_message_right(
         return Vec::new();
     }
     let width = cols.max(24);
-    let max_bubble_content = (width * 62 / 100)
-        .clamp(18, 72)
-        .min(width.saturating_sub(6));
+    let max_bubble_content = (width * 72 / 100)
+        .clamp(16, width.saturating_sub(6))
+        .max(12);
     let mut wrapped: Vec<String> = Vec::new();
     for raw_line in trimmed.lines() {
         let segs = crate::markdown::wrap_ansi_line(raw_line.trim(), max_bubble_content);
         for s in segs {
-            wrapped.push(s);
+            // Ensure hard cap so a single unbreakable token never skews right border alignment
+            if s.chars().count() > max_bubble_content {
+                let mut buf = String::new();
+                for ch in s.chars() {
+                    buf.push(ch);
+                    if buf.chars().count() == max_bubble_content {
+                        wrapped.push(std::mem::take(&mut buf));
+                    }
+                }
+                if !buf.is_empty() {
+                    wrapped.push(buf);
+                }
+            } else {
+                wrapped.push(s);
+            }
         }
     }
     if wrapped.is_empty() {
@@ -283,9 +299,9 @@ pub fn format_user_message_right(
         .map(|l| l.chars().count())
         .max()
         .unwrap_or(1)
-        .min(max_bubble_content);
-    let bubble_total_w = inner_w + 4; // " " + text + " " + "┃" (plus 1 margin col)
-    let right_margin = if width >= 40 { 2 } else { 1 };
+        .max(1);
+    let bubble_total_w = inner_w + 3; // " " + text + " " + "┃"
+    let right_margin = if width >= 36 { 1 } else { 0 };
     let left_pad = width.saturating_sub(bubble_total_w + right_margin);
 
     let mut out = Vec::with_capacity(wrapped.len());
@@ -309,6 +325,23 @@ pub fn format_user_message_right(
         }
     }
     out
+}
+
+pub fn expand_scrollback_line(
+    p: &Palette,
+    line: &str,
+    cols: usize,
+    accent_ansi: &str,
+) -> Vec<String> {
+    if let Some(raw_user) = line.strip_prefix(USER_BUBBLE_MARKER) {
+        let mut rendered = format_user_message_right(p, raw_user, cols, accent_ansi);
+        if rendered.is_empty() {
+            rendered.push(String::new());
+        }
+        rendered
+    } else {
+        crate::markdown::wrap_ansi_line(line, cols.max(1))
+    }
 }
 
 pub fn print_reply_blue(p: &Palette, reply: &str) {
@@ -356,5 +389,20 @@ mod tests {
         assert!(lines[0].starts_with("                    "));
         assert!(lines[0].contains("hello terminOS"));
         assert!(lines[0].contains("┃"));
+
+        // Multi-line bubble inside a 64-col split left pane stays right-aligned and flush-edged
+        let long_msg = "pop a subagent so that I can see the screen at the bottom and tell the model to show /usr right now";
+        let split_lines = expand_scrollback_line(
+            &p,
+            &format!("{USER_BUBBLE_MARKER}{long_msg}"),
+            64,
+            "1;38;5;44",
+        );
+        assert!(split_lines.len() >= 2);
+        let widths: Vec<usize> = split_lines
+            .iter()
+            .map(|l| crate::tui::visible_char_len(l))
+            .collect();
+        assert!(widths.iter().all(|&w| w == widths[0] && w <= 64));
     }
 }
