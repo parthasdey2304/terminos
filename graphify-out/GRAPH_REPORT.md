@@ -1,7 +1,7 @@
 # Graph Report - terminos  (2026-12-07)
 
 ## Corpus Check
-- 47 files · ~74,061 words
+- 47 files · ~74,116 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 13)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3b616c67`
+- Built from commit: `a0f0692e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -71,16 +71,16 @@
 10. `execute_builtin_tool()` - 23 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `current_logo_lines()` --calls--> `logo_lines()`  [INFERRED]
-  src/main.rs → src/ui.rs
-- `redraw_stock_dock_screen()` --calls--> `render_centered_hero()`  [INFERRED]
-  src/tui.rs → src/ui.rs
 - `build_stock_dock_context()` --references--> `StockDockContext`  [INFERRED]
   src/main.rs → src/tui.rs
-- `complete_path_token()` --calls--> `home_dir()`  [INFERRED]
-  src/path_complete.rs → src/config.rs
-- `read_prompt_tty()` --calls--> `complete_path_token()`  [INFERRED]
-  src/tui.rs → src/path_complete.rs
+- `run_command_pty()` --calls--> `tcgetattr()`  [INFERRED]
+  src/executor.rs → src/tui.rs
+- `run_command_pty()` --calls--> `tcsetattr()`  [INFERRED]
+  src/executor.rs → src/tui.rs
+- `run_command_pty()` --calls--> `cfmakeraw()`  [INFERRED]
+  src/executor.rs → src/tui.rs
+- `read_prompt_tty()` --calls--> `extract_token_at_col()`  [INFERRED]
+  src/tui.rs → src/hover_docs.rs
 
 ## Import Cycles
 - 1-file cycle: `src/tui.rs -> src/tui.rs`
@@ -236,23 +236,23 @@ Cohesion: 0.42
 Nodes (8): is_valid_env_name(), is_windows_native_command(), leaves_natural_language_for_gemini(), ps_quote(), split_shell_words(), translate_linux_to_windows(), translate_single_segment(), translates_common_linux_commands_to_powershell()
 
 ## Knowledge Gaps
-- **53 isolated node(s):** `terminos`, `Critical`, `High`, `Medium`, `Safe` (+48 more)
+- **53 isolated node(s):** `terminos`, `ToggleMode`, `CycleRecentModel`, `Exit`, `F2` (+48 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 246 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Config` connect `Config` to `tui.rs`, `rate_limit.rs`, `memory.rs`, `provider.rs`, `cli_integration.rs`, `redraw_stock_dock_screen`, `security_audit.rs`, `agent.rs`, `theme.rs`, `config.rs`, `main.rs`, `session.rs`, `read_prompt_tty_docked`, `commands.rs`, `UiMode`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `Palette` connect `main.rs` to `tui.rs`, `markdown.rs`, `super`, `cli_integration.rs`, `redraw_stock_dock_screen`, `Config`, `install.sh`, `enter_raw_mode`, `theme.rs`, `config.rs`, `read_prompt_tty_docked`, `redraw_prompt_with_suggestions`, `commands.rs`, `super`, `UiMode`?**
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `run_interactive()` (e.g. with `load_api_key()` and `save_config()`) actually correct?**
   _`run_interactive()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `terminos`, `Critical`, `High` to the rest of the system?**
+- **What connects `terminos`, `ToggleMode`, `CycleRecentModel` to the rest of the system?**
   _53 weakly-connected nodes found - possible missing edges._
 - **Should `tui.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.10153846153846154 - nodes in this community are weakly interconnected._
-- **Why does `Palette` connect `main.rs` to `tui.rs`, `markdown.rs`, `super`, `cli_integration.rs`, `redraw_stock_dock_screen`, `Config`, `install.sh`, `enter_raw_mode`, `theme.rs`, `config.rs`, `read_prompt_tty_docked`, `redraw_prompt_with_suggestions`, `commands.rs`, `super`, `UiMode`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
+- **Why does `Config` connect `Config` to `tui.rs`, `rate_limit.rs`, `memory.rs`, `provider.rs`, `cli_integration.rs`, `redraw_stock_dock_screen`, `security_audit.rs`, `agent.rs`, `theme.rs`, `config.rs`, `main.rs`, `session.rs`, `read_prompt_tty_docked`, `commands.rs`, `UiMode`?**
+  _High betweenness centrality (0.059) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `read_prompt_tty_docked()` (e.g. with `complete_path_token()` and `replace_token_in_buf()`) actually correct?**
   _`read_prompt_tty_docked()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `shell_detect.rs` be split into smaller, more focused modules?**
