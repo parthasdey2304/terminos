@@ -1623,6 +1623,16 @@ fn run_interactive(
                         let _ = handle_access_cmd(p, cfg, arg, true);
                     }
                 }
+                "/subagent" | "/subagents" | "/agents" => {
+                    for l in commands::handle_subagent_cmd(p, cfg, store, &mut session_cwd, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/rate-limit" | "/rpm" => {
+                    for l in commands::handle_rate_limit_cmd(p, cfg, store, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
                 "/plugin" => {
                     for l in commands::handle_plugin_cmd(p, store, &session_cwd, arg) {
                         scrollback.push_line(l);
@@ -1632,31 +1642,14 @@ fn run_interactive(
                     let kind = cmd.trim_start_matches('/');
                     if kind == "agent" && arg.starts_with("run ") {
                         let rest = arg.trim_start_matches("run ").trim();
-                        let mut sp = rest.splitn(2, char::is_whitespace);
-                        let role = sp.next().unwrap_or("research");
-                        let task = sp.next().unwrap_or("Inspect current directory");
-                        let model = cfg.active_resolved_model();
-                        match subagent::run_subagent_task(
-                            role,
-                            task,
-                            false,
+                        for l in commands::handle_subagent_cmd(
+                            p,
                             cfg,
-                            &model,
                             store,
                             &mut session_cwd,
+                            &format!("spawn {rest}"),
                         ) {
-                            Ok(rep) => {
-                                for line in rep.lines() {
-                                    let styled = p.steel_bold(line);
-                                    println!("{styled}");
-                                    scrollback.push_line(styled);
-                                }
-                            }
-                            Err(e) => {
-                                let msg = p.crimson(&format!("[subagent] {e}"));
-                                eprintln!("{msg}");
-                                scrollback.push_line(msg);
-                            }
+                            scrollback.push_line(l);
                         }
                     } else if kind == "workflow" && arg.starts_with("run ") {
                         let rest = arg.trim_start_matches("run ").trim();

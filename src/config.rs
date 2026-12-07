@@ -172,6 +172,8 @@ pub struct Config {
     pub recent_models: Vec<String>,
     #[serde(default = "default_leader_timeout_ms")]
     pub leader_timeout_ms: u64,
+    #[serde(default = "default_subagent_rpm_cap")]
+    pub subagent_rpm_cap: u32,
 }
 
 fn default_theme_preset() -> String {
@@ -180,6 +182,10 @@ fn default_theme_preset() -> String {
 
 fn default_leader_timeout_ms() -> u64 {
     1500
+}
+
+fn default_subagent_rpm_cap() -> u32 {
+    10
 }
 
 fn default_provider_id() -> String {
@@ -215,6 +221,7 @@ impl Default for Config {
             theme_surface: ThemeSurface::SlatePill,
             recent_models: vec![format!("{}:{}", default_provider_id(), DEFAULT_MODEL_ID)],
             leader_timeout_ms: default_leader_timeout_ms(),
+            subagent_rpm_cap: default_subagent_rpm_cap(),
         }
     }
 }
@@ -277,6 +284,21 @@ impl Config {
         RateLimitConfig {
             rpm: 15,
             tpm: 250_000,
+        }
+    }
+
+    /// Effective rate limit for subagents: honors `subagent_rpm_cap` (default 10 RPM)
+    /// while never exceeding the underlying model's configured RPM limit.
+    pub fn effective_subagent_limits(&self, model_id: &str) -> RateLimitConfig {
+        let base = self.limits_for(model_id);
+        let cap = if self.subagent_rpm_cap == 0 {
+            base.rpm
+        } else {
+            base.rpm.min(self.subagent_rpm_cap)
+        };
+        RateLimitConfig {
+            rpm: cap.max(1),
+            tpm: base.tpm,
         }
     }
 

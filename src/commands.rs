@@ -25,7 +25,10 @@ use crate::rate_limit::current_usage;
 use crate::security_audit::{run_accessibility_audit, run_zero_skip_security_scan};
 use crate::session;
 use crate::snapshot;
-use crate::subagent::run_subagent_task;
+use crate::subagent::{
+    format_batch_reports, hub, parse_subagent_batch, parse_subagent_req, run_subagent_task_nested,
+    spawn_subagents_parallel, SubagentRequest, SubagentStatus,
+};
 use crate::theme::{
     custom_ui_builder_guide, format_rss_badge, list_custom_themes, render_footer_bar,
     render_split_sidebar_lines, render_todo_lines, render_tool_card, render_working_banner,
@@ -39,25 +42,55 @@ use serde_json::{json, Value};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub struct TuiAgentObserver<'a> {
     pub palette: &'a Palette,
     pub theme: &'a UiThemeSpec,
-    pub captured_lines: Vec<String>,
+    pub cfg: &'a Config,
+    pub cwd: &'a Path,
+    pub captured_lines: Arc<Mutex<Vec<String>>>,
 }
 
 impl<'a> TuiAgentObserver<'a> {
-    pub fn new(palette: &'a Palette, theme: &'a UiThemeSpec) -> Self {
+    pub fn new(
+        palette: &'a Palette,
+        theme: &'a UiThemeSpec,
+        cfg: &'a Config,
+        cwd: &'a Path,
+    ) -> Self {
         Self {
             palette,
             theme,
-            captured_lines: Vec::new(),
+            cfg,
+            cwd,
+            captured_lines: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
     fn emit(&mut self, line: String) {
-        println!("{line}");
-        self.captured_lines.push(line);
+        let cols = tui::terminal_size().1;
+        let split_live = io::stdout().is_terminal()
+            && self.cfg.ui_mode == UiMode::Terminos
+            && crate::subagent::is_split_open(cols);
+        let snapshot = {
+            let mut guard = self
+                .captured_lines
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            guard.push(line.clone());
+            if split_live {
+                Some(guard.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(lines) = snapshot {
+            tui::render_live_split_frame(self.palette, &lines, 0, self.cfg, self.cwd);
+        } else {
+            println!("{line}");
+        }
     }
 }
 
@@ -80,8 +113,7 @@ impl<'a> AgentObserver for TuiAgentObserver<'a> {
                     let line = self
                         .palette
                         .slate(&format!("  ⋯ running {name} ({summary})..."));
-                    println!("{line}");
-                    self.captured_lines.push(line);
+                    self.emit(line);
                 }
             }
             AgentEvent::ToolEnd { name, outcome } => {
@@ -104,14 +136,34 @@ impl<'a> AgentObserver for TuiAgentObserver<'a> {
             }
             AgentEvent::AssistantReply { text } => {
                 if !text.trim().is_empty() {
-                    let (_, cols) = crate::tui::terminal_size();
-                    for line in crate::markdown::render_markdown_lines(self.palette, text, cols) {
+                    let cols = tui::terminal_size().1;
+                    let wrap_w = crate::subagent::current_split_layout(cols)
+                        .map(|l| l.left_cols)
+                        .unwrap_or(cols);
+                    for line in crate::markdown::render_markdown_lines(self.palette, text, wrap_w) {
                         self.emit(line);
                     }
                 }
             }
             AgentEvent::Warning { text } => {
                 self.emit(self.palette.amber(text));
+            }
+            AgentEvent::RateLimitWait {
+                rpm_used,
+                rpm_limit,
+                wait_secs,
+            } => {
+                self.emit(self.palette.amber(&format!(
+                    "◆ [Waiting for limits] {rpm_used}/{rpm_limit} RPM — continuing in {wait_secs}s..."
+                )));
+            }
+            AgentEvent::RateLimitCleared {
+                rpm_used,
+                rpm_limit,
+            } => {
+                self.emit(self.palette.emerald(&format!(
+                    "✓ Rate limit cleared ({rpm_used}/{rpm_limit} RPM) — continuing..."
+                )));
             }
         }
     }
@@ -175,15 +227,41 @@ pub fn run_harness_agent(
         },
         ToolSpec {
             name: "run_subagent".to_string(),
-            description: "Delegate a focused sub-task to an isolated ECC subagent (planner, code-reviewer, security-reviewer, tdd-guide, build-error-resolver, research).".to_string(),
+            description: "Fire a named isolated subagent (e.g. 'deep-coder-0', 'planner', 'research', 'code-reviewer') in its own split terminal tab while sharing the 10 RPM cap. Subagents can recursively fire child subagents.".to_string(),
             parameters: json!({
                 "type": "object",
                 "properties": {
+                    "name": { "type": "string", "description": "Optional handle like deep-coder-0" },
                     "role": { "type": "string" },
                     "task": { "type": "string" },
+                    "model": { "type": "string", "description": "Optional model id or alias" },
                     "allow_writes": { "type": "boolean" }
                 },
                 "required": ["role", "task"]
+            }),
+        },
+        ToolSpec {
+            name: "spawn_subagents".to_string(),
+            description: "Fire multiple subagents in parallel split terminal tabs with live tab switching and 10 RPM limit sharing.".to_string(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "agents": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string" },
+                                "role": { "type": "string" },
+                                "task": { "type": "string" },
+                                "model": { "type": "string" },
+                                "allow_writes": { "type": "boolean" }
+                            },
+                            "required": ["role", "task"]
+                        }
+                    }
+                },
+                "required": ["agents"]
             }),
         },
         ToolSpec {
@@ -209,19 +287,19 @@ pub fn run_harness_agent(
             .map(|m| m.name.clone())
             .collect();
         if !names.is_empty() {
-            extra_tools[2].description = format!(
-                "Invoke a tool on an active MCP server [{}]. Pass tool='tools/list' to discover its tools lazily.",
-                names.join(", ")
-            );
+            if let Some(mcp_spec) = extra_tools.iter_mut().find(|t| t.name == "mcp_call") {
+                mcp_spec.description = format!(
+                    "Invoke a tool on an active MCP server [{}]. Pass tool='tools/list' to discover its tools lazily.",
+                    names.join(", ")
+                );
+            }
         }
     }
 
     let cfg_snapshot = cfg.clone();
-    let mut observer = TuiAgentObserver::new(p, &theme);
-
-    // Clone a lightweight store path? Wait: run_agent_prompt needs &mut store!
-    // We handle `load_skill`, `run_subagent`, `mcp_call`, and `hooks` inside custom_tool_exec
-    // by passing `ecc_ctx` and loading files directly from disk or `mcp_servers`.
+    let cwd_snapshot = cwd.clone();
+    let mut observer = TuiAgentObserver::new(p, &theme, &cfg_snapshot, &cwd_snapshot);
+    let live_left = Arc::clone(&observer.captured_lines);
     let db_path = crate::config::memory_db_path();
     let res = run_agent_prompt(
         session,
@@ -257,29 +335,113 @@ pub fn run_harness_agent(
                     }
                 }
                 "run_subagent" => {
-                    let role = args
-                        .get("role")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("research");
-                    let task = args.get("task").and_then(|v| v.as_str()).unwrap_or("");
-                    let allow_writes = args
-                        .get("allow_writes")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(false);
-                    match MemoryStore::open_at(&db_path) {
-                        Ok(mut sub_store) => match run_subagent_task(
-                            role,
-                            task,
-                            allow_writes,
-                            &cfg_snapshot,
-                            &model,
-                            &mut sub_store,
-                            cur_cwd,
-                        ) {
-                            Ok(summary) => ToolOutcome::ok(summary),
-                            Err(e) => ToolOutcome::err(e),
-                        },
-                        Err(e) => ToolOutcome::err(format!("Failed opening subagent store: {e}")),
+                    let req = parse_subagent_req(args);
+                    let cols = tui::terminal_size().1;
+                    let use_live_monitor = io::stdout().is_terminal()
+                        && cfg_snapshot.ui_mode == UiMode::Terminos
+                        && cols >= 68;
+                    if use_live_monitor {
+                        let done = AtomicBool::new(false);
+                        let mut sub_cwd = cur_cwd.clone();
+                        std::thread::scope(|scope| {
+                            let worker = scope.spawn(|| {
+                                let res = match MemoryStore::open_at(&db_path) {
+                                    Ok(mut sub_store) => run_subagent_task_nested(
+                                        &req,
+                                        &cfg_snapshot,
+                                        &model,
+                                        &mut sub_store,
+                                        &mut sub_cwd,
+                                        None,
+                                        0,
+                                    ),
+                                    Err(e) => Err(format!("Failed opening subagent store: {e}")),
+                                };
+                                done.store(true, Ordering::Release);
+                                res
+                            });
+                            tui::monitor_live_split_until(
+                                p,
+                                &live_left,
+                                &cfg_snapshot,
+                                cur_cwd,
+                                &done,
+                            );
+                            match worker.join() {
+                                Ok(Ok(summary)) => ToolOutcome::ok(summary),
+                                Ok(Err(e)) => ToolOutcome::err(e),
+                                Err(_) => ToolOutcome::err("Subagent worker panicked".to_string()),
+                            }
+                        })
+                    } else {
+                        match MemoryStore::open_at(&db_path) {
+                            Ok(mut sub_store) => match run_subagent_task_nested(
+                                &req,
+                                &cfg_snapshot,
+                                &model,
+                                &mut sub_store,
+                                cur_cwd,
+                                None,
+                                0,
+                            ) {
+                                Ok(summary) => ToolOutcome::ok(summary),
+                                Err(e) => ToolOutcome::err(e),
+                            },
+                            Err(e) => {
+                                ToolOutcome::err(format!("Failed opening subagent store: {e}"))
+                            }
+                        }
+                    }
+                }
+                "spawn_subagents" => {
+                    let reqs = parse_subagent_batch(args);
+                    if reqs.is_empty() {
+                        ToolOutcome::err("agents array cannot be empty.".to_string())
+                    } else {
+                        let cols = tui::terminal_size().1;
+                        let use_live_monitor = io::stdout().is_terminal()
+                            && cfg_snapshot.ui_mode == UiMode::Terminos
+                            && cols >= 68;
+                        if use_live_monitor {
+                            let done = AtomicBool::new(false);
+                            std::thread::scope(|scope| {
+                                let worker = scope.spawn(|| {
+                                    let reps = spawn_subagents_parallel(
+                                        &reqs,
+                                        &cfg_snapshot,
+                                        &model,
+                                        cur_cwd,
+                                        None,
+                                        0,
+                                    );
+                                    done.store(true, Ordering::Release);
+                                    reps
+                                });
+                                tui::monitor_live_split_until(
+                                    p,
+                                    &live_left,
+                                    &cfg_snapshot,
+                                    cur_cwd,
+                                    &done,
+                                );
+                                match worker.join() {
+                                    Ok(reps) => ToolOutcome::ok(format_batch_reports(&reps)),
+                                    Err(_) => {
+                                        ToolOutcome::err("Parallel subagents panicked".to_string())
+                                    }
+                                }
+                            })
+                        } else {
+                            let reps = spawn_subagents_parallel(
+                                &reqs,
+                                &cfg_snapshot,
+                                &model,
+                                cur_cwd,
+                                None,
+                                0,
+                            );
+                            ToolOutcome::ok(format_batch_reports(&reps))
+                        }
                     }
                 }
                 "mcp_call" => exec_mcp_tool(args, &mcp_servers),
@@ -299,16 +461,22 @@ pub fn run_harness_agent(
         prompt,
     );
 
+    let mut captured = observer
+        .captured_lines
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+
     if let Some(stop_note) = run_stop_hooks(&cfg_snapshot, cwd) {
         let line = p.slate(&format!("[stop-hook] {stop_note}"));
         println!("{line}");
-        observer.captured_lines.push(line);
+        captured.push(line);
     }
 
     if let Err(e) = res {
         let msg = p.crimson(&format!("[terminos] {e}"));
         eprintln!("{msg}");
-        observer.captured_lines.push(msg);
+        captured.push(msg);
     }
 
     // Gate 1: In PLAN or SYSTEM DESIGN mode, ask user whether to switch to BUILD and execute
@@ -330,7 +498,7 @@ pub fn run_harness_agent(
                 let _ = save_config(cfg);
                 let ok_msg = p.emerald("✓ Switched to BUILD mode. Executing approved plan...");
                 println!("{ok_msg}");
-                observer.captured_lines.push(ok_msg);
+                captured.push(ok_msg);
                 let exec_lines = run_harness_agent(
                     p,
                     cfg,
@@ -340,7 +508,7 @@ pub fn run_harness_agent(
                     session_log,
                     "The plan is approved. Execute it step-by-step now, updating todo_write and verifying changes.",
                 );
-                observer.captured_lines.extend(exec_lines);
+                captured.extend(exec_lines);
             }
         }
     }
@@ -358,11 +526,11 @@ pub fn run_harness_agent(
         let side = render_split_sidebar_lines(p, &theme, &session.progress, &ecc_sum, &mcp_sum, 36);
         for l in side {
             println!("{l}");
-            observer.captured_lines.push(l);
+            captured.push(l);
         }
     }
 
-    observer.captured_lines
+    captured
 }
 
 fn exec_mcp_tool(args: &Value, servers: &[DiscoveredMcpServer]) -> ToolOutcome {
@@ -1945,4 +2113,310 @@ pub fn print_help_multi(p: &Palette) {
     println!("  /eval [init|run|list]     Run capability/regression evals (pass@k / pass^k)");
     println!("  /pr                       Run security check + GitHub PR flow");
     println!("  /compact /status /memory /history /stash /clear /clear-memory /help /exit");
+    println!("Subagents & Split Panes:");
+    println!("  /subagent [...]       Open split pane, spawn parallel subagents, or switch tabs");
+    println!("  /rate-limit [N]       Show or set subagent shared RPM cap (default 10 RPM)");
+    println!(
+        "  Ctrl+\\ / Ctrl+]       Toggle right subagent split pane / cycle tabs | Drag │ to resize"
+    );
+}
+
+pub fn handle_rate_limit_cmd(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    arg: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let trimmed = arg.trim();
+    if !trimmed.is_empty() {
+        if let Ok(n) = trimmed.parse::<u32>() {
+            cfg.subagent_rpm_cap = n;
+            let _ = save_config(cfg);
+            let msg = if n == 0 {
+                p.emerald("✓ Subagent RPM cap removed (uses full model RPM limit).")
+            } else {
+                p.emerald(&format!(
+                    "✓ Subagent RPM cap set to {n} RPM (shared across main agent & subagent tabs)."
+                ))
+            };
+            println!("{msg}");
+            out.push(msg);
+            return out;
+        }
+        let err = p.amber(
+            "[rate-limit] Usage: /rate-limit [N]  (e.g. /rate-limit 10, or 0 for model max)",
+        );
+        println!("{err}");
+        out.push(err);
+        return out;
+    }
+
+    let model = cfg.active_resolved_model();
+    let base_lim = cfg.limits_for(&model.id);
+    let sub_lim = cfg.effective_subagent_limits(&model.id);
+    let rate_key = format!("{}:{}", model.provider_id, model.id);
+    let (rpm_used, tpm_used) = current_usage(store.conn(), &rate_key);
+    let lines = [
+        p.steel_bold("Rate Limit Budget:"),
+        format!(
+            "  Active model   : {} ({}) — {rpm_used}/{} RPM · {tpm_used}/{} TPM",
+            model.display_name, model.provider_id, base_lim.rpm, base_lim.tpm
+        ),
+        format!(
+            "  Subagent cap   : {} RPM (effective subagent budget: {} RPM; `/rate-limit <N>` to change)",
+            if cfg.subagent_rpm_cap == 0 {
+                "unlimited (model max)".to_string()
+            } else {
+                cfg.subagent_rpm_cap.to_string()
+            },
+            sub_lim.rpm
+        ),
+    ];
+    for l in lines {
+        println!("{l}");
+        out.push(l);
+    }
+    out
+}
+
+pub fn handle_subagent_cmd(
+    p: &Palette,
+    cfg: &Config,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+    arg: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let trimmed = arg.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("toggle")
+        || trimmed.eq_ignore_ascii_case("open")
+    {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        if h.tabs.is_empty() {
+            let msg = p.slate("[subagent] No subagent tabs yet. Use `/subagent spawn <role> <task>`, `/subagent parallel role1:task1 | role2:task2`, or ask the AI to delegate.");
+            println!("{msg}");
+            out.push(msg);
+        } else {
+            h.pane_open = if trimmed.eq_ignore_ascii_case("open") {
+                true
+            } else {
+                !h.pane_open
+            };
+            h.version += 1;
+            let state = if h.pane_open { "opened" } else { "hidden" };
+            let msg = p.emerald(&format!(
+                "✓ Subagent split pane {state} ({} tab(s), Ctrl+\\ toggle, drag │ to resize).",
+                h.tabs.len()
+            ));
+            println!("{msg}");
+            out.push(msg);
+        }
+        return out;
+    }
+
+    if trimmed.eq_ignore_ascii_case("close") || trimmed.eq_ignore_ascii_case("hide") {
+        let mut h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        h.pane_open = false;
+        h.version += 1;
+        let msg = p.slate("[subagent] Hidden split pane (tabs preserved; Ctrl+\\ to reopen).");
+        println!("{msg}");
+        out.push(msg);
+        return out;
+    }
+
+    if trimmed.eq_ignore_ascii_case("list") {
+        let h = hub().lock().unwrap_or_else(|e| e.into_inner());
+        if h.tabs.is_empty() {
+            let msg = p.slate("  (no subagent tabs yet)");
+            println!("{msg}");
+            out.push(msg);
+            return out;
+        }
+        let hdr = p.steel_bold("Subagent Tabs:");
+        println!("{hdr}");
+        out.push(hdr);
+        for (i, t) in h.tabs.iter().enumerate() {
+            let mark = if i == h.active_tab { "*" } else { " " };
+            let st = match t.status {
+                SubagentStatus::Running => "running",
+                SubagentStatus::WaitingLimit { .. } => "waiting-limit",
+                SubagentStatus::Done => "done",
+                SubagentStatus::Failed => "failed",
+            };
+            let line = format!(
+                " {mark} [{i}] {} ({}) · {} · {}/{} RPM · {st}",
+                t.name, t.role, t.model_name, t.rpm_used, t.rpm_limit
+            );
+            println!("{line}");
+            out.push(line);
+        }
+        return out;
+    }
+
+    if trimmed.eq_ignore_ascii_case("prev") {
+        let ok = hub().lock().unwrap_or_else(|e| e.into_inner()).prev_tab();
+        let msg = if ok {
+            p.emerald("✓ Switched to previous subagent tab.")
+        } else {
+            p.slate("[subagent] No additional tabs to switch.")
+        };
+        println!("{msg}");
+        out.push(msg);
+        return out;
+    }
+
+    if trimmed.eq_ignore_ascii_case("next") {
+        let ok = hub().lock().unwrap_or_else(|e| e.into_inner()).next_tab();
+        let msg = if ok {
+            p.emerald("✓ Switched to next subagent tab.")
+        } else {
+            p.slate("[subagent] No additional tabs to switch.")
+        };
+        println!("{msg}");
+        out.push(msg);
+        return out;
+    }
+
+    if let Some(q) = trimmed.strip_prefix("tab ") {
+        let ok = hub()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .select_tab_query(q);
+        let msg = if ok {
+            p.emerald(&format!("✓ Switched subagent tab to `{}`.", q.trim()))
+        } else {
+            p.amber(&format!("[subagent] No tab matching `{}`.", q.trim()))
+        };
+        println!("{msg}");
+        out.push(msg);
+        return out;
+    }
+
+    if let Some(spec) = trimmed.strip_prefix("parallel ") {
+        let mut reqs = Vec::new();
+        for seg in spec.split('|') {
+            let s = seg.trim();
+            if s.is_empty() {
+                continue;
+            }
+            let (left, task) = s.split_once(':').unwrap_or(("deep-coder", s));
+            let (role, name) = if let Some((r, n)) = left.trim().split_once('@') {
+                (r.trim(), Some(n.trim().to_string()))
+            } else {
+                (left.trim(), None)
+            };
+            reqs.push(SubagentRequest {
+                name,
+                role: role.to_string(),
+                task: task.trim().to_string(),
+                model: None,
+                allow_writes: cfg.agent_mode != AgentMode::Plan,
+            });
+        }
+        if reqs.is_empty() {
+            let err = p.amber(
+                "[subagent] Usage: /subagent parallel deep-coder@coder-0:task1 | explorer@exp-1:task2",
+            );
+            println!("{err}");
+            out.push(err);
+            return out;
+        }
+        let model = cfg.active_resolved_model();
+        let reports = if io::stdout().is_terminal() && cfg.ui_mode == UiMode::Terminos {
+            let left_feed = Arc::new(Mutex::new(vec![p.steel_bold(&format!(
+                "Firing {} parallel subagents (shared {} RPM cap)...",
+                reqs.len(),
+                cfg.effective_subagent_limits(&model.id).rpm
+            ))]));
+            let done = AtomicBool::new(false);
+            let cfg_c = cfg.clone();
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| {
+                    let r = spawn_subagents_parallel(&reqs, &cfg_c, &model, cwd, None, 0);
+                    done.store(true, Ordering::Release);
+                    r
+                });
+                tui::monitor_live_split_until(p, &left_feed, &cfg_c, cwd, &done);
+                worker.join().unwrap_or_default()
+            })
+        } else {
+            spawn_subagents_parallel(&reqs, cfg, &model, cwd, None, 0)
+        };
+        for l in format_batch_reports(&reports).lines() {
+            let s = l.to_string();
+            println!("{s}");
+            out.push(s);
+        }
+        return out;
+    }
+
+    let body = trimmed.strip_prefix("spawn ").unwrap_or(trimmed).trim();
+    let mut sp = body.splitn(2, char::is_whitespace);
+    let target = sp.next().unwrap_or("deep-coder");
+    let task = sp.next().unwrap_or("Inspect workspace");
+    let (role, name) = if let Some((r, n)) = target.split_once('@') {
+        (r, Some(n.to_string()))
+    } else {
+        (target, None)
+    };
+    let req = SubagentRequest {
+        name,
+        role: role.to_string(),
+        task: task.to_string(),
+        model: None,
+        allow_writes: cfg.agent_mode != AgentMode::Plan,
+    };
+    let model = cfg.active_resolved_model();
+    let res = if io::stdout().is_terminal() && cfg.ui_mode == UiMode::Terminos {
+        let left_feed = Arc::new(Mutex::new(vec![p.steel_bold(&format!(
+            "Running subagent [{}] (shared {} RPM cap)...",
+            req.name.as_deref().unwrap_or(&req.role),
+            cfg.effective_subagent_limits(&model.id).rpm
+        ))]));
+        let done = AtomicBool::new(false);
+        let cfg_c = cfg.clone();
+        let db_path = crate::config::memory_db_path();
+        let mut sub_cwd = cwd.clone();
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| {
+                let r = match MemoryStore::open_at(&db_path) {
+                    Ok(mut sub_store) => run_subagent_task_nested(
+                        &req,
+                        &cfg_c,
+                        &model,
+                        &mut sub_store,
+                        &mut sub_cwd,
+                        None,
+                        0,
+                    ),
+                    Err(e) => Err(format!("Failed opening subagent store: {e}")),
+                };
+                done.store(true, Ordering::Release);
+                r
+            });
+            tui::monitor_live_split_until(p, &left_feed, &cfg_c, cwd, &done);
+            worker
+                .join()
+                .unwrap_or_else(|_| Err("Subagent worker panicked".to_string()))
+        })
+    } else {
+        run_subagent_task_nested(&req, cfg, &model, store, cwd, None, 0)
+    };
+    match res {
+        Ok(rep) => {
+            for l in rep.lines() {
+                let styled = p.steel_bold(l);
+                println!("{styled}");
+                out.push(styled);
+            }
+        }
+        Err(e) => {
+            let msg = p.crimson(&format!("[subagent] {e}"));
+            eprintln!("{msg}");
+            out.push(msg);
+        }
+    }
+    out
 }

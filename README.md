@@ -47,7 +47,7 @@ User Input (Bottom Composer)
                 ├──▶ SQLite Progressive-Disclosure Index (Skills, Rules, Agents, Workflows)
                 ├──▶ Built-in Lifecycle Hooks (PreToolUse, PostToolUse, Stop)
                 ├──▶ Native Tools (read_file, write_file, edit_file, glob, grep, run_command, todo_write)
-                ├──▶ Isolated Subagents (planner, code-reviewer, security-reviewer, tdd-guide, ...)
+                ├──▶ Isolated Subagents (`run_subagent`, `spawn_subagents`, nested tabs up to depth 3, 10 RPM cap)
                 └──▶ Lazy-Spawned MCP Client (stdio / HTTP JSON-RPC 2.0)
 ```
 
@@ -82,6 +82,7 @@ Run `/settings` anytime for an interactive settings menu (UI layout, agent mode,
 - **`Ctrl+X <key>` Leader Chords** — `m` (`/model`), `n` (`/new`), `l` (`/session list`), `u` (`/undo`), `r` (`/redo`), `d` (`/diff`), `e` (`/editor`), `c` (`/compact`), `s` (`/stats`), `t` (`/themes`), `y` (`/copy`), `g` (`/timeline`)
 - **`F2` / `Shift+F2`** — Cycle recently used models forward/backward
 - **`Ctrl+J` / `Shift+Enter` / `Alt+Enter`** — Multi-line prompt composition inside the bottom composer; **`Ctrl+S`** / `/stash` to stash & restore drafts; **`Ctrl+O`** to list recent sessions
+- **`Ctrl+\` / `Ctrl+]` & Draggable Split Panes** — When subagents (`run_subagent`, `spawn_subagents`, `/subagent`) run, a live black terminal pane opens on the right with clickable subagent tabs (`deep-coder-0`, child tabs, etc.), live RPM wait countdowns, independent mouse-wheel scroll per pane, and a mouse-draggable `│` divider (plus `Alt+Left`/`Alt+Right` or `Ctrl+Left`/`Ctrl+Right` resize)
 - **Accessibility & Responsive Word-Wrap**: Toggle high-contrast mode with `/ui contrast`, switch to zero-fill transparent borders via `/themes stock-transparent`, `NO_COLOR` support, text badges paired with all colors, and dynamic ANSI-preserving word-wrapping that adapts cleanly down to narrow phone-width terminal windows without mid-word splits.
 - **Terminal Markdown & Syntax Highlighting**: Assistant replies render formatted headings (without raw `#`), `+`/`-`/`*` bullets as `•` with hanging indents, `[label](url)` links, inline code pills, `**bold**`/`*italic*`, and both ```` ```lang ```` and ```` ~~~lang ```` fenced code blocks with keyword/syntax highlighting (JavaScript/TypeScript, Java/C#, Rust, Python, SQL, Bash, JSON).
 - **Live Working Phase & AI Todo Checklist**:
@@ -126,7 +127,7 @@ To keep peak RAM under `< 50 MB`, terminOS uses **SQLite progressive disclosure*
 | **Plugins** | `/plugin [list\|sync\|add <dir\|git_url>\|enable\|disable]` | Install, sync, or toggle plugin bundles from local folders or Git URLs |
 | **Skills** | `/skill [list\|search <q>\|load <name>\|add <name> [src]\|enable\|disable]` | Progressive-disclosure domain guides loaded on demand via `load_skill` |
 | **Rules** | `/rule [list\|add <name> [src]\|enable\|disable]` | Always-on & workspace-scoped engineering standards (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) |
-| **Subagents** | `/agent [list\|add <name>\|run <role> <task>]` | Spawn isolated child agent sessions (`planner`, `code-reviewer`, `security-reviewer`, `tdd-guide`, `build-error-resolver`, `research`) |
+| **Subagents & Split Tabs** | `/subagent [spawn\|parallel\|list\|tab\|toggle\|close]`, `/agent [list\|add <name>\|run <role> <task>]`, `/rate-limit [N]` | Fire named, nested, or parallel subagents (`deep-coder-0` spawning child tabs) in a live resizable split black terminal pane with clickable tabs, mouse-drag `│` divider, independent wheel scroll, and a shared 10 RPM subagent rate-limit cap |
 | **Workflows** | `/workflow [list\|add <name>\|run <name> [args]]` | Run any discovered `/<workflow-name>` command directly in the agent loop |
 | **Lifecycle Hooks** | `/hooks [list\|enable\|disable]` | Built-in zero-overhead Rust `PreToolUse` (`secret-guard`, `safety-guard`), `PostToolUse` (`post-edit-check`), and `Stop` hooks + optional `hooks.json` bridge |
 

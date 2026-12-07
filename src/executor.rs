@@ -80,7 +80,21 @@ fn windows_shell() -> &'static str {
     }
 }
 
+pub fn run_command_silent_captured(cmd: &str, cwd: &Path) -> io::Result<ExecResult> {
+    let color_allowed = env::var_os("NO_COLOR").is_none();
+    run_command_piped_opts(cmd, cwd, color_allowed, false)
+}
+
 fn run_command_piped(cmd: &str, cwd: &Path, colorize: bool) -> io::Result<ExecResult> {
+    run_command_piped_opts(cmd, cwd, colorize, true)
+}
+
+fn run_command_piped_opts(
+    cmd: &str,
+    cwd: &Path,
+    colorize: bool,
+    forward_stdio: bool,
+) -> io::Result<ExecResult> {
     #[cfg(windows)]
     let mut command = {
         let mut c = Command::new(windows_shell());
@@ -97,6 +111,7 @@ fn run_command_piped(cmd: &str, cwd: &Path, colorize: bool) -> io::Result<ExecRe
     };
     command
         .current_dir(cwd)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -111,8 +126,8 @@ fn run_command_piped(cmd: &str, cwd: &Path, colorize: bool) -> io::Result<ExecRe
     let child_stdout = child.stdout.take();
     let child_stderr = child.stderr.take();
 
-    let out_handle = thread::spawn(move || read_and_forward(child_stdout, true));
-    let err_handle = thread::spawn(move || read_and_forward(child_stderr, false));
+    let out_handle = thread::spawn(move || read_and_forward(child_stdout, true, forward_stdio));
+    let err_handle = thread::spawn(move || read_and_forward(child_stderr, false, forward_stdio));
 
     let status = child.wait()?;
     let stdout = out_handle.join().unwrap_or_default();
@@ -137,7 +152,11 @@ fn apply_color_env(command: &mut Command) {
     command.env("FORCE_COLOR", "1");
 }
 
-fn read_and_forward<R: Read>(reader_opt: Option<R>, to_stdout: bool) -> String {
+fn read_and_forward<R: Read>(
+    reader_opt: Option<R>,
+    to_stdout: bool,
+    forward_stdio: bool,
+) -> String {
     let Some(mut reader) = reader_opt else {
         return String::new();
     };
@@ -149,14 +168,16 @@ fn read_and_forward<R: Read>(reader_opt: Option<R>, to_stdout: bool) -> String {
             Ok(0) => break,
             Ok(n) => {
                 let slice = &buf[..n];
-                if to_stdout {
-                    let mut out = io::stdout().lock();
-                    let _ = out.write_all(slice);
-                    let _ = out.flush();
-                } else {
-                    let mut err = io::stderr().lock();
-                    let _ = err.write_all(slice);
-                    let _ = err.flush();
+                if forward_stdio {
+                    if to_stdout {
+                        let mut out = io::stdout().lock();
+                        let _ = out.write_all(slice);
+                        let _ = out.flush();
+                    } else {
+                        let mut err = io::stderr().lock();
+                        let _ = err.write_all(slice);
+                        let _ = err.flush();
+                    }
                 }
                 append_bounded(&mut captured, slice);
             }

@@ -708,8 +708,9 @@ pub fn compute_stock_box_geometry(cols: usize) -> StockBoxGeometry {
     } else if cols >= 58 {
         cols.saturating_sub(4)
     } else {
-        cols.max(20)
-    };
+        cols.max(12)
+    }
+    .min(cols.max(12));
     let left_col = cols.saturating_sub(box_w) / 2 + 1;
     StockBoxGeometry { box_w, left_col }
 }

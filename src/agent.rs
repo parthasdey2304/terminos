@@ -1,9 +1,12 @@
-use crate::config::{load_provider_api_key, AgentMode, Config};
+use crate::config::{load_provider_api_key, AgentMode, Config, RateLimitConfig};
 use crate::context::{build_system_snapshot, redact_secrets};
 use crate::memory::MemoryStore;
 use crate::models::{ProviderKind, ResolvedModel};
 use crate::provider::{request_agent_turn, ChatMessage, ChatRole, ToolSpec};
-use crate::rate_limit::{estimate_tokens, finalize_tokens, reserve_slot, rollback_reservation};
+use crate::rate_limit::{
+    estimate_tokens, finalize_tokens, reserve_slot_with_observer, rollback_reservation,
+    RateSlotStatus,
+};
 use crate::tools::{
     builtin_tool_specs, execute_builtin_tool, AgentProgress, TodoItem, ToolOutcome,
 };
@@ -35,6 +38,15 @@ pub enum AgentEvent<'a> {
     },
     Warning {
         text: &'a str,
+    },
+    RateLimitWait {
+        rpm_used: u32,
+        rpm_limit: u32,
+        wait_secs: u64,
+    },
+    RateLimitCleared {
+        rpm_used: u32,
+        rpm_limit: u32,
     },
 }
 
@@ -136,6 +148,7 @@ pub fn build_agent_system_prompt(
          {os_hint}\n\
          For simple greetings or conversational questions (e.g. 'hi', 'hello', 'thanks'), reply directly in plain text WITHOUT calling any tools.\n\
          For coding, inspection, or system tasks, use tools to read files, search code, update todo_write / set_working_phase, edit files, and verify changes.\n\
+         For multi-part or parallel work, use `run_subagent` (with optional `name` like `deep-coder-0` and optional `model`) or `spawn_subagents` to run subagents in split terminal tabs while sharing the configured RPM limit (10 RPM cap for subagents).\n\
          Keep responses concise, grounded in tool outputs you actually observed.\n\n\
          SYSTEM_SNAPSHOT:\n{snapshot}\n"
     );
@@ -187,6 +200,23 @@ pub fn summarize_tool_args(name: &str, args: &Value) -> String {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string(),
+        "run_subagent" => {
+            let role = args
+                .get("role")
+                .and_then(|v| v.as_str())
+                .unwrap_or("research");
+            let name = args.get("name").and_then(|v| v.as_str()).unwrap_or(role);
+            let task = args.get("task").and_then(|v| v.as_str()).unwrap_or("");
+            let short: String = task.chars().take(42).collect();
+            format!("{name}: {short}")
+        }
+        "spawn_subagents" => format!(
+            "{} parallel subagents",
+            args.get("agents")
+                .and_then(|v| v.as_array())
+                .map(|a| a.len())
+                .unwrap_or(0)
+        ),
         _ => String::new(),
     }
 }
@@ -196,6 +226,40 @@ pub fn run_agent_prompt<F>(
     session: &mut AgentSession,
     cfg: &Config,
     model: &ResolvedModel,
+    store: &mut MemoryStore,
+    cwd: &mut PathBuf,
+    session_log: &str,
+    ecc_context: &str,
+    extra_tools: &[ToolSpec],
+    custom_tool_exec: F,
+    observer: &mut dyn AgentObserver,
+    prompt: &str,
+) -> Result<String, String>
+where
+    F: FnMut(&str, &Value, &mut PathBuf, &mut AgentProgress) -> Option<ToolOutcome>,
+{
+    run_agent_prompt_with_limits(
+        session,
+        cfg,
+        model,
+        None,
+        store,
+        cwd,
+        session_log,
+        ecc_context,
+        extra_tools,
+        custom_tool_exec,
+        observer,
+        prompt,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_agent_prompt_with_limits<F>(
+    session: &mut AgentSession,
+    cfg: &Config,
+    model: &ResolvedModel,
+    limits_override: Option<RateLimitConfig>,
     store: &mut MemoryStore,
     cwd: &mut PathBuf,
     session_log: &str,
@@ -218,7 +282,7 @@ where
 
     let cwd_str = cwd.to_string_lossy().into_owned();
     let base_url = cfg.effective_provider_base_url(model);
-    let limits = cfg.limits_for(&model.id);
+    let limits = limits_override.unwrap_or_else(|| cfg.limits_for(&model.id));
     let rate_key = format!("{}:{}", model.provider_id, model.id);
 
     session
@@ -283,8 +347,44 @@ where
             .join("\n");
         let est_tokens = estimate_tokens(&format!("{system_prompt}\n{approx_text}"));
 
-        let reservation = reserve_slot(store.conn_mut(), &rate_key, &limits, est_tokens, true)
-            .map_err(|e| e.message)?;
+        let reservation = reserve_slot_with_observer(
+            store.conn_mut(),
+            &rate_key,
+            &limits,
+            est_tokens,
+            true,
+            |status| match status {
+                RateSlotStatus::Waiting {
+                    rpm_used,
+                    rpm_limit,
+                    wait_ms,
+                    ..
+                } => {
+                    let wait_secs = (wait_ms as f64 / 1000.0).ceil() as u64;
+                    observer.on_event(
+                        AgentEvent::RateLimitWait {
+                            rpm_used,
+                            rpm_limit,
+                            wait_secs,
+                        },
+                        &session.progress,
+                    );
+                }
+                RateSlotStatus::Cleared {
+                    rpm_used,
+                    rpm_limit,
+                } => {
+                    observer.on_event(
+                        AgentEvent::RateLimitCleared {
+                            rpm_used,
+                            rpm_limit,
+                        },
+                        &session.progress,
+                    );
+                }
+            },
+        )
+        .map_err(|e| e.message)?;
 
         let turn_res = match request_agent_turn(
             model,
