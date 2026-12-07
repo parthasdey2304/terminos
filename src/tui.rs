@@ -2430,15 +2430,37 @@ pub fn render_right_subagent_pane(
         }
     }
 
-    // Reserve rows (rows - 2)..=rows when rows >= 8 for right-pane subagent input box + hint bar
+    // Reserve generous top & bottom vertical padding inside the right subagent window
+    // and multi-row padded input box when terminal height >= 14.
+    let padded_layout = rows >= 14;
     let has_sub_input = rows >= 8;
-    let body_start = 4usize;
+    let body_start = if padded_layout { 5usize } else { 4usize };
+    let sep_row = if padded_layout {
+        rows.saturating_sub(5)
+    } else if has_sub_input {
+        rows.saturating_sub(2)
+    } else {
+        rows
+    };
     let body_end = if has_sub_input {
-        rows.saturating_sub(3)
+        if padded_layout {
+            sep_row.saturating_sub(2)
+        } else {
+            sep_row.saturating_sub(1)
+        }
     } else {
         rows.saturating_sub(1)
     }
     .max(body_start.saturating_sub(1));
+
+    if padded_layout {
+        for pad_r in 4..body_start {
+            out.push_str(&format!(
+                "\x1b[{pad_r};{right_col}H{blk}{}{rst}",
+                " ".repeat(right_w)
+            ));
+        }
+    }
     let avail_rows = body_end.saturating_sub(body_start - 1);
     if avail_rows > 0 {
         let wrap_w = right_w.saturating_sub(2).max(12);
@@ -2508,9 +2530,17 @@ pub fn render_right_subagent_pane(
 
     let mut right_cursor_pos = None;
     if has_sub_input {
-        let sep_row = rows - 2;
-        let inp_row = rows - 1;
-        h.right_input_rows = Some((sep_row, inp_row));
+        if padded_layout {
+            for pad_r in (body_end + 1)..sep_row {
+                out.push_str(&format!(
+                    "\x1b[{pad_r};{right_col}H{blk}{}{rst}",
+                    " ".repeat(right_w)
+                ));
+            }
+        }
+        let box_top_row = if padded_layout { sep_row + 1 } else { rows - 1 };
+        let box_bot_row = rows - 1;
+        h.right_input_rows = Some((box_top_row, box_bot_row));
 
         let sep = "─".repeat(right_w);
         if p.enabled {
@@ -2542,18 +2572,6 @@ pub fn render_right_subagent_pane(
         } else {
             ""
         };
-
-        let (shown_txt, shown_cursor_off) = if right_buf.is_empty() {
-            let ph = format!("Message {}... (click or Ctrl+G)", active.name);
-            (ph.chars().take(avail_inp).collect::<String>(), 0usize)
-        } else {
-            let chars: Vec<char> = right_buf.chars().collect();
-            let cpos = right_cur.min(chars.len());
-            let start = cpos.saturating_sub(avail_inp.saturating_sub(1));
-            let slice: String = chars.iter().skip(start).take(avail_inp).collect();
-            (slice, cpos.saturating_sub(start))
-        };
-        let pad = right_w.saturating_sub(prompt_len + shown_txt.chars().count());
         let txt_fg = if !p.enabled {
             ""
         } else if right_buf.is_empty() {
@@ -2561,12 +2579,86 @@ pub fn render_right_subagent_pane(
         } else {
             "\x1b[38;5;255m"
         };
-        out.push_str(&format!(
-            "\x1b[{inp_row};{right_col}H{inp_bg}{prompt_fg}{prompt_tag}\x1b[0m{inp_bg}{txt_fg}{shown_txt}{}{rst}",
-            " ".repeat(pad)
-        ));
-        if right_focused {
-            right_cursor_pos = Some((inp_row, right_col + prompt_len + shown_cursor_off));
+
+        if padded_layout {
+            // Top & bottom padding rows inside subagent input box + 2 wrapped typing lines
+            let inp_row1 = sep_row + 2;
+            let inp_row2 = sep_row + 3;
+            let inp_bot_pad = rows - 1;
+
+            out.push_str(&format!(
+                "\x1b[{box_top_row};{right_col}H{inp_bg}{}{rst}",
+                " ".repeat(right_w)
+            ));
+
+            let (line1, line2, cur_row, cur_col_off) = if right_buf.is_empty() {
+                let ph = format!("Message {}... (click or Ctrl+G)", active.name);
+                (
+                    ph.chars().take(avail_inp).collect::<String>(),
+                    String::new(),
+                    inp_row1,
+                    0usize,
+                )
+            } else {
+                let chars: Vec<char> = right_buf.chars().collect();
+                let cpos = right_cur.min(chars.len());
+                let max_win = avail_inp * 2;
+                let win_start = cpos.saturating_sub(max_win.saturating_sub(1));
+                let l1: String = chars.iter().skip(win_start).take(avail_inp).collect();
+                let l2: String = chars
+                    .iter()
+                    .skip(win_start + avail_inp)
+                    .take(avail_inp)
+                    .collect();
+                let rel = cpos.saturating_sub(win_start);
+                if rel < avail_inp {
+                    (l1, l2, inp_row1, rel)
+                } else {
+                    (l1, l2, inp_row2, (rel - avail_inp).min(avail_inp))
+                }
+            };
+
+            let pad1 = right_w.saturating_sub(prompt_len + line1.chars().count());
+            out.push_str(&format!(
+                "\x1b[{inp_row1};{right_col}H{inp_bg}{prompt_fg}{prompt_tag}\x1b[0m{inp_bg}{txt_fg}{line1}{}{rst}",
+                " ".repeat(pad1)
+            ));
+
+            let pad2 = right_w.saturating_sub(prompt_len + line2.chars().count());
+            out.push_str(&format!(
+                "\x1b[{inp_row2};{right_col}H{inp_bg}{}{txt_fg}{line2}{}{rst}",
+                " ".repeat(prompt_len),
+                " ".repeat(pad2)
+            ));
+
+            out.push_str(&format!(
+                "\x1b[{inp_bot_pad};{right_col}H{inp_bg}{}{rst}",
+                " ".repeat(right_w)
+            ));
+
+            if right_focused {
+                right_cursor_pos = Some((cur_row, right_col + prompt_len + cur_col_off));
+            }
+        } else {
+            let inp_row = rows - 1;
+            let (shown_txt, shown_cursor_off) = if right_buf.is_empty() {
+                let ph = format!("Message {}... (click or Ctrl+G)", active.name);
+                (ph.chars().take(avail_inp).collect::<String>(), 0usize)
+            } else {
+                let chars: Vec<char> = right_buf.chars().collect();
+                let cpos = right_cur.min(chars.len());
+                let start = cpos.saturating_sub(avail_inp.saturating_sub(1));
+                let slice: String = chars.iter().skip(start).take(avail_inp).collect();
+                (slice, cpos.saturating_sub(start))
+            };
+            let pad = right_w.saturating_sub(prompt_len + shown_txt.chars().count());
+            out.push_str(&format!(
+                "\x1b[{inp_row};{right_col}H{inp_bg}{prompt_fg}{prompt_tag}\x1b[0m{inp_bg}{txt_fg}{shown_txt}{}{rst}",
+                " ".repeat(pad)
+            ));
+            if right_focused {
+                right_cursor_pos = Some((inp_row, right_col + prompt_len + shown_cursor_off));
+            }
         }
     } else {
         h.right_input_rows = None;
@@ -4528,10 +4620,12 @@ mod tests {
         assert!(out.contains("Message "));
         assert!(out.contains("\x1b[48;5;232m"));
 
-        let hitboxes = {
+        let (hitboxes, right_rows) = {
             let h = hub().lock().unwrap_or_else(|e| e.into_inner());
-            h.tab_hitboxes.clone()
+            (h.tab_hitboxes.clone(), h.right_input_rows)
         };
         assert!(hitboxes.len() >= 2);
+        // Padded right input box spans rows 24..=27 inside a 28-row split view
+        assert_eq!(right_rows, Some((24, 27)));
     }
 }
