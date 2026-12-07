@@ -1,14 +1,14 @@
 Package: terminos
-Version: 0.3.13-1
+Version: 0.3.14-1
 Architecture: amd64
 Maintainer: Partha Pratim Dey <parthasdey2304@users.noreply.github.com>
 Installed-Size: 3595
 Depends: bash, libc6
-Filename: ./terminos_0.3.13-1_amd64.deb
-Size: 1585332
-MD5sum: dc59fcb73c796d801032be6e0663893c
-SHA1: 7a90a769175c5f87cd5d7c7c68a5c4adbb04ce50
-SHA256: a21c6db7ed3554f146c8cd09359c618c80d1b7833ef1d099e088a45ef5fd35e5
+Filename: ./terminos_0.3.14-1_amd64.deb
+Size: 1585108
+MD5sum: 0c2668c3eeb5c2f66b03cf32c9bbd42b
+SHA1: 0a5eade0f67979211368bee78c0390ecbc0b46cc
+SHA256: d04c3ce290bfad58af60f671a3f7e1df7c17024e20a6303d4244e45f75e0fe6d
 Section: utils
 Priority: optional
 Homepage: https://github.com/parthasdey2304/terminos
