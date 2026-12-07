@@ -1262,6 +1262,9 @@ fn run_interactive(
                 }
                 "/clear" => {
                     if cfg.ui_mode == UiMode::Terminos {
+                        // Keep Stock: Terminos centered: clearing scrollback and resetting
+                        // `has_conversation = false` lets `redraw_stock_dock_screen` render
+                        // the centered TERMINOS hero in the middle rather than pushing top-aligned lines.
                         scrollback.clear_with(Vec::new());
                         has_conversation = false;
                     } else {
@@ -1789,15 +1792,24 @@ fn run_interactive(
             continue;
         }
 
-        if is_tty && trimmed == "clear" {
-            let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
-            let mut out = io::stdout().lock();
-            let _ = out.write_all(b"\x1b[H\x1b[J");
-            let _ = out.flush();
-            for l in &fresh {
-                println!("{l}");
+        if is_tty && (trimmed.eq_ignore_ascii_case("clear") || trimmed.eq_ignore_ascii_case("cls"))
+        {
+            if cfg.ui_mode == UiMode::Terminos {
+                // Keep Stock: Terminos centered after plain `clear` / `cls` just like `/clear`:
+                // never push top-aligned `logo_lines` into scrollback; reset `has_conversation`
+                // so the next dock redraw renders TERMINOS centered in the middle of the screen.
+                scrollback.clear_with(Vec::new());
+                has_conversation = false;
+            } else {
+                let fresh = current_logo_lines(p, cfg, store, db_path, &session_cwd);
+                let mut out = io::stdout().lock();
+                let _ = out.write_all(b"\x1b[H\x1b[J");
+                let _ = out.flush();
+                for l in &fresh {
+                    println!("{l}");
+                }
+                scrollback.clear_with(fresh);
             }
-            scrollback.clear_with(fresh);
             continue;
         }
 

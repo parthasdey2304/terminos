@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796629338.9722009,
-    "seen": 1796629951.2807064,
-    "ast_hash": "c6ef34e5f1db190dc5497b4c0bc6263d",
+    "mtime": 1796630373.6559377,
+    "seen": 1796630530.0663402,
+    "ast_hash": "23c0f0b5bd08d5a328e147df9449b277",
     "semantic_hash": ""
   },
   "install.sh": {
@@ -36,9 +36,9 @@
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796629827.7953277,
-    "seen": 1796629951.2807395,
-    "ast_hash": "08fce8acee6f39d90b078178d79a3713",
+    "mtime": 1796630395.4007142,
+    "seen": 1796630530.0663846,
+    "ast_hash": "afd72109d497f762832b987468633aa5",
     "semantic_hash": ""
   },
   "src/memory.rs": {
@@ -96,8 +96,8 @@
     "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796629789.307224,
-    "seen": 1796629951.2807572,
+    "mtime": 1796629965.449242,
+    "seen": 1796630530.0664086,
     "ast_hash": "4542a87bbeed8f48c5b1a951969cd7b2",
     "semantic_hash": ""
   },
