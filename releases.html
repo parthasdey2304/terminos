@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Releases — terminOS</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-accent">TERMIN</span><span>OS</span>
+      </a>
+      <div class="nav-links">
+        <a href="./index.html">README</a>
+        <a class="active" href="./releases.html">Releases</a>
+        <a href="https://github.com/parthasdey2304/terminos" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="card">
+      <h1 style="margin-top:0;">terminOS Releases</h1>
+      <p style="color:var(--muted); margin-bottom:0.5rem;">
+        Every release and its release notes from
+        <a href="https://github.com/parthasdey2304/terminos/releases" style="color:var(--accent);">GitHub Releases</a>.
+        Update on Debian/Ubuntu/WSL2 with:
+      </p>
+      <pre style="margin:0.5rem 0 0; background:#0b0f14; border:1px solid var(--border); border-radius:8px; padding:0.75rem 1rem; overflow-x:auto;"><code style="color:#a5f3fc;">sudo apt update &amp;&amp; sudo apt install --only-upgrade terminos -y</code></pre>
+    </section>
+
+    <div id="releases-list">
+      <div class="card"><p>Loading releases from GitHub...</p></div>
+    </div>
+  </main>
+
+  <script>
+    (async function () {
+      const container = document.getElementById("releases-list");
+      try {
+        const res = await fetch("https://api.github.com/repos/parthasdey2304/terminos/releases?per_page=30", {
+          headers: { "Accept": "application/vnd.github+json" }
+        });
+        if (!res.ok) throw new Error("GitHub API error: " + res.status);
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) {
+          container.innerHTML = "<div class=\"card\"><p>No releases found.</p></div>";
+          return;
+        }
+
+        container.innerHTML = releases.map((rel, idx) => {
+          const tag = rel.tag_name || rel.name || "release";
+          const date = rel.published_at ? new Date(rel.published_at).toLocaleDateString("en-US", {
+            year: "numeric", month: "short", day: "numeric"
+          }) : "";
+          const badge = idx === 0
+            ? "<span class=\"badge badge-latest\">Latest</span>"
+            : "<span class=\"badge\">Release</span>";
+          const bodyMd = rel.body && rel.body.trim().length > 0
+            ? rel.body
+            : "_No release notes provided._";
+          const bodyHtml = window.marked ? marked.parse(bodyMd, { gfm: true }) : `<pre>${bodyMd}</pre>`;
+          const assets = Array.isArray(rel.assets) && rel.assets.length > 0
+            ? `<div class="assets-list">${rel.assets.map(a =>
+                `<a class="asset-chip" href="${a.browser_download_url}">${a.name}</a>`
+              ).join("")}</div>`
+            : "";
+
+          return `
+            <article class="card" id="${tag}">
+              <div class="release-header">
+                <h2 class="release-title">
+                  <a href="${rel.html_url}" target="_blank" rel="noopener" style="color:#fff; text-decoration:none;">${tag}</a>
+                  ${badge}
+                </h2>
+                <span class="release-date">${date}</span>
+              </div>
+              <div class="markdown-body">${bodyHtml}</div>
+              ${assets}
+            </article>
+          `;
+        }).join("");
+      } catch (err) {
+        container.innerHTML = `
+          <div class="card">
+            <p>Unable to fetch releases dynamically right now. View all releases and release notes directly on
+            <a href="https://github.com/parthasdey2304/terminos/releases" style="color:var(--accent);">GitHub Releases</a>.</p>
+          </div>
+        `;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -54,7 +54,8 @@ User Input (Bottom Composer)
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
 | **Core Engine** | Pure Rust (`terminos-core`, sync `ureq`, `serde_json`) | Multi-turn agent loop, tool execution, diff cards, rate limiter (`~2.97 MB` binary, `~4.7 MB` peak RSS) |
-| **UI & Themes** | Raw VT / Win32 Console (`theme.rs`, `tui.rs`, `ui.rs`) | **5 UI modes** (`Stock: Terminos` default, `opencode`, `minimal`, `split`, `custom` JSON), native transparent canvas, upward palettes, `/themes`, `/diff` viewer, trackpad/mouse scroll |
+| **Markdown & Highlighting** | Pure-Rust Renderer (`markdown.rs`) | Terminal Markdown formatting (headings, `+`/`-`/`*` bullets, links, inline code, `**bold**`, `*italic*`), ```` ``` ```` & ```` ~~~ ```` fenced code blocks with keyword/syntax highlighting, and responsive ANSI-preserving word-wrap down to phone-width windows |
+| **UI & Themes** | Raw VT / Win32 Console (`theme.rs`, `tui.rs`, `ui.rs`) | **5 UI modes** (`Stock: Terminos` default, `opencode`, `minimal`, `split`, `custom` JSON), native transparent canvas, balanced composer spacing, upward palettes, `/themes`, `/diff` viewer, trackpad/mouse scroll |
 | **Providers** | Gemini, Anthropic, OpenAI, OpenRouter, Ollama, Custom | Unified tool-calling adapters with per-provider `0600` credentials, `F2` recent-model cycle, and sliding-window RPM/TPM limits |
 | **Storage & Undo** | Bundled SQLite + FTS5 (`memory.db`) | Chunked FTS5 memory, persistent multi-session history (`/new`, `/session`, `--continue`), turn file `/undo` & `/redo` snapshots, prompt stash |
 | **Security & Hooks** | `hooks.rs`, `safety.rs`, `security_audit.rs` | `PreToolUse` secret/destructive guards, symlink refusal, secret redaction, zero-skip `/security-scan` |
@@ -81,7 +82,8 @@ Run `/settings` anytime for an interactive settings menu (UI layout, agent mode,
 - **`Ctrl+X <key>` Leader Chords** — `m` (`/model`), `n` (`/new`), `l` (`/session list`), `u` (`/undo`), `r` (`/redo`), `d` (`/diff`), `e` (`/editor`), `c` (`/compact`), `s` (`/stats`), `t` (`/themes`), `y` (`/copy`), `g` (`/timeline`)
 - **`F2` / `Shift+F2`** — Cycle recently used models forward/backward
 - **`Ctrl+J` / `Shift+Enter` / `Alt+Enter`** — Multi-line prompt composition inside the bottom composer; **`Ctrl+S`** / `/stash` to stash & restore drafts; **`Ctrl+O`** to list recent sessions
-- **Accessibility**: Toggle high-contrast mode with `/ui contrast`, switch to zero-fill transparent borders via `/themes stock-transparent`, `NO_COLOR` support, and text badges paired with all colors.
+- **Accessibility & Responsive Word-Wrap**: Toggle high-contrast mode with `/ui contrast`, switch to zero-fill transparent borders via `/themes stock-transparent`, `NO_COLOR` support, text badges paired with all colors, and dynamic ANSI-preserving word-wrapping that adapts cleanly down to narrow phone-width terminal windows without mid-word splits.
+- **Terminal Markdown & Syntax Highlighting**: Assistant replies render formatted headings (without raw `#`), `+`/`-`/`*` bullets as `•` with hanging indents, `[label](url)` links, inline code pills, `**bold**`/`*italic*`, and both ```` ```lang ```` and ```` ~~~lang ```` fenced code blocks with keyword/syntax highlighting (JavaScript/TypeScript, Java/C#, Rust, Python, SQL, Bash, JSON).
 - **Live Working Phase & AI Todo Checklist**:
   - Displays active phase banners (`[Getting info]`, `[Planning]`, `[Working]`, `[Security check]`, `[Commit to GitHub]`, `[Done]`).
   - Renders live AI-updated checklist items with status badges: `{listed}`, `{getting info}`, `{working}`, `{security check}`, `{commit to GitHub}`, `{done}`, `{failed}`, `{skipped}`.
