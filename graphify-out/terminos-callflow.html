@@ -60,7 +60,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
 <div class="container">
 
 <h1>terminos — Complete Call Flow &amp; Architecture Documentation</h1>
-<p class="subtitle">Generated from graphify knowledge graph: 1062 nodes, 2870 edges, 56 communities. Commit: 362dd89</p>
+<p class="subtitle">Generated from graphify knowledge graph: 1062 nodes, 2871 edges, 56 communities. Commit: 0d2ffaa</p>
 
 <div class="nav">
     <a href="#overview">Architecture Overview</a>
@@ -158,8 +158,8 @@ flowchart LR
   <div class="card">
     <h4>Graph Report Highlights</h4>
     <ul>
-      <li>1062 nodes · 2870 edges · 56 communities (44 shown, 12 thin omitted)</li>
-      <li>Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 193 edges (avg confidence: 0.85)</li>
+      <li>1062 nodes · 2871 edges · 56 communities (44 shown, 12 thin omitted)</li>
+      <li>Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 192 edges (avg confidence: 0.85)</li>
       <li>Token cost: 0 input · 0 output</li>
       <li>1. `Palette` - 89 edges</li>
       <li>2. `Config` - 77 edges</li>
@@ -1226,23 +1226,23 @@ flowchart LR
 
 <!-- ====== 5. Ingestion & Updates ====== -->
 <h2 id="ingest-cache-update">5. Ingestion &amp; Updates</h2>
-<p>Ingestion &amp; Updates groups implementation around markdownrs, modelsrs, model, default, mostly in src/markdown.rs, src/models.rs, src/config.rs. This section covers 53 nodes and 101 internal edges; the diagram shows only representative relationships to stay readable.</p>
+<p>Ingestion &amp; Updates groups implementation around markdownrs, modelsrs, model, default, mostly in src/markdown.rs, src/models.rs, src/config.rs. This section covers 53 nodes and 102 internal edges; the diagram shows only representative relationships to stay readable.</p>
 
 <div class="mermaid">
 %%{init: {"theme": "dark", "themeVariables": {"fontSize": "15.0px", "fontFamily": "Segoe UI, system-ui, sans-serif", "primaryColor": "#1e293b", "primaryTextColor": "#e2e8f0", "primaryBorderColor": "#38bdf8", "secondaryColor": "#0f172a", "tertiaryColor": "#334155", "lineColor": "#64748b", "textColor": "#e2e8f0"}, "flowchart": {"htmlLabels": true, "curve": "basis", "nodeSpacing": 48, "rankSpacing": 64, "padding": 14, "diagramPadding": 10, "useMaxWidth": true}}}%%
 flowchart LR
-    %% Section: Ingestion &amp; Updates (53 nodes, 101 edges)
+    %% Section: Ingestion &amp; Updates (53 nodes, 102 edges)
     subgraph ingest_cache_update_src_markdown_rs_d095400f["src/markdown.rs"]
         src_markdown_render_markdown_lines_b3a2ea75("render_markdown_lines()<br/><small>src/markdown.rs</small>")
         src_markdown_wraps_cleanly_on_word_boundaries_fo_a444baf4("phone width screens()<br/><small>src/markdown.rs</small>")
+        src_markdown_render_code_block_cb69cede("render_code_block()<br/><small>src/markdown.rs</small>")
         src_markdown_highlights_triple_tilde_javascript_0973b8aa("public static void()<br/><small>src/markdown.rs</small>")
-        src_markdown_renders_headings_plus_bullets_links_9d44bd2e("without raw markdown()<br/><small>src/markdown.rs</small>")
         src_markdown_highlight_code_line_0741a677("highlight_code_line()<br/><small>src/markdown.rs</small>")
         src_markdown_is_keyword_68f6c74e("is_keyword()<br/><small>src/markdown.rs</small>")
         src_markdown_is_type_or_builtin_f4790972("is_type_or_builtin()<br/><small>src/markdown.rs</small>")
         src_markdown_render_markdown_86301685("render_markdown()<br/><small>src/markdown.rs</small>")
+        src_markdown_strip_ansi_9a5ec466("strip_ansi()<br/><small>src/markdown.rs</small>")
         src_markdown_plain_no_color_mode_emits_no_ansi_s_241ce35a("no ansi sequences()<br/><small>src/markdown.rs</small>")
-        src_markdown_render_code_block_cb69cede("render_code_block()<br/><small>src/markdown.rs</small>")
         src_markdown_wrap_ansi_line_beac58bb("wrap_ansi_line()<br/><small>src/markdown.rs</small>")
     end
     subgraph ingest_cache_update_src_models_rs_52d7b2d0["src/models.rs"]
@@ -1261,26 +1261,27 @@ flowchart LR
     src_markdown_highlight_code_line_0741a677 -->|calls| src_markdown_is_keyword_68f6c74e
     src_markdown_highlight_code_line_0741a677 -->|calls| src_markdown_is_type_or_builtin_f4790972
     src_markdown_highlights_triple_tilde_javascript_0973b8aa -->|calls| src_markdown_render_markdown_86301685
+    src_markdown_highlights_triple_tilde_javascript_0973b8aa -->|calls| src_markdown_strip_ansi_9a5ec466
     src_markdown_plain_no_color_mode_emits_no_ansi_s_241ce35a -->|calls| src_markdown_render_markdown_86301685
     src_markdown_render_code_block_cb69cede -->|calls| src_markdown_highlight_code_line_0741a677
     src_markdown_render_code_block_cb69cede -->|calls| src_markdown_wrap_ansi_line_beac58bb
     src_markdown_render_markdown_86301685 -->|calls| src_markdown_render_markdown_lines_b3a2ea75
     src_markdown_render_markdown_lines_b3a2ea75 -->|calls| src_markdown_render_code_block_cb69cede
-    src_markdown_renders_headings_plus_bullets_links_9d44bd2e -->|calls| src_markdown_render_markdown_86301685
     src_markdown_wraps_cleanly_on_word_boundaries_fo_a444baf4 -->|calls| src_markdown_render_markdown_lines_b3a2ea75
+    src_markdown_wraps_cleanly_on_word_boundaries_fo_a444baf4 -->|calls| src_markdown_strip_ansi_9a5ec466
     src_models_resolve_model_choice_with_custom_43ddb56b -->|calls| src_models_resolvedmodel_from_342345d9
     src_models_resolvedmodel_from_342345d9 -->|calls| src_models_providerkind_default_base_url_823e2cb3
     %% Omitted for readability: 35 nodes, 0 edges
     class src_markdown_render_markdown_lines_b3a2ea75 function;
     class src_markdown_wraps_cleanly_on_word_boundaries_fo_a444baf4 function;
+    class src_markdown_render_code_block_cb69cede function;
     class src_markdown_highlights_triple_tilde_javascript_0973b8aa function;
-    class src_markdown_renders_headings_plus_bullets_links_9d44bd2e function;
     class src_markdown_highlight_code_line_0741a677 function;
     class src_markdown_is_keyword_68f6c74e function;
     class src_markdown_is_type_or_builtin_f4790972 function;
     class src_markdown_render_markdown_86301685 function;
+    class src_markdown_strip_ansi_9a5ec466 function;
     class src_markdown_plain_no_color_mode_emits_no_ansi_s_241ce35a function;
-    class src_markdown_render_code_block_cb69cede function;
     class src_markdown_wrap_ansi_line_beac58bb function;
     class src_models_providerkind_046fe586 klass;
     class src_models_resolve_model_choice_with_custom_43ddb56b function;
@@ -1451,7 +1452,7 @@ flowchart LR
   <td><code>render_code_block()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
   <td><code>render_markdown_lines()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
-  <td><code>highlight_code_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>wrap_ansi_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
+  <td><code>highlight_code_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>visible_width()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>wrap_ansi_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
   <td>render_code_block() node in src/markdown.rs.</td>
 </tr>
 <tr>
@@ -1506,7 +1507,7 @@ flowchart LR
   <td>25</td>
   <td><code>visible_width()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
   <td><span class="tag tag-func">Function</span></td>
-  <td><code>phone width screens()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>wrap_ansi_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>wrap_with_hanging_indent()</code><br><small style="color:var(--muted)">src/markdown.rs</small></td>
+  <td><code>phone width screens()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>render_code_block()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br><code>wrap_ansi_line()</code><br><small style="color:var(--muted)">src/markdown.rs</small><br>+1 more</td>
   <td>No direct outbound edge</td>
   <td>visible_width() node in src/markdown.rs.</td>
 </tr>
@@ -1564,7 +1565,7 @@ flowchart LR
   </div>
   <div class="card">
     <h4>Design Notes</h4>
-    <p>This section comes from graphify community clustering. Relationship summary: contains x38, calls x37, references x15, case of x6. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
+    <p>This section comes from graphify community clustering. Relationship summary: contains x38, calls x38, references x15, case of x6. The diagram prioritizes high-confidence calls or usage relationships; the table keeps the broader node inventory.</p>
   </div>
 </div>
 <hr>
@@ -4846,7 +4847,7 @@ flowchart LR
     <h4>Graph</h4>
     <table style="width:100%;font-size:0.85rem;">
       <tr><td>Nodes</td><td>1062</td></tr>
-      <tr><td>Edges</td><td>2870</td></tr>
+      <tr><td>Edges</td><td>2871</td></tr>
       <tr><td>Hyperedges</td><td>0</td></tr>
       <tr><td>Communities</td><td>56</td></tr>
       <tr><td>Documented Sections</td><td>15</td></tr>
@@ -4855,8 +4856,8 @@ flowchart LR
   <div class="card">
     <h4>Edge Confidence</h4>
     <table style="width:100%;font-size:0.85rem;">
-      <tr><td>EXTRACTED</td><td>2677</td></tr>
-      <tr><td>INFERRED</td><td>193</td></tr>
+      <tr><td>EXTRACTED</td><td>2679</td></tr>
+      <tr><td>INFERRED</td><td>192</td></tr>
       <tr><td>AMBIGUOUS</td><td>0</td></tr>
     </table>
   </div>
@@ -4864,7 +4865,7 @@ flowchart LR
 
 <div style="text-align:center; padding:40px 0; color: var(--muted); font-size:0.9rem;">
   <p>terminos — Architecture Documentation</p>
-  <p>Generated: 2026-12-07 06:44 UTC · graphify callflow-html</p>
+  <p>Generated: 2026-12-07 06:53 UTC · graphify callflow-html</p>
 </div>
 
 </div><!-- .container -->
