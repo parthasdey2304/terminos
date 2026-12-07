@@ -92,25 +92,27 @@ pub struct LogoInfo<'a> {
     pub mcp_count: usize,
 }
 
+const TERMINOS_ART: [&str; 6] = [
+    " ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗",
+    " ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝",
+    "    ██║   █████╗  ██████╔╝██╔████╔██║██║██╔██╗ ██║██║   ██║███████╗",
+    "    ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║██║╚██╗██║██║   ██║╚════██║",
+    "    ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║",
+    "    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝",
+];
+
+const TERMINOS_GRADIENT: [&str; 6] = [
+    "1;38;5;27",
+    "1;38;5;33",
+    "1;38;5;39",
+    "1;38;5;45",
+    "1;38;5;38",
+    "1;38;5;32",
+];
+
 pub fn logo_lines(p: &Palette, info: &LogoInfo<'_>) -> Vec<String> {
-    let lines = [
-        " ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ ██████╗ ███████╗",
-        " ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔═══██╗██╔════╝",
-        "    ██║   █████╗  ██████╔╝██╔████╔██║██║██╔██╗ ██║██║   ██║███████╗",
-        "    ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║██║╚██╗██║██║   ██║╚════██║",
-        "    ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║╚██████╔╝███████║",
-        "    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝",
-    ];
-    let codes = [
-        "1;38;5;27",
-        "1;38;5;33",
-        "1;38;5;39",
-        "1;38;5;45",
-        "1;38;5;38",
-        "1;38;5;32",
-    ];
     let mut out = Vec::with_capacity(12);
-    for (line, code) in lines.iter().zip(codes.iter()) {
+    for (line, code) in TERMINOS_ART.iter().zip(TERMINOS_GRADIENT.iter()) {
         out.push(p.wrap(code, line));
     }
     let subtitle = if cfg!(windows) {
@@ -171,10 +173,14 @@ pub fn render_centered_hero(
         ("  ▀  ▀▀▀ ▀ ▀ ▀   ▀ ", "▀ ▀  ▀ ▀▀▀ ▀▀▀"),
         ("", ""),
     ];
-    let wide_block = cols >= 58 && viewport_rows >= 10;
-
     let mut hero_lines: Vec<String> = Vec::new();
-    if wide_block {
+    if cols >= 70 && viewport_rows >= 12 {
+        for (line, code) in TERMINOS_ART.iter().zip(TERMINOS_GRADIENT.iter()) {
+            let plain_len = line.chars().count();
+            let pad = cols.saturating_sub(plain_len) / 2;
+            hero_lines.push(format!("{}{}", " ".repeat(pad), p.wrap(code, line)));
+        }
+    } else if cols >= 36 && viewport_rows >= 10 {
         for (left, right) in wordmark.iter().take(3) {
             let plain_len = left.chars().count() + right.chars().count();
             let pad = cols.saturating_sub(plain_len) / 2;
@@ -274,13 +280,12 @@ mod tests {
         let rows = render_centered_hero(&p, 20, 100, &info);
         assert_eq!(rows.len(), 20);
         let joined = rows.join("\n");
-        assert!(joined.contains("▀█▀"));
+        assert!(joined.contains("████████╗"));
         assert!(joined.contains("Stock: Terminos"));
         assert!(!joined.contains("\x1b[40m"));
         assert!(!joined.contains("\x1b[48;2;0;0;0m"));
 
         let compact = render_centered_hero(&p, 12, 42, &info).join("\n");
-        assert!(compact.contains("TERM"));
-        assert!(compact.contains("INOS"));
+        assert!(compact.contains("▀█▀"));
     }
 }
