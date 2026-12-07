@@ -172,16 +172,79 @@ pub fn strip_ansi_plain(s: &str) -> String {
     out
 }
 
+fn is_subsequence(needle: &str, haystack: &str) -> bool {
+    let mut chars = needle.chars();
+    let Some(mut cur) = chars.next() else {
+        return true;
+    };
+    for h in haystack.chars() {
+        if h == cur {
+            if let Some(next) = chars.next() {
+                cur = next;
+            } else {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn normalize_slash_token(s: &str) -> String {
+    s.trim_start_matches('/')
+        .chars()
+        .filter(|c| *c != '-' && *c != '_')
+        .collect()
+}
+
 pub fn matching_slash_commands(input: &str) -> Vec<(&'static str, &'static str)> {
     if !input.starts_with('/') || input.contains(char::is_whitespace) {
         return Vec::new();
     }
     let lower = input.to_ascii_lowercase();
-    SLASH_COMMANDS
-        .iter()
-        .copied()
-        .filter(|(cmd, _)| cmd.starts_with(&lower))
-        .collect()
+    let query_norm = normalize_slash_token(&lower);
+    if query_norm.is_empty() {
+        return SLASH_COMMANDS.to_vec();
+    }
+
+    let mut out = Vec::new();
+    fn push_unique(
+        out: &mut Vec<(&'static str, &'static str)>,
+        item: (&'static str, &'static str),
+    ) {
+        if !out.iter().any(|(c, _)| *c == item.0) {
+            out.push(item);
+        }
+    }
+
+    // Tier 1: exact prefix match (e.g. "/cl" -> "/clear", "/clear-memory")
+    for &item in SLASH_COMMANDS {
+        if item.0.starts_with(&lower) {
+            push_unique(&mut out, item);
+        }
+    }
+    // Tier 2: hyphen/underscore-insensitive prefix (e.g. "/clearm" -> "/clear-memory")
+    for &item in SLASH_COMMANDS {
+        if normalize_slash_token(item.0).starts_with(&query_norm) {
+            push_unique(&mut out, item);
+        }
+    }
+    // Tier 3: contiguous substring for 2+ char queries (e.g. "/mem" -> "/memory", "/clear-memory")
+    if query_norm.chars().count() >= 2 {
+        for &item in SLASH_COMMANDS {
+            if normalize_slash_token(item.0).contains(&query_norm) {
+                push_unique(&mut out, item);
+            }
+        }
+    }
+    // Tier 4: ordered subsequence fallback for 2+ char queries (e.g. "/clm" -> "/clear-memory")
+    if out.is_empty() && query_norm.chars().count() >= 2 {
+        for &item in SLASH_COMMANDS {
+            if is_subsequence(&query_norm, &normalize_slash_token(item.0)) {
+                push_unique(&mut out, item);
+            }
+        }
+    }
+    out
 }
 
 /// Filters all slash commands by name OR description substring for the Ctrl+P Command Palette.
@@ -3301,6 +3364,18 @@ mod tests {
         assert_eq!(mo[0].0, "/model");
         assert_eq!(mo[1].0, "/mcp");
         assert_eq!(mo[2].0, "/memory");
+
+        let clearm = matching_slash_commands("/clearm");
+        assert_eq!(clearm.len(), 1);
+        assert_eq!(clearm[0].0, "/clear-memory");
+
+        let sysd = matching_slash_commands("/sysd");
+        assert_eq!(sysd.len(), 1);
+        assert_eq!(sysd[0].0, "/system-design");
+
+        let clm = matching_slash_commands("/clm");
+        assert_eq!(clm.len(), 1);
+        assert_eq!(clm[0].0, "/clear-memory");
 
         assert!(matching_slash_commands("/model 2").is_empty());
         assert!(matching_slash_commands("ls").is_empty());
