@@ -1,6 +1,7 @@
 use crate::config::RateLimitConfig;
 use rusqlite::{params, Connection, TransactionBehavior};
 use std::env;
+use std::io::{self, IsTerminal, Write};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -56,6 +57,16 @@ pub fn current_usage(conn: &Connection, model_id: &str) -> (u32, u32) {
         },
     );
     res.unwrap_or((0, 0))
+}
+
+/// Reserve 1 request of headroom on models with >= 10 RPM (e.g. 15 RPM -> pause at 14)
+/// so interactive chats and multi-turn code generation wait cleanly before hitting 429s.
+pub fn effective_rpm_cap(rpm: u32) -> u32 {
+    if rpm >= 10 {
+        rpm - 1
+    } else {
+        rpm
+    }
 }
 
 pub fn reserve_slot(
@@ -115,10 +126,27 @@ pub fn reserve_slot(
                 message: format!("Rate ledger query failed: {e}"),
             })?;
 
-        let rpm_ok = rpm_used < limits.rpm;
+        let rpm_cap = effective_rpm_cap(limits.rpm);
+        let rpm_ok = rpm_used < rpm_cap;
         let tpm_ok = tpm_used.saturating_add(estimated_tokens) <= limits.tpm;
 
         if rpm_ok && tpm_ok {
+            if waited_notice {
+                let mut err = io::stderr().lock();
+                if io::stderr().is_terminal() {
+                    let _ = writeln!(
+                        err,
+                        "\r\x1b[2K\x1b[1;38;5;42m✓ Rate limit cleared ({rpm_used}/{} RPM) — continuing...\x1b[0m",
+                        limits.rpm
+                    );
+                } else {
+                    let _ = writeln!(
+                        err,
+                        "[terminos] rate limit cleared ({rpm_used}/{} RPM) — continuing...",
+                        limits.rpm
+                    );
+                }
+            }
             tx.execute(
                 "INSERT INTO rate_events (model_id, timestamp_ms, tokens) VALUES (?1, ?2, ?3)",
                 params![model_id, now_ms, estimated_tokens as i64],
@@ -163,16 +191,27 @@ pub fn reserve_slot(
             });
         }
 
-        if !waited_notice {
+        if io::stderr().is_terminal() {
+            let secs = (wait_ms as f64 / 1000.0).ceil() as u64;
+            let mut err = io::stderr().lock();
+            let _ = write!(
+                err,
+                "\r\x1b[2K\x1b[1;38;5;214m◆ [Waiting for limits] {rpm_used}/{} RPM (cap {rpm_cap}), {tpm_used}/{} TPM for {model_id} — continuing in {secs}s...\x1b[0m",
+                limits.rpm,
+                limits.tpm
+            );
+            let _ = err.flush();
+            waited_notice = true;
+        } else if !waited_notice {
             eprintln!(
-                "\x1b[1;38;5;214m[terminos] rate-limit guard ({rpm_used}/{} RPM, {tpm_used}/{} TPM for {model_id}) — waiting {:.1}s...\x1b[0m",
+                "[terminos] waiting for limits ({rpm_used}/{} RPM, {tpm_used}/{} TPM for {model_id}) — {:.1}s...",
                 limits.rpm,
                 limits.tpm,
                 wait_ms as f64 / 1000.0
             );
             waited_notice = true;
         }
-        thread::sleep(Duration::from_millis(wait_ms.min(5000)));
+        thread::sleep(Duration::from_millis(wait_ms.min(1000)));
     }
 }
 
@@ -223,5 +262,36 @@ mod tests {
             false
         )
         .is_err());
+
+        // 15 RPM model leaves 1-request headroom (pauses at 14)
+        let mut store2 = MemoryStore::open_in_memory().unwrap();
+        let flash15 = RateLimitConfig {
+            rpm: 15,
+            tpm: 250_000,
+        };
+        for i in 0..14 {
+            assert!(
+                reserve_slot(
+                    store2.conn_mut(),
+                    "gemini-3.5-flash-lite",
+                    &flash15,
+                    100,
+                    false
+                )
+                .is_ok(),
+                "call {i} should succeed below 14/15 cap"
+            );
+        }
+        assert!(
+            reserve_slot(
+                store2.conn_mut(),
+                "gemini-3.5-flash-lite",
+                &flash15,
+                100,
+                false
+            )
+            .is_err(),
+            "15th call must trigger wait before hitting 15/15"
+        );
     }
 }
