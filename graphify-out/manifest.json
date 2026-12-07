@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796667983.0747414,
-    "seen": 1796668231.7863882,
-    "ast_hash": "ca26dadffcec79ad9f961eb13d940797",
+    "mtime": 1796668795.5991068,
+    "seen": 1796669407.033122,
+    "ast_hash": "183942a6db03658826d46938cee7548a",
     "semantic_hash": ""
   },
   "install.sh": {
@@ -36,9 +36,9 @@
     "semantic_hash": "9794bbf825f25f1c23cf44682a04bdb7"
   },
   "src/main.rs": {
-    "mtime": 1796667955.3734555,
-    "seen": 1796668231.786419,
-    "ast_hash": "21a30ba46a404aada2e8b5c100565325",
+    "mtime": 1796669087.8354359,
+    "seen": 1796669407.0331821,
+    "ast_hash": "946b26bc0ad795862bb786c1bbfa1ba7",
     "semantic_hash": ""
   },
   "src/memory.rs": {
@@ -66,8 +66,8 @@
     "semantic_hash": "cb836b647d532583ec686d371b142e8c"
   },
   "src/ui.rs": {
-    "mtime": 1796668083.3977275,
-    "seen": 1796668231.786435,
+    "mtime": 1796668306.833547,
+    "seen": 1796669407.0332012,
     "ast_hash": "c2f5d9598aaedeaa30c00d292380bef9",
     "semantic_hash": ""
   },
@@ -96,15 +96,15 @@
     "semantic_hash": ""
   },
   "src/tui.rs": {
-    "mtime": 1796668147.3790555,
-    "seen": 1796668231.786434,
+    "mtime": 1796668306.8329904,
+    "seen": 1796669407.0332,
     "ast_hash": "a80f57725a805ac7ff3b2bf32946f980",
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796625215.3225012,
-    "seen": 1796625843.290828,
-    "ast_hash": "01ad941fed2203ba17d57f7adbf0a9dd",
+    "mtime": 1796669244.9637454,
+    "seen": 1796669407.033114,
+    "ast_hash": "33e14d32ab84f0f4e1cd44bb8a05149d",
     "semantic_hash": ""
   },
   "packaging/apt/add-repo.sh": {
@@ -187,15 +187,15 @@
     "semantic_hash": ""
   },
   "src/agent.rs": {
-    "mtime": 1796667700.4105678,
-    "seen": 1796668231.7864084,
+    "mtime": 1796668306.8269525,
+    "seen": 1796669407.0331693,
     "ast_hash": "e83ef3914c9c86cad1f544d9f6b4d9bd",
     "semantic_hash": ""
   },
   "src/commands.rs": {
-    "mtime": 1796668030.7640176,
-    "seen": 1796668231.7864094,
-    "ast_hash": "c17c31de8f8a3c7a771bb170b89b1d54",
+    "mtime": 1796669087.6252797,
+    "seen": 1796669407.0331705,
+    "ast_hash": "3f101a457571003ecbf5f1fbd1e3de72",
     "semantic_hash": ""
   },
   "src/ecc.rs": {
@@ -235,8 +235,8 @@
     "semantic_hash": ""
   },
   "src/subagent.rs": {
-    "mtime": 1796668178.830137,
-    "seen": 1796668231.786431,
+    "mtime": 1796668306.831355,
+    "seen": 1796669407.0331972,
     "ast_hash": "c8747833baea7cb2e9a1bfb040ea9407",
     "semantic_hash": ""
   },
@@ -271,9 +271,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796667983.3480606,
-    "seen": 1796668231.7864423,
-    "ast_hash": "eb906b98299514c8771751c6ba06e761",
+    "mtime": 1796669329.16468,
+    "seen": 1796669407.0332096,
+    "ast_hash": "6aad78ed4a19a843ee6447b3459dbcb5",
     "semantic_hash": ""
   },
   "packaging/apt/README.md": {
@@ -313,21 +313,165 @@
     "semantic_hash": ""
   },
   "pages-site/styles.css": {
-    "mtime": 1796628313.1204042,
-    "seen": 1796629951.280726,
-    "ast_hash": "59033c77adebc1cb31290eceacb22a56",
+    "mtime": 1796669292.125845,
+    "seen": 1796669407.0331674,
+    "ast_hash": "4f4652873331d23b5705a5dabdd460ec",
     "semantic_hash": ""
   },
   "pages-site/index.html": {
-    "mtime": 1796628313.1187549,
-    "seen": 1796629951.280771,
-    "ast_hash": "bcf6ecec9bf8c88b3e88ec9693dc0136",
+    "mtime": 1796669245.1595798,
+    "seen": 1796669407.0332139,
+    "ast_hash": "21e39aa9895a4ab39eaaa7a531431eca",
     "semantic_hash": ""
   },
   "pages-site/releases.html": {
-    "mtime": 1796628313.1198373,
-    "seen": 1796629951.2807722,
-    "ast_hash": "d944ea521e64634f3b29db7dbeecb08c",
+    "mtime": 1796669245.405802,
+    "seen": 1796669407.033215,
+    "ast_hash": "6d484f11d44e0f3fb79a850c580f5c48",
+    "semantic_hash": ""
+  },
+  "pages-site/slash-commands.html": {
+    "mtime": 1796669292.466329,
+    "seen": 1796669407.0332167,
+    "ast_hash": "c65f6baf83c6d24f5ad481467ba3fe37",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/01-home-stock-terminos.png": {
+    "mtime": 1796669176.8201146,
+    "seen": 1796669407.0332184,
+    "ast_hash": "50b1d2162c40b53380000feb9b31cdc0",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/02-slash-autocomplete.png": {
+    "mtime": 1796669176.9972339,
+    "seen": 1796669407.0332196,
+    "ast_hash": "f9a02d84d61b3a72a48fb960390fa21e",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/03-slash-fuzzy-clearm.png": {
+    "mtime": 1796669177.1334043,
+    "seen": 1796669407.0332205,
+    "ast_hash": "cd7310f52c5c97e2f8d9fef60a16a75c",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/04-command-palette-ctrl-p.png": {
+    "mtime": 1796669177.2901137,
+    "seen": 1796669407.0332217,
+    "ast_hash": "e6ce88c2df6e1e64d61cc1a7b6d19293",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/05-chat-right-bubble-markdown.png": {
+    "mtime": 1796669177.460219,
+    "seen": 1796669407.033223,
+    "ast_hash": "2c2e972f9ee52d10af4c98ec44554020",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/06-split-pane-subagents.png": {
+    "mtime": 1796669177.7095823,
+    "seen": 1796669407.0332239,
+    "ast_hash": "915d53bbc40d988404df76a8415400aa",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/07-ui-opencode.png": {
+    "mtime": 1796669177.8743284,
+    "seen": 1796669407.0332248,
+    "ast_hash": "b3684233878687c0e7e15fa7bea8ff33",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/08-ui-split-sidebar.png": {
+    "mtime": 1796669178.0336185,
+    "seen": 1796669407.0332258,
+    "ast_hash": "07cf2ae926dfc79b299b9289855fb51e",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/09-ui-minimal.png": {
+    "mtime": 1796669178.1994572,
+    "seen": 1796669407.0332267,
+    "ast_hash": "6b59cc069010a74854cd721043f5f3a7",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/10-settings-page.png": {
+    "mtime": 1796669178.3381982,
+    "seen": 1796669407.0332277,
+    "ast_hash": "ed6c0c973c7e66b1bfe0e25e348a04bd",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/11-themes-page.png": {
+    "mtime": 1796669178.4867094,
+    "seen": 1796669407.033229,
+    "ast_hash": "e151991eda8d1a1d319943d14da05b76",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/12-model-page.png": {
+    "mtime": 1796669178.6856012,
+    "seen": 1796669407.03323,
+    "ast_hash": "5fd06e940cc819d12b458bc207c99fcd",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/13-diff-viewer.png": {
+    "mtime": 1796669178.7913558,
+    "seen": 1796669407.033231,
+    "ast_hash": "7dde26f5f01972398d82cbffd8751acb",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/14-system-design.png": {
+    "mtime": 1796669178.930548,
+    "seen": 1796669407.0332322,
+    "ast_hash": "435769092ea1d718252aa32eaa199852",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/15-security-and-a11y.png": {
+    "mtime": 1796669179.069697,
+    "seen": 1796669407.033233,
+    "ast_hash": "ccb150c6ee3d2c5c071eb3446cb4ddf9",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/16-eval-harness.png": {
+    "mtime": 1796669179.240014,
+    "seen": 1796669407.033234,
+    "ast_hash": "c9e0a25c662865e4ff7a70348892fb86",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/17-ecc-mcp-hooks.png": {
+    "mtime": 1796669179.39512,
+    "seen": 1796669407.0332346,
+    "ast_hash": "0cd4251296dbdb885cefaba8dd0d3dbd",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/18-status-stats-timeline.png": {
+    "mtime": 1796669179.6147237,
+    "seen": 1796669407.0332358,
+    "ast_hash": "a388a21d4f3a70396d5f792ac97c340e",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/19-access-page.png": {
+    "mtime": 1796669179.7395618,
+    "seen": 1796669407.0332365,
+    "ast_hash": "1c2c3860995bedcd6c5697d48f7ae078",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/20-plan-build-btw.png": {
+    "mtime": 1796669179.869089,
+    "seen": 1796669407.0332375,
+    "ast_hash": "3401f2a1a9bfa2083eda0ef1e64ad1ac",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/21-session-memory-stash.png": {
+    "mtime": 1796669180.0133648,
+    "seen": 1796669407.0332391,
+    "ast_hash": "11753ad773abab7ac33ed4ce59872b04",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/22-help-overview.png": {
+    "mtime": 1796669180.2358818,
+    "seen": 1796669407.03324,
+    "ast_hash": "fb65e4e44b299fafe6deb9ca1933c4b8",
+    "semantic_hash": ""
+  },
+  "docs/screenshots/23-status-rule-agent-workflow.png": {
+    "mtime": 1796669180.3767736,
+    "seen": 1796669407.0332408,
+    "ast_hash": "e0d51d9d4846d7c34e853d947e127ba1",
     "semantic_hash": ""
   }
 }

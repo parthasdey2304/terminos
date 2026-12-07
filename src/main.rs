@@ -136,7 +136,7 @@ fn main() -> ExitCode {
 
     match first.as_str() {
         "--help" | "-h" | "/help" | "help" => {
-            commands::print_help_multi(&palette);
+            let _ = commands::print_help_multi(&palette);
             ExitCode::SUCCESS
         }
         "--version" | "-V" | "-v" => {
@@ -258,11 +258,11 @@ fn main() -> ExitCode {
         }
         "/access" => handle_access_cmd(&palette, &mut cfg, &rest, true),
         "/status" => {
-            commands::handle_status_multi(&palette, &cfg, &store, &db_path, &cwd_init);
+            let _ = commands::handle_status_multi(&palette, &cfg, &store, &db_path, &cwd_init);
             ExitCode::SUCCESS
         }
         "/memory" => {
-            handle_memory_cmd(&palette, &store, &rest);
+            let _ = handle_memory_cmd(&palette, &store, &rest);
             ExitCode::SUCCESS
         }
         "/history" => {
@@ -299,7 +299,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "/clear-memory" => {
-            handle_clear_cmd(&palette, &mut store);
+            let _ = handle_clear_cmd(&palette, &mut store);
             ExitCode::SUCCESS
         }
         _ => {
@@ -1268,9 +1268,21 @@ fn run_interactive(
             let arg = parts.next().unwrap_or("").trim();
             match cmd {
                 "/exit" | "/quit" => break,
-                "/help" => commands::print_help_multi(p),
-                "/status" => commands::handle_status_multi(p, cfg, store, db_path, &session_cwd),
-                "/memory" => handle_memory_cmd(p, store, arg),
+                "/help" => {
+                    for l in commands::print_help_multi(p) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/status" => {
+                    for l in commands::handle_status_multi(p, cfg, store, db_path, &session_cwd) {
+                        scrollback.push_line(l);
+                    }
+                }
+                "/memory" => {
+                    for l in handle_memory_cmd(p, store, arg) {
+                        scrollback.push_line(l);
+                    }
+                }
                 "/history" => {
                     for l in handle_history_cmd(p, store) {
                         scrollback.push_line(l);
@@ -1446,7 +1458,11 @@ fn run_interactive(
                         scrollback.push_line(msg);
                     }
                 }
-                "/clear-memory" => handle_clear_cmd(p, store),
+                "/clear-memory" => {
+                    for l in handle_clear_cmd(p, store) {
+                        scrollback.push_line(l);
+                    }
+                }
                 "/model" => {
                     if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
                         pick_model_in_stock_ui(
@@ -1636,7 +1652,14 @@ fn run_interactive(
                             has_conversation,
                         );
                     } else {
-                        let _ = handle_access_cmd(p, cfg, arg, true);
+                        let code = handle_access_cmd(p, cfg, arg, true);
+                        if code == ExitCode::SUCCESS {
+                            scrollback.push_line(format!(
+                                "{} {}",
+                                p.emerald("✓ Active access mode:"),
+                                p.cyan_cmd(cfg.access_mode.display_name())
+                            ));
+                        }
                     }
                 }
                 "/subagent" | "/subagents" | "/agents" => {
@@ -2476,7 +2499,7 @@ fn apply_access_selection(p: &Palette, cfg: &mut Config, choice: &str) -> ExitCo
     }
 }
 
-fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
+fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) -> Vec<String> {
     let cwd = env::current_dir()
         .map(|d| d.to_string_lossy().into_owned())
         .unwrap_or_else(|_| ".".to_string());
@@ -2489,19 +2512,24 @@ fn handle_memory_cmd(p: &Palette, store: &MemoryStore, query: &str) {
     };
 
     if chunks.is_empty() {
-        println!("{}", p.slate("(no memory chunks recorded yet)"));
-        return;
+        let msg = p.slate("(no memory chunks recorded yet)");
+        println!("{msg}");
+        return vec![msg];
     }
 
-    println!("{}", p.steel_bold("terminOS Chunked Memory:"));
+    let mut out = vec![p.steel_bold("terminOS Chunked Memory:")];
     for c in chunks {
         let age = format_relative_age(now - c.created_at);
-        println!(
+        out.push(format!(
             "  {} {}",
             p.slate(&format!("[{}|{}|{}]", age, c.chunk_kind, c.cwd)),
             p.silver(&c.content)
-        );
+        ));
     }
+    for l in &out {
+        println!("{l}");
+    }
+    out
 }
 
 fn handle_history_cmd(p: &Palette, store: &MemoryStore) -> Vec<String> {
@@ -2554,13 +2582,18 @@ fn handle_clear_screen_cmd(
     }
 }
 
-fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) {
+fn handle_clear_cmd(p: &Palette, store: &mut MemoryStore) -> Vec<String> {
     match store.clear_memories() {
-        Ok(()) => println!("{}", p.emerald("✓ Memory chunks cleared.")),
-        Err(e) => eprintln!(
-            "{}",
-            p.crimson(&format!("[terminos] failed to clear memory: {e}"))
-        ),
+        Ok(()) => {
+            let msg = p.emerald("✓ Memory chunks cleared.");
+            println!("{msg}");
+            vec![msg]
+        }
+        Err(e) => {
+            let msg = p.crimson(&format!("[terminos] failed to clear memory: {e}"));
+            eprintln!("{msg}");
+            vec![msg]
+        }
     }
 }
 

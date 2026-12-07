@@ -144,8 +144,10 @@ jobs:
           # Copy Arch packages & repo database
           cp artifacts/arch-artifacts/* pages/arch/x86_64/ 2>/dev/null || true
 
-          # Serve README.md and static GitHub Pages navbar site (index.html + releases.html)
+          # Serve README.md, screenshots, and static GitHub Pages navbar site (index.html + slash-commands.html + releases.html)
           cp -r pages-site/* pages/
+          rm -rf pages/docs && mkdir -p pages/docs
+          cp -r docs/screenshots pages/docs/screenshots
           cp README.md pages/README.md
           cp LICENSE pages/LICENSE
       - name: Create GitHub Release
