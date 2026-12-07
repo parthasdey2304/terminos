@@ -29,8 +29,8 @@ mod win_translate;
 
 use agent::AgentSession;
 use config::{
-    credentials_path, load_api_key, load_config, memory_db_path, resolve_access_choice,
-    save_api_key, save_config, AccessMode, AgentMode, Config, UiMode,
+    credentials_path, load_api_key, load_config, load_provider_api_key, memory_db_path,
+    resolve_access_choice, save_api_key, save_config, AccessMode, AgentMode, Config, UiMode,
 };
 use context::redact_secrets;
 use memory::{format_relative_age, now_unix_secs, strip_ansi, MemoryStore};
@@ -566,6 +566,464 @@ fn print_shell_completions(shell: &str) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn pick_model_in_stock_ui(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+) {
+    let all = models::list_all_models(&cfg.custom_models);
+    let active_idx = all
+        .iter()
+        .position(|m| m.id.eq_ignore_ascii_case(&cfg.active_model))
+        .unwrap_or(0);
+    let items: Vec<(String, String)> = all
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let lim = cfg.limits_for(&m.id);
+            let key_tag = if m.provider_id == "ollama" || m.provider_id == "openrouter" {
+                "local/opt"
+            } else if load_provider_api_key(&m.provider_id).is_some() {
+                "key"
+            } else {
+                "no key"
+            };
+            let star = if i == active_idx { "* " } else { "" };
+            (
+                format!("{star}{}) [{}] {}", i + 1, m.provider_id, m.display_name),
+                format!("{} · {} RPM / {} TPM [{}]", m.id, lim.rpm, lim.tpm, key_tag),
+            )
+        })
+        .collect();
+
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    if let Some(sel) = tui::pick_stock_overlay(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        "Select Model",
+        &items,
+        active_idx,
+    ) {
+        let _ = commands::handle_model_cmd_multi(p, cfg, &(sel + 1).to_string(), false);
+        let chosen = &all[sel];
+        scrollback.push_line(p.emerald(&format!(
+            "✓ Active model: {}:{} ({})",
+            chosen.provider_id, chosen.display_name, chosen.id
+        )));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pick_ui_in_stock_ui(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+) -> bool {
+    let mut items: Vec<(String, String)> = vec![
+        (
+            "1) Stock: Terminos".into(),
+            "Centered hero & bottom composer (terminos)".into(),
+        ),
+        (
+            "2) OpenCode".into(),
+            "Bordered tool/diff cards & pinned bottom bar".into(),
+        ),
+        (
+            "3) Minimal".into(),
+            "Classic plain stream & compact status bar".into(),
+        ),
+        (
+            "4) Split Pane".into(),
+            "Workspace sidebar + main stream".into(),
+        ),
+    ];
+    let mut targets: Vec<String> = vec![
+        "terminos".into(),
+        "opencode".into(),
+        "minimal".into(),
+        "split".into(),
+    ];
+    for name in theme::list_custom_themes() {
+        items.push((
+            format!("{}) Custom: {name}", items.len() + 1),
+            format!("~/.config/terminos/ui-themes/{name}.json"),
+        ));
+        targets.push(format!("custom {name}"));
+    }
+    let init = match cfg.ui_mode {
+        UiMode::Terminos => 0,
+        UiMode::OpenCode => 1,
+        UiMode::Minimal => 2,
+        UiMode::Split => 3,
+        UiMode::Custom => 4.min(items.len().saturating_sub(1)),
+    };
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    if let Some(sel) = tui::pick_stock_overlay(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        "Select UI Layout",
+        &items,
+        init,
+    ) {
+        for l in commands::handle_ui_cmd(p, cfg, &targets[sel]) {
+            scrollback.push_line(l);
+        }
+        return true;
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pick_access_in_stock_ui(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+) {
+    let items = vec![
+        (
+            "1) Ask (Y/N)".into(),
+            "Prompt before high-risk commands or external writes".into(),
+        ),
+        (
+            "2) Auto Pilot".into(),
+            "Execute commands directly without [y/N] prompts".into(),
+        ),
+    ];
+    let init = if cfg.access_mode == AccessMode::AutoPilot {
+        1
+    } else {
+        0
+    };
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    if let Some(sel) = tui::pick_stock_overlay(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        "Select Access Mode",
+        &items,
+        init,
+    ) {
+        let _ = handle_access_cmd(p, cfg, &(sel + 1).to_string(), false);
+        scrollback.push_line(p.emerald(&format!(
+            "✓ Access mode: {}",
+            cfg.access_mode.display_name()
+        )));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pick_themes_in_stock_ui(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+) {
+    let presets = [
+        (
+            "stock",
+            "Soft slate composer box on native terminal background",
+        ),
+        (
+            "stock-transparent",
+            "Zero background fill (transparent borderless)",
+        ),
+        ("opencode-slate", "OpenCode slate card theme"),
+        ("nord", "Cool Nordic blue/slate accents"),
+        ("emerald-steel", "Emerald green & steel accents"),
+    ];
+    let items: Vec<(String, String)> = presets
+        .iter()
+        .enumerate()
+        .map(|(i, (name, desc))| {
+            let star = if cfg.theme_preset.eq_ignore_ascii_case(name) {
+                "* "
+            } else {
+                ""
+            };
+            (format!("{star}{}) {name}", i + 1), (*desc).to_string())
+        })
+        .collect();
+    let init = presets
+        .iter()
+        .position(|(n, _)| cfg.theme_preset.eq_ignore_ascii_case(n))
+        .unwrap_or(0);
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    if let Some(sel) = tui::pick_stock_overlay(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        "Select Theme Preset",
+        &items,
+        init,
+    ) {
+        for l in commands::handle_themes_cmd(p, cfg, presets[sel].0) {
+            scrollback.push_line(l);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn connect_in_stock_ui(
+    p: &Palette,
+    cfg: &Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+    provider_arg: &str,
+) {
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    let provider = if !provider_arg.trim().is_empty() {
+        provider_arg.trim().to_ascii_lowercase()
+    } else {
+        let providers = [
+            ("gemini", "Google Gemini API key"),
+            ("anthropic", "Anthropic Claude API key"),
+            ("openai", "OpenAI API key"),
+            ("openrouter", "OpenRouter API key"),
+            ("ollama", "Local Ollama endpoint token (optional)"),
+            ("custom", "Custom OpenAI-compatible API key"),
+        ];
+        let items: Vec<(String, String)> = providers
+            .iter()
+            .map(|(n, d)| ((*n).to_string(), (*d).to_string()))
+            .collect();
+        match tui::pick_stock_overlay(
+            p,
+            cfg,
+            session_cwd,
+            scrollback,
+            &stock_ctx,
+            "Connect Provider",
+            &items,
+            0,
+        ) {
+            Some(sel) => providers[sel].0.to_string(),
+            None => return,
+        }
+    };
+    if let Some(key) = tui::prompt_stock_inline_input(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        &format!("Paste API key for '{provider}' (masked, Enter to save, Esc to cancel)"),
+        true,
+    ) {
+        if !key.trim().is_empty() {
+            for l in commands::handle_connect_cmd(p, &format!("{provider} {key}")) {
+                scrollback.push_line(l);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pick_settings_in_stock_ui(
+    p: &Palette,
+    cfg: &mut Config,
+    store: &MemoryStore,
+    db_path: &Path,
+    session_cwd: &Path,
+    scrollback: &mut tui::Scrollback,
+    has_conversation: bool,
+) {
+    let items = vec![
+        (
+            "1) UI Layout".into(),
+            cfg.ui_mode.display_name().to_string(),
+        ),
+        (
+            "2) Agent Mode".into(),
+            format!(
+                "{} (toggle Plan/Build/System Design)",
+                cfg.agent_mode.display_name()
+            ),
+        ),
+        (
+            "3) Active Model".into(),
+            format!("{}:{}", cfg.active_provider, cfg.active_model),
+        ),
+        (
+            "4) API Key".into(),
+            "Configure or update provider API key".into(),
+        ),
+        (
+            "5) Access Mode".into(),
+            cfg.access_mode.display_name().to_string(),
+        ),
+        (
+            "6) High Contrast".into(),
+            if cfg.high_contrast {
+                "ON (toggle)".into()
+            } else {
+                "OFF (toggle)".into()
+            },
+        ),
+        (
+            "7) External Hooks".into(),
+            if cfg.external_hooks_enabled {
+                "ON (toggle)".into()
+            } else {
+                "OFF (toggle)".into()
+            },
+        ),
+    ];
+    let active_resolved = cfg.active_resolved_model();
+    let counts = current_usage_and_counts(cfg, store, db_path, session_cwd);
+    let stock_ctx = build_stock_dock_context(
+        &active_resolved.provider_id,
+        &active_resolved.display_name,
+        cfg,
+        counts,
+        has_conversation,
+    );
+    if let Some(sel) = tui::pick_stock_overlay(
+        p,
+        cfg,
+        session_cwd,
+        scrollback,
+        &stock_ctx,
+        "Settings",
+        &items,
+        0,
+    ) {
+        match sel {
+            0 => {
+                pick_ui_in_stock_ui(
+                    p,
+                    cfg,
+                    store,
+                    db_path,
+                    session_cwd,
+                    scrollback,
+                    has_conversation,
+                );
+            }
+            1 => {
+                cfg.agent_mode = cfg.agent_mode.toggle();
+                let _ = save_config(cfg);
+                scrollback.push_line(
+                    p.emerald(&format!("✓ Agent mode: {}", cfg.agent_mode.display_name())),
+                );
+            }
+            2 => {
+                pick_model_in_stock_ui(
+                    p,
+                    cfg,
+                    store,
+                    db_path,
+                    session_cwd,
+                    scrollback,
+                    has_conversation,
+                );
+            }
+            3 => {
+                connect_in_stock_ui(
+                    p,
+                    cfg,
+                    store,
+                    db_path,
+                    session_cwd,
+                    scrollback,
+                    has_conversation,
+                    &cfg.active_provider.clone(),
+                );
+            }
+            4 => {
+                pick_access_in_stock_ui(
+                    p,
+                    cfg,
+                    store,
+                    db_path,
+                    session_cwd,
+                    scrollback,
+                    has_conversation,
+                );
+            }
+            5 => {
+                for l in commands::handle_settings_cmd(p, cfg, session_cwd, "6") {
+                    scrollback.push_line(l);
+                }
+            }
+            6 => {
+                for l in commands::handle_settings_cmd(p, cfg, session_cwd, "7") {
+                    scrollback.push_line(l);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn run_interactive(
     p: &Palette,
     cfg: &mut Config,
@@ -883,8 +1341,20 @@ fn run_interactive(
                     }
                 }
                 "/themes" => {
-                    for l in commands::handle_themes_cmd(p, cfg, arg) {
-                        scrollback.push_line(l);
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
+                        pick_themes_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                        );
+                    } else {
+                        for l in commands::handle_themes_cmd(p, cfg, arg) {
+                            scrollback.push_line(l);
+                        }
                     }
                 }
                 "/copy" => {
@@ -959,17 +1429,55 @@ fn run_interactive(
                 }
                 "/clear-memory" => handle_clear_cmd(p, store),
                 "/model" => {
-                    let _ = commands::handle_model_cmd_multi(p, cfg, arg, true);
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
+                        pick_model_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                        );
+                    } else {
+                        let _ = commands::handle_model_cmd_multi(p, cfg, arg, true);
+                    }
                 }
                 "/connect" => {
-                    for l in commands::handle_connect_cmd(p, arg) {
-                        scrollback.push_line(l);
+                    let parts_count = arg.split_whitespace().count();
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && parts_count < 2 {
+                        connect_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                            arg,
+                        );
+                    } else {
+                        for l in commands::handle_connect_cmd(p, arg) {
+                            scrollback.push_line(l);
+                        }
                     }
                 }
                 "/ui" => {
                     let prev_ui = cfg.ui_mode;
-                    for l in commands::handle_ui_cmd(p, cfg, arg) {
-                        scrollback.push_line(l);
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
+                        let _ = pick_ui_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                        );
+                    } else {
+                        for l in commands::handle_ui_cmd(p, cfg, arg) {
+                            scrollback.push_line(l);
+                        }
                     }
                     if is_tty && prev_ui != cfg.ui_mode {
                         if cfg.ui_mode == UiMode::Terminos && agent_session.messages.is_empty() {
@@ -991,8 +1499,20 @@ fn run_interactive(
                 }
                 "/settings" => {
                     let prev_ui = cfg.ui_mode;
-                    for l in commands::handle_settings_cmd(p, cfg, &session_cwd, arg) {
-                        scrollback.push_line(l);
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
+                        pick_settings_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                        );
+                    } else {
+                        for l in commands::handle_settings_cmd(p, cfg, &session_cwd, arg) {
+                            scrollback.push_line(l);
+                        }
                     }
                     if is_tty
                         && prev_ui != cfg.ui_mode
@@ -1044,20 +1564,61 @@ fn run_interactive(
                     }
                 }
                 "/system-design" => {
-                    for l in commands::run_system_design_workflow(
-                        p,
-                        cfg,
-                        store,
-                        &mut agent_session,
-                        &mut session_cwd,
-                        &session_log,
-                        arg,
-                    ) {
-                        scrollback.push_line(l);
+                    let idea_owned =
+                        if is_tty && cfg.ui_mode == UiMode::Terminos && arg.trim().is_empty() {
+                            let active_resolved = cfg.active_resolved_model();
+                            let counts =
+                                current_usage_and_counts(cfg, store, db_path, &session_cwd);
+                            let stock_ctx = build_stock_dock_context(
+                                &active_resolved.provider_id,
+                                &active_resolved.display_name,
+                                cfg,
+                                counts,
+                                has_conversation,
+                            );
+                            tui::prompt_stock_inline_input(
+                                p,
+                                cfg,
+                                &session_cwd,
+                                &scrollback,
+                                &stock_ctx,
+                                "What are you planning to build? (Enter to submit, Esc to cancel)",
+                                false,
+                            )
+                            .unwrap_or_default()
+                        } else {
+                            arg.to_string()
+                        };
+                    if !idea_owned.trim().is_empty()
+                        || arg.trim().is_empty() && !(is_tty && cfg.ui_mode == UiMode::Terminos)
+                    {
+                        for l in commands::run_system_design_workflow(
+                            p,
+                            cfg,
+                            store,
+                            &mut agent_session,
+                            &mut session_cwd,
+                            &session_log,
+                            &idea_owned,
+                        ) {
+                            scrollback.push_line(l);
+                        }
                     }
                 }
                 "/access" => {
-                    let _ = handle_access_cmd(p, cfg, arg, true);
+                    if is_tty && cfg.ui_mode == UiMode::Terminos && arg.is_empty() {
+                        pick_access_in_stock_ui(
+                            p,
+                            cfg,
+                            store,
+                            db_path,
+                            &session_cwd,
+                            &mut scrollback,
+                            has_conversation,
+                        );
+                    } else {
+                        let _ = handle_access_cmd(p, cfg, arg, true);
+                    }
                 }
                 "/plugin" => {
                     for l in commands::handle_plugin_cmd(p, store, &session_cwd, arg) {
