@@ -252,6 +252,65 @@ pub fn format_reply_blue(p: &Palette, reply: &str) -> String {
     crate::markdown::render_markdown(p, reply, cols)
 }
 
+/// Format a user chat message as a right-aligned slate bubble on the right side of the
+/// terminal (Antigravity Desktop style), leaving AI replies and tool work on the left.
+pub fn format_user_message_right(
+    p: &Palette,
+    msg: &str,
+    cols: usize,
+    accent_ansi: &str,
+) -> Vec<String> {
+    let trimmed = msg.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let width = cols.max(24);
+    let max_bubble_content = (width * 62 / 100)
+        .clamp(18, 72)
+        .min(width.saturating_sub(6));
+    let mut wrapped: Vec<String> = Vec::new();
+    for raw_line in trimmed.lines() {
+        let segs = crate::markdown::wrap_ansi_line(raw_line.trim(), max_bubble_content);
+        for s in segs {
+            wrapped.push(s);
+        }
+    }
+    if wrapped.is_empty() {
+        wrapped.push(String::new());
+    }
+    let inner_w = wrapped
+        .iter()
+        .map(|l| l.chars().count())
+        .max()
+        .unwrap_or(1)
+        .min(max_bubble_content);
+    let bubble_total_w = inner_w + 4; // " " + text + " " + "┃" (plus 1 margin col)
+    let right_margin = if width >= 40 { 2 } else { 1 };
+    let left_pad = width.saturating_sub(bubble_total_w + right_margin);
+
+    let mut out = Vec::with_capacity(wrapped.len());
+    for line in wrapped {
+        let len = line.chars().count();
+        let right_pad = inner_w.saturating_sub(len);
+        if p.enabled {
+            out.push(format!(
+                "{}\x1b[48;5;236;38;5;255m {}{} \x1b[{accent_ansi}m┃\x1b[0m",
+                " ".repeat(left_pad),
+                line,
+                " ".repeat(right_pad),
+            ));
+        } else {
+            out.push(format!(
+                "{} {}{} │",
+                " ".repeat(left_pad),
+                line,
+                " ".repeat(right_pad),
+            ));
+        }
+    }
+    out
+}
+
 pub fn print_reply_blue(p: &Palette, reply: &str) {
     println!("{}", format_reply_blue(p, reply));
 }
@@ -287,5 +346,15 @@ mod tests {
 
         let compact = render_centered_hero(&p, 12, 42, &info).join("\n");
         assert!(compact.contains("▀█▀"));
+    }
+
+    #[test]
+    fn user_message_right_aligns_bubble_inside_terminal_width() {
+        let p = Palette { enabled: true };
+        let lines = format_user_message_right(&p, "hello terminOS", 100, "1;38;5;44");
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with("                    "));
+        assert!(lines[0].contains("hello terminOS"));
+        assert!(lines[0].contains("┃"));
     }
 }

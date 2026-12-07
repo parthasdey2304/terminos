@@ -581,10 +581,13 @@ pub fn compute_dock_geometry(
     let pad_top = if rows >= 10 { 1 } else { 0 };
     let pad_mid = if rows >= 14 { 1 } else { 0 };
     let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
-    let pad_below = if rows >= 14 { 1 } else { 0 };
-    let dock_h = pad_top + input_h + pad_mid + 1 + pad_box_bottom + pad_below + 1; // + meta bar + bottom footer bar
-    let scroll_bottom = rows.saturating_sub(dock_h).max(2);
-    let composer_top = scroll_bottom + 1;
+    // Minimal padding around the footer line (no extra blank row above footer)
+    let pad_below = 0;
+    // Keep 1 clean breathing row between chat scroll_bottom and composer_top so chat never touches Ask anything...
+    let chat_gap = if rows >= 14 { 1 } else { 0 };
+    let dock_h = pad_top + input_h + pad_mid + 1 + pad_box_bottom + pad_below + 1;
+    let scroll_bottom = rows.saturating_sub(dock_h + chat_gap).max(2);
+    let composer_top = scroll_bottom + 1 + chat_gap;
     (pad_top, input_h, scroll_bottom, composer_top)
 }
 
@@ -2147,6 +2150,9 @@ fn redraw_stock_dock_screen_with_overlay(
 
     let mut out = String::with_capacity(4096);
     out.push_str(&format!("\x1b[1;{scroll_bottom}r"));
+    for gap_r in (scroll_bottom + 1)..composer_top {
+        out.push_str(&format!("\x1b[{gap_r};1H\x1b[2K"));
+    }
 
     if refresh_region && !ctx.has_conversation && scrollback.is_empty() && !scrollback.is_scrolled()
     {
@@ -2215,7 +2221,7 @@ fn redraw_stock_dock_screen_with_overlay(
 
     let pad_mid = if rows >= 14 { 1 } else { 0 };
     let pad_box_bottom = if rows >= 15 { 1 } else { 0 };
-    let pad_below = if rows >= 14 { 1 } else { 0 };
+    let pad_below = 0;
     let meta_row = (input_first_row + input_h + pad_mid)
         .min(rows.saturating_sub(1 + pad_box_bottom + pad_below));
     for r in (input_first_row + input_h)..meta_row {
@@ -2580,13 +2586,19 @@ fn read_prompt_tty_docked(
                 let comp = compute_composer_lines(&out_line, 0, max_input_w);
                 transition_to_stream(scrollback, comp.lines.len());
                 if !out_line.trim().is_empty() {
-                    let styled_user = format!(
-                        "{} {}",
-                        p.wrap(cfg.agent_mode.accent_ansi(), "›"),
-                        p.silver(out_line.trim())
+                    let (_, cols) = terminal_size();
+                    let bubble_lines = crate::ui::format_user_message_right(
+                        p,
+                        out_line.trim(),
+                        cols,
+                        cfg.agent_mode.accent_ansi(),
                     );
-                    println!("{styled_user}");
-                    scrollback.push_line(styled_user);
+                    for bl in bubble_lines {
+                        println!("{bl}");
+                        scrollback.push_line(bl);
+                    }
+                    println!();
+                    scrollback.push_line(String::new());
                 }
                 return PromptOutcome::Line(out_line);
             }
@@ -3399,8 +3411,8 @@ mod tests {
         let (pad_top, input_h, scroll_bottom, composer_top) = compute_dock_geometry(35, 2);
         assert_eq!(pad_top, 1);
         assert_eq!(input_h, 2);
-        assert_eq!(scroll_bottom + 1, composer_top);
-        assert_eq!(composer_top, 28);
+        assert_eq!(scroll_bottom + 2, composer_top);
+        assert_eq!(composer_top, 29);
 
         let (box_top, shown) = compute_upward_overlay_rows(composer_top, 12);
         assert!(box_top >= 1);
